@@ -17,4 +17,8 @@ describe("assertPaymentAmount", () => {
   it.each([0n, -1n, MAX_I128 + 1n])("rejects %s", (amount) => {
     expect(() => assertPaymentAmount(amount)).toThrow(RangeError);
   });
+
+  it.each([5, 5.5, 2 ** 53 + 1, "5"])("rejects %s, which is not a bigint, instead of rounding it", (amount) => {
+    expect(() => assertPaymentAmount(amount as unknown as bigint)).toThrow(TypeError);
+  });
 });

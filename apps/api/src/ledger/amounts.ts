@@ -11,5 +11,7 @@ export function toAmount(value: DecimalLike): bigint {
 
 /** A payment amount is a positive i128; anything else cannot come from a chain event. */
 export function assertPaymentAmount(amount: bigint): void {
+  // Types do not exist at runtime: a number would be rounded silently when it reaches the database.
+  if (typeof amount !== "bigint") throw new TypeError("payment amount must be a bigint");
   if (amount <= 0n || amount > MAX_I128) throw new RangeError("payment amount must be between 1 and i128::MAX");
 }

@@ -120,7 +120,9 @@ The indexer operates under a system role and derives `tenant_id` from the matche
 
 ## What P-02 implemented
 
-`postPayment` (`src/ledger/payment-posting.ts`) books one payment inside the caller's transaction: it gets or creates the vault holdings account and the customer (or unattributed) account, inserts the `payment` journal and posts `+X` to the vault and `-X` to the credit account. Idempotency comes from `UNIQUE(kind, payment_id)`: the journal insert is `ON CONFLICT DO NOTHING`, so a replay, even a concurrent one, finds the existing journal and writes nothing (`created: false`). Amounts must be between 1 and `i128::MAX` and are handled as `bigint`. `vaultHoldings`, `customerBalance` and `unattributedBalance` (`src/ledger/balances.ts`) read balances back; a credit account is stored negative, so its balance is the negated sum.
+`postPayment` (`src/ledger/payment-posting.ts`) books one payment inside the caller's transaction: it gets or creates the vault holdings account and the customer (or unattributed) account, inserts the `payment` journal and posts `+X` to the vault and `-X` to the credit account. Idempotency comes from `UNIQUE(kind, payment_id)`: the journal insert is `ON CONFLICT DO NOTHING`, so a replay, even a concurrent one, finds the existing journal and writes nothing (`created: false`). Amounts must be between 1 and `i128::MAX` and are handled as `bigint`. `vaultHoldings`, `customerBalance` and `unattributedBalance` (`src/ledger/balances.ts`) read balances back; a credit account is stored negative, so its balance is the negated sum, and each helper filters by tenant (where it has one) and by asset.
+
+Two caller obligations: a replay is recognised by `paymentId` alone and nothing else is compared, so the caller passes the same data every time (until I-03 adds the foreign key to `payments`); and the transaction must run at `READ COMMITTED`, the default, because under `REPEATABLE READ` or `SERIALIZABLE` concurrent replays fail with a write conflict and must be retried (the result is still one journal).
 
 ## Migration policy
 

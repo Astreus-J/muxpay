@@ -32,6 +32,13 @@ function creditAccountOf(input: PaymentPostingInput): LedgerAccountKey {
  * Books a payment: debit the vault holdings, credit the customer or the unattributed account (ADR-0015).
  * Idempotent: a payment has one payment journal (UNIQUE(kind, payment_id)), so a replay, even a concurrent
  * one, writes nothing. Run it in the transaction that inserts the payment; the balance rule is checked at its COMMIT.
+ *
+ * A replay is recognised by `paymentId` alone and its other fields are not compared: the caller must pass the same
+ * data it passed the first time. Until I-03 adds the foreign key to `payments`, a `paymentId` posted under another
+ * tenant returns that tenant's journal id.
+ *
+ * Needs READ COMMITTED (the default). Under REPEATABLE READ or SERIALIZABLE, concurrent replays fail with a write
+ * conflict (the result stays correct: one journal), so the caller must retry.
  */
 export async function postPayment(db: PostingDb, input: PaymentPostingInput): Promise<PostedPayment> {
   assertPaymentAmount(input.amount);

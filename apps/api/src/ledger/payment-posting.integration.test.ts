@@ -129,4 +129,23 @@ describe.skipIf(!shouldRunDatabaseTests)("postPayment", { tags: ["integration"] 
     await expect(post({ ...confirmed(mine, 10n), customerId: other.customerId })).rejects.toThrow();
     expect(await db.prisma.journal.count({ where: { tenantId: mine.tenantId } })).toBe(0);
   });
+
+  it("keeps the balances of different assets apart, and never reads another tenant's", async () => {
+    const w = await world();
+    const eur = (await db.prisma.asset.create({ data: { network: "testnet", sacContractId: fakeStrkey("C", ++seed + 9000), code: "MUXEUR", decimals: 7 } })).id;
+    await post(confirmed(w, 10n));
+    await post(unattributed(w, 3n));
+    await post({ ...confirmed(w, 7n), assetId: eur });
+    await post({ ...unattributed(w, 4n), assetId: eur });
+
+    expect(await vaultHoldings(db.prisma, w.vaultId, w.assetId)).toBe(13n);
+    expect(await vaultHoldings(db.prisma, w.vaultId, eur)).toBe(11n);
+    expect(await customerBalance(db.prisma, w.tenantId, w.customerId, w.assetId)).toBe(10n);
+    expect(await customerBalance(db.prisma, w.tenantId, w.customerId, eur)).toBe(7n);
+    expect(await unattributedBalance(db.prisma, w.vaultId, w.assetId)).toBe(3n);
+    expect(await unattributedBalance(db.prisma, w.vaultId, eur)).toBe(4n);
+
+    const other = await world();
+    expect(await customerBalance(db.prisma, other.tenantId, w.customerId, w.assetId)).toBe(0n);
+  });
 });
