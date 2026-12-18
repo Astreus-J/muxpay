@@ -1,0 +1,30 @@
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post } from "@nestjs/common";
+import { RequireScope, Tenant } from "../auth/decorators.js";
+import type { TenantContext } from "../auth/tenant-context.js";
+import { CreateWebhookEndpointDto, type CreatedWebhookEndpointView, type WebhookEndpointView } from "./webhook-endpoint.dto.js";
+import { WebhookEndpointsService } from "./webhook-endpoints.service.js";
+
+/** Endpoint management needs the admin scope on top of read or write (api-security.md). */
+@RequireScope("admin")
+@Controller("webhook-endpoints")
+export class WebhookEndpointsController {
+  constructor(@Inject(WebhookEndpointsService) private readonly endpoints: WebhookEndpointsService) {}
+
+  /** The response carries the signing secret; it is never shown again. */
+  @Post()
+  @HttpCode(201)
+  create(@Tenant() ctx: TenantContext, @Body() body: CreateWebhookEndpointDto): Promise<CreatedWebhookEndpointView> {
+    return this.endpoints.create(ctx, body);
+  }
+
+  @Get()
+  async list(@Tenant() ctx: TenantContext): Promise<{ data: WebhookEndpointView[] }> {
+    return { data: await this.endpoints.list(ctx) };
+  }
+
+  /** Disables the endpoint: no further deliveries. The row stays for the delivery log. */
+  @Delete(":id")
+  disable(@Tenant() ctx: TenantContext, @Param("id") id: string): Promise<WebhookEndpointView> {
+    return this.endpoints.disable(ctx, id);
+  }
+}
