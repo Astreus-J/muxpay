@@ -36,8 +36,8 @@ RUN npm ci --omit=dev --omit=optional --workspace @muxpay/api
 FROM dev-deps AS build
 COPY apps/api apps/api
 COPY packages packages
-# Generates the Prisma client, then compiles to apps/api/dist.
-RUN npm run build -w @muxpay/api
+# Compiles the workspace libraries (packages/*/dist), then generates the Prisma client and compiles apps/api/dist.
+RUN npm run build:packages && npm run build -w @muxpay/api
 
 FROM build AS migrate
 # The Prisma schema engine looks for OpenSSL; the slim image does not ship it.
@@ -59,6 +59,9 @@ COPY --from=prod-deps /app/packages packages
 COPY --from=prod-deps /app/apps/api/package.json apps/api/package.json
 # Packages npm could not hoist (version conflicts) live next to the workspace.
 COPY --from=prod-deps /app/apps/api/node_modules apps/api/node_modules
+# The libraries resolve to their compiled output (`exports` in their package.json).
+COPY --from=build /app/packages/shared/dist packages/shared/dist
+COPY --from=build /app/packages/stellar/dist packages/stellar/dist
 COPY --from=build /app/apps/api/dist apps/api/dist
 USER node
 WORKDIR /app/apps/api

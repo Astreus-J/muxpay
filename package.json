@@ -8,17 +8,19 @@
     "node": ">=24.11.0"
   },
   "workspaces": [
-    "apps/*",
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "prelint": "npm run prisma:generate -w @muxpay/api",
+    "build:packages": "npm run build --if-present -w packages/shared -w packages/stellar -w packages/sdk",
+    "prelint": "npm run build:packages && npm run prisma:generate -w @muxpay/api",
     "lint": "eslint .",
-    "prelint:fix": "npm run prisma:generate -w @muxpay/api",
+    "prelint:fix": "npm run build:packages && npm run prisma:generate -w @muxpay/api",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "pretypecheck": "npm run build:packages",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "pretest": "npm run prisma:generate -w @muxpay/api",
     "test": "vitest run --tags-filter=\"!integration && !testnet\"",
