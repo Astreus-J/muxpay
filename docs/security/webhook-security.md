@@ -8,7 +8,7 @@ signed payload  = "<t>.<raw request body>"
 v1              = HMAC-SHA256(endpointSecret, signed payload)
 ```
 
-- `endpointSecret` is generated per endpoint (32 random bytes, `whsec_` + base64url), returned only by `POST /v1/webhook-endpoints` and stored only encrypted: AES-256-GCM under `APP_ENCRYPTION_KEY`, with the key id beside it and the tenant id as associated data, so a ciphertext copied to another tenant's row does not open. The HMAC key is the whole secret string as UTF-8, prefix included.
+- `endpointSecret` is generated per endpoint (32 random bytes, `whsec_` + base64url), returned only by `POST /v1/webhook-endpoints` and stored only encrypted: AES-256-GCM under `APP_ENCRYPTION_KEY`, with the key id beside it and the tenant id as associated data, so a ciphertext copied to another tenant's row does not open. The HMAC key is the whole secret string as UTF-8, prefix included. Rotating `APP_ENCRYPTION_KEY` is not wired yet: the store can open values sealed under older keys, but the configuration takes only the current one, so a place for previous keys is needed before the first rotation (later task).
 - Endpoint URLs must be `https` and must not name a private, loopback, link-local, multicast or reserved address or a `localhost` name (`WEBHOOK_ALLOW_PRIVATE_TARGETS` lifts this in development only). Host names are resolved again at delivery (W-05).
 - Receivers **must** use the raw body bytes, compare in constant time, and reject if `|now − t| > 300 s`.
 - During rotation the header may carry two `v1` values; accept either.
