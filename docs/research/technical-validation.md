@@ -33,13 +33,21 @@ Verification method: primary sources read on 2026-12-17 (stellar-protocol, stell
 | VF-21 | **E-01 passed on testnet (2026-12-18).** A SAC `transfer` of 25 `MUXUSD` from a G account to the muxed address `WD2ZKRSC…SDNKAAAAAAAAAAD5F55Y` (vault `CD2ZKRSC…L7DG`, mux id 1001) succeeded in ledger 6314334, tx `fec62b23008aac910249fffeb8be145995d1ceaef80e55f3c8a7d8b82fbed08c`, `MEMO_NONE`, one `invoke_host_function` operation. The vault's SAC balance went to 250000000 stroops and the payer's to 750000000. Confirmed through RPC, Horizon and SAC `balance`. | Experiment R-01, script `scripts/spikes/r01-cap84-transfer.mjs` |
 | VF-22 | The transfer event read through RPC `getEvents` has **4 topics**: `"transfer"`, `from` (`G…`), `to` (the vault's plain `C…`, not the `W…`), and the asset string `MUXUSD:G…`. The value is a map `{ amount: i128, to_muxed_id: u64 }`: `{"amount":"250000000","to_muxed_id":"1001"}`. Event id `0027119858026061824-0000000000`. The destination `W…` never appears in the event; only its id does. | Fixture `packages/stellar/fixtures/cap84-sac-transfer-event.json` |
 | VF-23 | js-stellar-sdk 17.5.0 does the whole sender side: `encodeMuxedContractAddress(C…, id)` builds the `W…` and `TransactionBuilder.addSacTransferOperation(W…, asset, amount)` produces a signable transaction with no manual simulation. Filter `{ type: "contract", contractIds: [SAC], topics: [["transfer", "**"]] }` returned the event. | Same script |
+| VF-24 | **Finality (A-01 verified from the docs).** "A transaction's result is final as soon as the ledger that includes it closes" and "Closed ledgers aren't reorganized or rolled back"; the guarantee comes from SCP and "holds as long as the network's quorums overlap in well-behaved validators". So no `pending` state and no confirmation depth are needed; the one condition is a quorum failure, which an operator cannot detect from events alone. Observations agree: no event had a ledger above `latestLedger`, and re-reads were identical (VF-30). | Stellar docs, *Transaction lifecycle* (read 2026-12-18) |
+| VF-25 | **Ledger time (A-02 verified).** Measured from `getHealth` over the 120,960-ledger window: 5.0000 s per ledger on testnet and 5.0006 s on mainnet. | `scripts/spikes/r03-getevents.mjs`, `docs/research/measurements/` |
+| VF-26 | **Retention measured.** `ledgerRetentionWindow` is 120,960 ledgers (7.0 days) on the public testnet RPC and on two public mainnet RPCs (`mainnet.sorobanrpc.com`, `soroban-rpc.mainnet.stellar.gateway.fm`). Providers can change it. | `getHealth`, 2026-12-18 |
+| VF-27 | **Ordering and ids (H-06 confirmed).** Event ids are `<19-digit TOID>-<10-digit event index>`; the ledger is `TOID >> 32`. Across 30,129 testnet events (2,000 ledgers, all contracts) and 15,193 mainnet USDC events (720 ledgers) ids were unique and strictly increasing, ledgers non-decreasing, and the ledger encoded in the id matched `event.ledger`. | Same measurements |
+| VF-28 | **Cursor semantics.** The cursor of a full page is the last event id; of a non-full page it is the end of the scanned span (`<TOID>-4294967295`), so an **empty page still advances the cursor**. A stored event id is accepted as a cursor and resumes strictly after it. Resuming from the cursor in 100-event pages (301 resumes on testnet, 146 on mainnet) reproduced the single-pass id sequence exactly. A cursor **cannot be combined with `startLedger` or `endLedger`** (`-32602 ledger ranges and cursor cannot both be set`) and reads on to the tip, so the client bounds the read. `endLedger` is **exclusive** (`[L, L+1)` returns only `L`, `[L, L)` returns nothing). A malformed cursor gives `-32602 invalid event id`. | `r03-cursor-semantics.mjs`; same measurements |
+| VF-29 | **Limits and errors.** One call scans at most about 10,000 ledgers (an empty scan from the oldest ledger advanced the cursor by 9,999). The public mainnet RPC answered such a scan with `-32001 request exceeded processing limit threshold`, so catch-up must shrink its span on that error and keep iterating through empty pages. `limit` above 10,000, more than 5 filters, or more than 5 contract ids per filter give `-32602`. A `startLedger` **or a cursor** outside the retention window gives `-32600 startLedger must be within the ledger range: <oldest> - <latest>`; that is the gap signal. | Same scripts |
+| VF-30 | **Re-read stability.** Re-reading the same ledger range seconds later returned identical ids, transaction hashes and values on both networks. This shows short-term stability only, not a long-term guarantee (see VF-24 for the guarantee). | Same measurements |
+| VF-31 | **Volume and shapes.** Mainnet USDC SAC, 720 ledgers (1 hour): 15,193 `transfer` events, 21.1 per ledger on average, 14 median and 64 p95 and 225 max per non-empty ledger; 796 (5.2%) have a map value `{amount, to_muxed_id}`, so muxed destinations (`M…` or `W…`) are already live on mainnet. Testnet, all contracts, 2,000 ledgers: 30,129 events (15.1 per ledger); 29,921 have 4 topics, and the rest (1 or 3 topics, `Vec` or `u32` values) come from non-SAC contracts that also emit a `transfer` topic. A parser must therefore filter by registered contract id and check the shape. A full read of 15,193 events took about 10 s in 16 pages; one day at that rate would be roughly 365,000 events, extrapolated and not measured. | Same measurements |
 
 ## 2. Assumptions (believed true, not verified here)
 
 | ID | Assumption | Consequence if wrong |
 |---|---|---|
-| A-01 | Ledger close gives deterministic finality (no reorgs): an event returned by RPC for a closed ledger is final. This is standard SCP behavior but was **not** re-read from the docs in this session. | Would need a confirmation depth and a `PENDING` state. Verify in experiment E-03 before relying on it in ADR-0015. |
-| A-02 | Ledger time is about 5 seconds, so a polling interval of 2–3 s is adequate. | Tune poll interval. Low impact. |
+| A-01 | **Verified, see VF-24.** Ledger close gives finality; no `pending` state needed. Residual condition: quorum overlap. | Keep the idempotent upsert; a replayed event id with a different hash or value is logged as a critical conflict (cheap check, see indexer architecture). |
+| A-02 | **Verified, see VF-25** (5.0 s per ledger). A polling interval of 2–3 s is adequate. | Tune poll interval. Low impact. |
 | A-03 | The demo will use a self-issued testnet asset wrapped by a SAC deployed by us. Friendbot (`friendbot.stellar.org`) is reachable (HTTP 405 on `HEAD`, host responds) and funds accounts. | Fallback: another funded testnet account. |
 | A-04 | One vault contract per tenant (owner = tenant key) is acceptable as the custody model. | See ADR-0006 and ADR-0013. |
 | A-05 | Hackathon window is 2026-12-14 to 2026-12-29, deadline 2026-12-29 20:00 UTC. Stated by the project owner; **three unrelated repositories** list the same window (see ecosystem analysis) but no official rules page was found by web search. | Re-verify the rules page (issue R-06). Submission requirements are unknown. |
@@ -49,11 +57,11 @@ Verification method: primary sources read on 2026-12-17 (stellar-protocol, stell
 | ID | Hypothesis | How to test |
 |---|---|---|
 | H-01 | Ordinary wallets (Freighter, Lobstr, etc.) cannot yet send to a `W…` address. Likely, because it requires `InvokeHostFunction` UX. | E-04: survey; the demo does not depend on it (payer is a script). |
-| H-02 | Indexing all SAC `transfer` events for one asset and matching `to` in-process scales for the MVP. | E-05: measure events/ledger on testnet; mainnet USDC volume is unknown. |
+| H-02 | **Supported (VF-31).** Reading and matching every `transfer` event of one large asset in process is cheap: USDC on mainnet is about 15,000 events per hour, and only registered SAC contract ids are requested (5 filters × 5 ids per call). Not yet tested end to end with the matcher. | E-05 done; matcher volume test is QA-07. |
 | H-03 | A tenant vault holding assets of several issuers needs `set_authorized` only for `AUTH_REQUIRED` assets. | E-02. |
 | H-04 | Classic payments to a `G…`/`M…` account emit the same `transfer` event shape (CAP-67), so the same indexer can later serve `M…` deposits. | E-06 (post-MVP). |
 | H-05 | NestJS 12 + Prisma 7 + `nestjs-zod` 5 + BullMQ 6 work together on Node 24 without patches. | Spike R-05 (day 1). |
-| H-06 | `getEvents` ordering is stable within a ledger so `(ledger, tx index, op index, event index)` is monotonic and cursor resume is lossless. | E-03. |
+| H-06 | **Confirmed (VF-27, VF-28).** Ids are monotonic within and across pages and cursor resume is lossless on both networks. Caveat: tested by fresh requests with a saved cursor, not by killing an OS process; the cursor is a plain request parameter and the server holds no session. | E-03 done; crash tests with a real process kill are I-05. |
 
 ## 4. Experiments required (map to GitHub issues)
 
@@ -61,9 +69,9 @@ Verification method: primary sources read on 2026-12-17 (stellar-protocol, stell
 |---|---|---|---|
 | E-01 | Does SAC `transfer` to a `W…` of a deployed vault succeed and emit `to_muxed_id` readable via `getEvents`? | Event decoded: `to` = vault `C…`, `to_muxed_id` = chosen id, `amount` correct. | R-01 (**passed**, VF-21 to VF-23) |
 | E-02 | Behavior at the edges: id `0`, id `2^64-1`, undeployed contract, `AUTH_REQUIRED` asset, issuer as sender (`mint`), transfer of `i128` above `i64::MAX`. | Each case documented as success or specific error code. | R-02 |
-| E-03 | Event ordering, id stability, resume via cursor, behavior outside retention, `getHealth` window on the public testnet RPC. | Documented values; resume test with forced restart loses nothing. | R-03 |
+| E-03 | Event ordering, id stability, resume via cursor, behavior outside retention, `getHealth` window on the public testnet RPC. | Documented values; resume test with forced restart loses nothing. | R-03 (**done**, VF-24 to VF-30) |
 | E-04 | Which senders can target `W…` today (js-stellar-sdk, stellar-cli, Freighter)? | Matrix filled. | R-04 |
-| E-05 | Event volume for a candidate asset, to size the in-process matching approach. | Events per ledger measured over 1 hour on testnet and mainnet (read-only). | R-03 |
+| E-05 | Event volume for a candidate asset, to size the in-process matching approach. | Events per ledger measured over 1 hour on testnet and mainnet (read-only). | R-03 (**done**, VF-31) |
 | E-06 | Event shape for a classic payment to an `M…` account. | Captured sample event. | P-08 (post-MVP) |
 
 ## 5. Technical risks
@@ -89,3 +97,10 @@ Tracked in [`docs/planning/open-questions.md`](../planning/open-questions.md).
 - Finality (A-01) is still an assumption: a single successful read says nothing about reorgs.
 - The vault was the C-02 scaffold (`init` and getters only). It received funds and, as designed, cannot move them yet: `withdraw` and `sweep` arrive in C-03. **Those 25 `MUXUSD` are stuck in a testnet-only vault by design of the spike.**
 - Wallet support for `W…` (H-01) is untouched.
+
+## 8. What E-03 and E-05 do not prove
+
+- The testnet and mainnet readings are one-off samples taken on 2026-12-18; mainnet volume varies by hour and day. USDC may not be the busiest SAC.
+- Resume was tested with fresh requests and a saved cursor, not by killing a process (I-05).
+- Two public RPC providers were checked for mainnet retention; their limits (for example `-32001`) are provider-specific. The production design assumes a self-hosted or contracted RPC (Phase 2).
+- Raw summaries are in `docs/research/measurements/`; the scripts that produced them are `scripts/spikes/r03-getevents.mjs` and `scripts/spikes/r03-cursor-semantics.mjs`.

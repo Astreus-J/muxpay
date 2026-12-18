@@ -13,7 +13,7 @@ context = "Indexer architecture, ADR-0007."
 objective = "Events for registered assets flow into the processing step page by page."
 scope = ["Filter construction respecting the 5x5 limits.", "Cursor-based paging.", "Graceful shutdown.", "Config for interval, page limit and start ledger."]
 acceptance = ["Against a fake RPC the loop pages through a multi-page result in order.", "Shutdown finishes the current page before exiting."]
-technical = "Use limit 1000 pages. Refresh the vault set from the database each cycle."
+technical = "Use limit 1000 pages. Refresh the vault set from the database each cycle. Measured in R-03 (VF-28, VF-29): resume with the cursor only (never with startLedger or endLedger), endLedger is exclusive, an empty page still advances the cursor by up to about 10,000 ledgers, so keep iterating until the cursor reaches the tip."
 
 [[issue]]
 id = "I-02"
@@ -98,7 +98,7 @@ context = "T-03: never skip silently."
 objective = "A simulated retention gap halts the stream and is visible in health."
 scope = ["Gap check each cycle.", "Status field.", "accept-gap CLI."]
 acceptance = ["Simulated gap sets status gap and no events are skipped.", "accept-gap requires an explicit ledger and records who ran it."]
-technical = "Out-of-range errors from getEvents also map to gap."
+technical = "Out-of-range errors from getEvents also map to gap. Measured in R-03 (VF-29): a stale startLedger or cursor fails with code -32600 and 'startLedger must be within the ledger range: <oldest> - <latest>'; parse it as the gap signal."
 
 [[issue]]
 id = "I-07"
@@ -115,7 +115,7 @@ context = "T-04."
 objective = "Temporary RPC outages never lose or duplicate data."
 scope = ["Backoff policy.", "Health integration."]
 acceptance = ["Fault injection: failures then recovery results in the complete event set."]
-technical = "Cap at 30 s."
+technical = "Cap at 30 s. Measured in R-03 (VF-29): the public mainnet RPC can answer a long scan with -32001 'request exceeded processing limit threshold'; shrink the span (bounded startLedger..endLedger window) and retry before treating it as a failure."
 
 [[issue]]
 id = "I-08"
