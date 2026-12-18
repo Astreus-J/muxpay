@@ -24,6 +24,7 @@
     "test": "vitest run --tags-filter=\"!integration && !testnet\"",
     "pretest:integration": "npm run prisma:generate -w @muxpay/api",
     "test:integration": "vitest run --tags-filter=integration",
+    "pretest:testnet": "npm run prisma:generate -w @muxpay/api",
     "test:testnet": "vitest run --mode testnet --tags-filter=testnet",
     "pretest:coverage": "npm run prisma:generate -w @muxpay/api",
     "test:coverage": "vitest run --coverage --tags-filter=\"!testnet\"",
