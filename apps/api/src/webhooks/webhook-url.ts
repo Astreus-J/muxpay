@@ -5,7 +5,8 @@ export const MAX_WEBHOOK_URL_LENGTH = 2048;
 
 /**
  * Addresses a webhook must never target (webhook-security.md, SSRF): unspecified, loopback,
- * private, carrier-grade NAT, link-local (cloud metadata), benchmarking, multicast and reserved.
+ * private, carrier-grade NAT, link-local (cloud metadata), benchmarking, documentation, multicast and reserved,
+ * plus the IPv6 forms that embed an IPv4 address (NAT64, 6to4, Teredo, IPv4-compatible).
  */
 const BLOCKED = new BlockList();
 for (const [network, prefix] of [
@@ -17,15 +18,26 @@ for (const [network, prefix] of [
   ["172.16.0.0", 12],
   ["192.0.0.0", 24],
   ["192.168.0.0", 16],
+  ["192.88.99.0", 24],
   ["198.18.0.0", 15],
+  ["192.0.2.0", 24],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
   ["224.0.0.0", 4],
   ["240.0.0.0", 4],
 ] as const) {
   BLOCKED.addSubnet(network, prefix, "ipv4");
 }
 for (const [network, prefix] of [
-  ["::", 128],
-  ["::1", 128],
+  // ::/96 holds the unspecified and loopback addresses and the deprecated IPv4-compatible form.
+  ["::", 96],
+  // NAT64, 6to4 and Teredo carry an IPv4 address inside; a gateway would deliver to it.
+  ["64:ff9b::", 96],
+  ["64:ff9b:1::", 48],
+  ["2001::", 32],
+  ["2001:db8::", 32],
+  ["2002::", 16],
+  ["fec0::", 10],
   ["fc00::", 7],
   ["fe80::", 10],
   ["ff00::", 8],

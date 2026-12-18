@@ -102,6 +102,13 @@ describe.skipIf(!shouldRunDatabaseTests)("POST /v1/webhook-endpoints", { tags: [
     expect(new Date(body["createdAt"] as string).toISOString()).toBe(body["createdAt"]);
   });
 
+  it("tells caches not to keep the response that carries the secret", async () => {
+    const res = await call("", { method: "POST", key: key("a"), body: VALID });
+    expect(res.status).toBe(201);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    created.push(((await res.json()) as { secret: string }).secret);
+  });
+
   it("gives every endpoint its own secret", async () => {
     const one = await create("a");
     const two = await create("a");

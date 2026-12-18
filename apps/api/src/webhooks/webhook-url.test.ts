@@ -32,6 +32,7 @@ describe("validateWebhookUrl", () => {
   it("refuses credentials and fragments", () => {
     expect(reasonOf("https://user:pass@hooks.example.com/")).toBe("must not contain credentials");
     expect(reasonOf("https://user@hooks.example.com/")).toBe("must not contain credentials");
+    expect(reasonOf("https://:pass@hooks.example.com/")).toBe("must not contain credentials");
     expect(reasonOf("https://hooks.example.com/#x")).toBe("must not contain a fragment");
   });
 
@@ -67,6 +68,20 @@ describe("validateWebhookUrl", () => {
     "https://[ff02::1]/",
     "https://[::ffff:127.0.0.1]/",
     "https://[::ffff:a9fe:a9fe]/",
+    "https://[64:ff9b::7f00:1]/",
+    "https://[64:ff9b::a9fe:a9fe]/",
+    "https://[64:ff9b:1::1]/",
+    "https://[2002:7f00:1::]/",
+    "https://[2002:a9fe:a9fe::1]/",
+    "https://[2001:0:4136:e378:8000:63bf:3fff:fdd2]/",
+    "https://[::127.0.0.1]/",
+    "https://[fec0::1]/",
+    "https://[2001:db8::1]/",
+    "https://192.0.0.8/",
+    "https://192.0.2.1/",
+    "https://198.51.100.7/",
+    "https://203.0.113.9/",
+    "https://192.88.99.1/",
     "https://localhost/",
     "https://LOCALHOST./",
     "https://api.localhost/",
@@ -80,6 +95,11 @@ describe("validateWebhookUrl", () => {
     "https://172.32.0.1/",
     "https://100.128.0.1/",
     "https://192.169.0.1/",
+    "https://[2001:4860:4860::8888]/",
+    "https://[2606:4700:4700::1111]/",
+    "https://[2003::1]/",
+    "https://[64:ff9a::1]/",
+    "https://[64:ff9b:2::1]/",
     "https://localhost.example.com/",
   ])("accepts the public neighbour %s", (url) => {
     expect(validateWebhookUrl(url, strict).ok).toBe(true);
