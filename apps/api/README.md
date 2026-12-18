@@ -11,7 +11,8 @@ NestJS modular monolith with three entry points sharing one codebase (see [backe
 ```bash
 npm run build -w @muxpay/api
 DATABASE_URL=postgresql://... REDIS_URL=redis://... npm run start:api -w @muxpay/api
-npm test -w @muxpay/api
+npm test -- --project @muxpay/api                    # unit tests
+npm run test:integration -- --project @muxpay/api    # database tests, needs DATABASE_URL
 ```
 
 ## Authentication and tenants
@@ -26,7 +27,7 @@ node dist/cli/seed-tenant.js --tenant-id <uuid> --scopes read                   
 docker compose --profile app run --rm --no-deps api node dist/cli/seed-tenant.js --name demo   # inside compose
 ```
 
-Database: Prisma 7 with raw SQL appended to migrations (`prisma/`). `npm run db:migrate -w @muxpay/api` applies them; `npm test` runs the database tests when `DATABASE_URL` points at a Postgres server (they create and drop their own databases, and are skipped locally without it, never in CI). `prisma generate` runs before build, typecheck and test; the client is not committed.
+Database: Prisma 7 with raw SQL appended to migrations (`prisma/`). `npm run db:migrate -w @muxpay/api` applies them; `npm run test:integration` runs the database tests, tagged `integration`, when `DATABASE_URL` points at a Postgres server (they create and drop their own databases, and are skipped locally without it, never in CI); `npm test` leaves them out. `prisma generate` runs before build, typecheck and every test command; the client is not committed.
 
 Required environment today: `DATABASE_URL`, `REDIS_URL`, `API_KEY_PEPPER` (32+ characters). Optional: `PORT`, `LOG_LEVEL`, `NODE_ENV`. F-08 adds the full configuration module and `.env.example`.
 

@@ -73,7 +73,10 @@ jobs:
       - name: Migrations and schema.prisma agree
         run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
         working-directory: apps/api
-      - run: npm test
+      - name: Unit tests
+        run: npm test
+      - name: Unit and integration tests with coverage (reported, not a merge gate)
+        run: npm run test:coverage
 
   docker:
     name: docker
