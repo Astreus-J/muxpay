@@ -37,8 +37,6 @@
     "build": "tsc -p tsconfig.build.json",
     "pretypecheck": "npm run prisma:generate",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "pretest": "npm run prisma:generate",
-    "test": "vitest run",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "start:api": "node dist/main.js",

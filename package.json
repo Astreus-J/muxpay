@@ -15,7 +15,13 @@
     "build": "npm run build --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "pretest": "npm run prisma:generate -w @muxpay/api",
+    "test": "vitest run --tags-filter=\"!integration && !testnet\"",
+    "pretest:integration": "npm run prisma:generate -w @muxpay/api",
+    "test:integration": "vitest run --tags-filter=integration",
+    "test:testnet": "vitest run --mode testnet --tags-filter=testnet",
+    "pretest:coverage": "npm run prisma:generate -w @muxpay/api",
+    "test:coverage": "vitest run --coverage --tags-filter=\"!testnet\"",
     "check:docs": "python3 -I scripts/check_docs.py",
     "plan:validate": "python3 -I scripts/planning/github_planning.py validate",
     "plan:stats": "python3 -I scripts/planning/github_planning.py stats",
@@ -23,7 +29,10 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
-    "typescript": "^7.1.2"
+    "@vitest/coverage-v8": "5.1.2",
+    "typescript": "^7.1.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
   },
   "overrides": {
     "nestjs-zod": {

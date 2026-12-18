@@ -1,5 +1,5 @@
-import { defineConfig } from "vitest/config";
+import { defineProject } from "vitest/config";
 
-export default defineConfig({
-  test: { include: ["src/**/*.test.ts"], environment: "node" },
+export default defineProject({
+  test: { name: "@muxpay/api", include: ["src/**/*.test.ts"], environment: "node" },
 });

@@ -2,7 +2,8 @@
   "name": "@muxpay/config",
   "version": "0.0.0",
   "private": true,
-  "description": "Shared TypeScript configuration presets (base, node-lib, nest, react). Lint presets arrive with F-04.",
+  "type": "module",
+  "description": "Shared TypeScript configuration presets (base, node-lib, nest, react) and the Vitest preset (test tags, coverage). Lint presets arrive with F-04.",
   "license": "Apache-2.0",
   "files": [
     "tsconfig.*.json"
@@ -12,5 +13,11 @@
     "./tsconfig.node-lib.json": "./tsconfig.node-lib.json",
     "./tsconfig.nest.json": "./tsconfig.nest.json",
     "./tsconfig.react.json": "./tsconfig.react.json"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
   }
 }
