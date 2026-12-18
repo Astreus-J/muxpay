@@ -118,6 +118,10 @@ The indexer operates under a system role and derives `tenant_id` from the matche
 - The balance rule is per journal **and per asset**, so `+X` of one asset cannot offset `-X` of another. A deferred constraint trigger runs at COMMIT on every posting and every journal insert; a journal without postings is rejected too.
 - `accounts`, `journals` and `postings` reject `UPDATE`, `DELETE` and `TRUNCATE` by trigger. Corrections are new journals.
 
+## What P-02 implemented
+
+`postPayment` (`src/ledger/payment-posting.ts`) books one payment inside the caller's transaction: it gets or creates the vault holdings account and the customer (or unattributed) account, inserts the `payment` journal and posts `+X` to the vault and `-X` to the credit account. Idempotency comes from `UNIQUE(kind, payment_id)`: the journal insert is `ON CONFLICT DO NOTHING`, so a replay, even a concurrent one, finds the existing journal and writes nothing (`created: false`). Amounts must be between 1 and `i128::MAX` and are handled as `bigint`. `vaultHoldings`, `customerBalance` and `unattributedBalance` (`src/ledger/balances.ts`) read balances back; a credit account is stored negative, so its balance is the negated sum.
+
 ## Migration policy
 
 Forward-only. Destructive changes need an ADR note. Constraints and triggers live in hand-written SQL appended to the generated migration under `apps/api/prisma/migrations`. CI applies the migrations to a clean database (`prisma migrate deploy`) and fails if `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma` finds differences, so a hand-written object that Prisma would try to undo is caught.
