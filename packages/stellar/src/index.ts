@@ -2,6 +2,16 @@ export { decodeWAddress, encodeWAddress, InvalidWAddressError, isValidWAddress, 
 export type { DecodedWAddress, WAddressErrorReason } from "./w-address.js";
 export { parseSacEvent } from "./sac-event.js";
 export type { IgnoredReason, NormalizedTransfer, RpcContractEvent, SacEventResult, SacRegistry, UnrecognizedReason } from "./sac-event.js";
+export {
+  buildSacEventFilters,
+  compareEventIds,
+  ledgerOfEventId,
+  MAX_CONTRACTS_PER_FILTER,
+  MAX_FILTERS_PER_CALL,
+  MAX_SAC_CONTRACTS_PER_CALL,
+  SacFilterError,
+} from "./sac-filters.js";
+export type { SacFilterErrorReason } from "./sac-filters.js";
 export { RpcClient } from "./rpc-client.js";
 export type {
   CallOptions,

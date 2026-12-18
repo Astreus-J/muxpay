@@ -8,6 +8,7 @@ import type { Logger } from "pino";
 import { PinoLoggerService, createRequestLogging } from "./common/logging.js";
 import { ProblemDetailsFilter } from "./common/problem-details.filter.js";
 import { requestIdMiddleware } from "./common/request-context.js";
+import { ShutdownController, type ShutdownRequest } from "./common/shutdown.js";
 import type { AppConfig } from "./common/config.js";
 import { APP_CONFIG, LOGGER } from "./common/tokens.js";
 import { AppModule } from "./app.module.js";
@@ -55,10 +56,14 @@ export async function startContext(entry: "indexer" | "worker", module: Type<unk
   app.useLogger(app.get(PinoLoggerService));
   const logger = app.get<Logger>(LOGGER);
   logger.info({ entry }, "started");
-  await new Promise<void>((resolve) => {
-    process.once("SIGINT", resolve);
-    process.once("SIGTERM", resolve);
-  });
-  logger.info({ entry }, "stopping");
+  const stop = await Promise.race([
+    new Promise<ShutdownRequest>((resolve) => {
+      process.once("SIGINT", () => resolve({ reason: "SIGINT", exitCode: 0 }));
+      process.once("SIGTERM", () => resolve({ reason: "SIGTERM", exitCode: 0 }));
+    }),
+    app.get(ShutdownController).requested,
+  ]);
+  logger.info({ entry, reason: stop.reason }, "stopping");
   await app.close();
+  if (stop.exitCode !== 0) process.exitCode = stop.exitCode;
 }
