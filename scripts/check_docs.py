@@ -21,7 +21,7 @@ import github_planning as gp  # noqa: E402
 
 REQUIRED = """
 README.md LICENSE CONTRIBUTING.md SECURITY.md CHANGELOG.md .gitignore .env.example
-.github/PULL_REQUEST_TEMPLATE.md .github/workflows/ci.yml
+.github/PULL_REQUEST_TEMPLATE.md .github/workflows/ci.yml .github/dependabot.yml
 .github/ISSUE_TEMPLATE/bug_report.yml .github/ISSUE_TEMPLATE/feature_request.yml
 docs/README.md
 docs/research/ecosystem-analysis.md docs/research/technical-validation.md

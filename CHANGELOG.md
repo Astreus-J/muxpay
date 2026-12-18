@@ -5,6 +5,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- Dependabot (F-10): weekly pull requests for npm, Cargo, Docker, Compose and GitHub Actions, minor and patch grouped, a 3-day release cooldown, Conventional Commit titles; a dependency policy with severities and response times in CONTRIBUTING; a structure test for the config.
 - Indexer poll loop (I-01): requests transfer and mint events of the registered SACs (up to 25 per call), pages in order with the RPC cursor, keeps going through empty pages until the tip, sleeps with jitter, backs off on failures and shuts down after the page in hand. Events are not stored until I-02. `@muxpay/stellar` gains `buildSacEventFilters` and event id helpers (VF-49).
 - Workspace libraries compile to `dist/` and are imported by package name from `apps/api`; `build:packages`, Dockerfile and test aliases updated (prerequisite of I-01).
 - `@muxpay/stellar`: typed RPC client with per-call timeout, bounded retries with jitter, ordered failover and typed errors for gaps, limits and bad requests; real testnet responses as fixtures (S-01).

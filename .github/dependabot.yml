@@ -1,0 +1,116 @@
+# Dependency update pull requests (F-10, threat T-14 supply chain).
+# Policy, severities and response times: CONTRIBUTING.md#dependency-policy.
+#
+# - Weekly, on Monday, so a week of releases arrives as one batch and the audit job summary is read on the same day.
+# - Minor and patch updates of one ecosystem come as ONE grouped pull request; each major update is its own pull request
+#   so its changelog is read on its own.
+# - `cooldown`: a version published less than 3 days ago (7 for a major) is not proposed. Malicious releases are
+#   usually pulled within days, so this is the cheapest defence against a freshly compromised package. It applies to
+#   version updates only; security updates are never delayed.
+# - Titles are Conventional Commits, because the pr-title check (F-09) applies to Dependabot too:
+#   "build(deps): bump the npm-minor-and-patch group with 4 updates".
+# - Every dependency CI can break (Nest, Prisma, the Stellar SDK, soroban-sdk) is covered by the same required checks as
+#   any other pull request. Nothing here merges by itself.
+version: 2
+updates:
+  - package-ecosystem: npm
+    # One lockfile at the root covers every workspace (apps/*, packages/*).
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
+      prefix-development: "build(deps-dev)"
+    labels:
+      - "area: devops"
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: cargo
+    # The Soroban vault; its Cargo.lock is committed.
+    directory: /contracts/vault
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "build(deps)"
+    labels:
+      - "area: devops"
+      - "area: smart-contracts"
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    groups:
+      cargo-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: docker
+    # infrastructure/docker/Dockerfile: the Node base image, pinned by tag and digest.
+    directory: /infrastructure/docker
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "build(deps)"
+    labels:
+      - "area: devops"
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+
+  - package-ecosystem: docker-compose
+    # docker-compose.yml: Postgres and Redis, pinned by tag and digest.
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "build(deps)"
+    labels:
+      - "area: devops"
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+
+  - package-ecosystem: github-actions
+    # .github/workflows/*: third-party actions are pinned to full commit SHAs with the tag in a comment, and
+    # Dependabot keeps both in step.
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "ci(deps)"
+    labels:
+      - "area: devops"
+    cooldown:
+      default-days: 3
+    groups:
+      actions-minor-and-patch:
+        update-types:
+          - minor
+          - patch

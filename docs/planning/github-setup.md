@@ -74,6 +74,8 @@ Every check runs the same command a developer runs locally, so a red check repro
 | `pr-title` | `pr-title.yml` | PR opened, edited, reopened or updated | yes | `PR_TITLE="…" node packages/config/pr-title.mjs` (see [pull request titles](../development/conventions.md#pull-request-titles)) |
 | `testnet` | `testnet.yml` | manual dispatch only | no | `npm run test:testnet` |
 
+Dependabot (`.github/dependabot.yml`, F-10) is configuration, not a workflow: its pull requests go through the same required checks, and `packages/config/test/dependabot.test.mjs` (run by `npm run test -w @muxpay/config`) checks the file's structure, because GitHub reports a bad file only in the Dependabot tab after the merge.
+
 Workflows use `permissions: contents: read` and pin third-party actions to full commit SHAs, with the release tag in a comment.
 
 ## Branching
