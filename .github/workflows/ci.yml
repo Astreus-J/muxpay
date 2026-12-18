@@ -42,6 +42,21 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
 
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - name: ESLint config tests
+        run: npm run test -w @muxpay/config
+
   test:
     name: test
     runs-on: ubuntu-latest

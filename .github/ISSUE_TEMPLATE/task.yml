@@ -15,7 +15,7 @@ body:
     validations: { required: true }
   - type: textarea
     id: scope
-    attributes: { label: Scope (checklist) , value: "- [ ] " }
+    attributes: { label: Scope (checklist), value: "- [ ] " }
   - type: textarea
     id: acceptance
     attributes: { label: Acceptance criteria (checklist), value: "- [ ] " }

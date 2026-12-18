@@ -20,7 +20,10 @@ class TenantViolation extends Error {
 function namesOtherTenant(value: unknown, tenantId: string): boolean {
   if (typeof value !== "object" || value === null) return false;
   for (const [key, inner] of Object.entries(value)) {
-    if (key === "tenantId") return inner !== tenantId && !(typeof inner === "object" && inner !== null && namesOtherTenant({ tenantId: (inner as { equals?: unknown }).equals }, tenantId));
+    if (key === "tenantId")
+      return (
+        inner !== tenantId && !(typeof inner === "object" && inner !== null && namesOtherTenant({ tenantId: (inner as { equals?: unknown }).equals }, tenantId))
+      );
     if (key.startsWith("tenantId_") && namesOtherTenant(inner, tenantId)) return true;
   }
   return false;
@@ -39,7 +42,7 @@ function withTenant(data: unknown, tenantId: string): Record<string, unknown> {
  */
 export function scopeTo(tenantId: string) {
   return async ({ operation, args, query }: Hook): Promise<unknown> => {
-    const a = (args ?? {}) as Record<string, unknown>;
+    const a = args ?? {};
 
     if (FILTERED.has(operation)) {
       if (namesOtherTenant(a["where"], tenantId)) throw new TenantViolation("where names another tenant");

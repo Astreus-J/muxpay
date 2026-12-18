@@ -117,7 +117,7 @@ beforeAll(async () => {
   app = moduleRef.createNestApplication();
   configureApp(app);
   await app.listen(0, "127.0.0.1");
-  base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
+  base = `http://127.0.0.1:${(app.getHttpServer() as { address(): AddressInfo }).address().port}`;
 
   // Two tenants with keys of different power, plus the unhappy keys.
   keys["a"] = await createTenantKey(db.prisma, PEPPER, { name: "tenant-a", scopes: ["read", "write"] });
@@ -158,7 +158,8 @@ describe.skipIf(!shouldRunDatabaseTests)("authentication", { tags: ["integration
     ];
     const seen = await Promise.all(cases.map(async ([name, res]) => [name, await observable(res)] as const));
     const [, first] = seen[0] ?? [];
-    expect(first).toMatchObject({ status: 401, contentType: expect.stringContaining("application/problem+json"), challenge: 'Bearer realm="muxpay"' });
+    expect(first).toMatchObject({ status: 401, challenge: 'Bearer realm="muxpay"' });
+    expect(first?.contentType).toContain("application/problem+json");
     expect(first?.body).toMatchObject({ code: "unauthorized", detail: "Invalid or missing API key." });
     for (const [name, observed] of seen) expect(observed, name).toEqual(first);
     now = new Date("2026-12-18T12:00:00Z");
@@ -264,7 +265,10 @@ describe.skipIf(!shouldRunDatabaseTests)("every /v1 route requires a key", { tag
 
 describe.skipIf(!shouldRunDatabaseTests)("tenant isolation through the scoped client", { tags: ["integration"] }, () => {
   it("never shows, changes or deletes another tenant's rows", async () => {
-    const mine = (await (await call("/v1/test-auth/customers", { method: "POST", key: key("a"), body: { name: "alice" } })).json()) as { id: string; tenantId: string };
+    const mine = (await (await call("/v1/test-auth/customers", { method: "POST", key: key("a"), body: { name: "alice" } })).json()) as {
+      id: string;
+      tenantId: string;
+    };
     const theirs = (await (await call("/v1/test-auth/customers", { method: "POST", key: key("b"), body: { name: "bob" } })).json()) as { id: string };
     expect(mine.tenantId).toBe(keys["a"]?.tenantId);
 
@@ -318,7 +322,11 @@ describe.skipIf(!shouldRunDatabaseTests)("the key secret is never kept", { tags:
     await call("/v1/test-auth/whoami", { key: key("a") });
     await call("/v1/test-auth/whoami", { key: `mpk_${keys["a"]?.prefix}_${"1".repeat(64)}` });
     const logs = logLines.join("");
-    const stored = JSON.stringify(await db.pool.query(`SELECT * FROM api_keys`).then((r) => r.rows.map((row) => ({ ...row, key_hash: Buffer.from(row.key_hash).toString("hex") }))));
+    const stored = JSON.stringify(
+      await db.pool
+        .query<{ key_hash: Buffer }>(`SELECT * FROM api_keys`)
+        .then((r) => r.rows.map((row) => ({ ...row, key_hash: row.key_hash.toString("hex") }))),
+    );
     for (const seeded of Object.values(keys)) {
       const secret = seeded.key.split("_")[2] ?? "";
       expect(secret).toHaveLength(64);
@@ -327,7 +335,9 @@ describe.skipIf(!shouldRunDatabaseTests)("the key secret is never kept", { tags:
       expect(logs, "logs").not.toContain(seeded.key);
     }
     expect(logs).not.toContain("1".repeat(64));
-    const completed = logLines.map((l) => JSON.parse(l) as Record<string, unknown>).filter((l) => l["msg"] === "request completed" && l["keyId"] === keys["a"]?.keyId);
+    const completed = logLines
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .filter((l) => l["msg"] === "request completed" && l["keyId"] === keys["a"]?.keyId);
     expect(completed.length).toBeGreaterThan(0);
     expect(completed[0]).toMatchObject({ tenantId: keys["a"]?.tenantId, keyId: keys["a"]?.keyId });
   });

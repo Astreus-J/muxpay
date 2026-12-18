@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import type { INestApplication, Type } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import { ExpressAdapter } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { cleanupOpenApiDoc, ZodValidationPipe } from "nestjs-zod";
 import type { Logger } from "pino";
@@ -20,17 +21,15 @@ export function configureApp(app: INestApplication): void {
   const config = app.get<AppConfig>(APP_CONFIG);
 
   app.useLogger(app.get(PinoLoggerService));
-  app.getHttpAdapter().getInstance().disable("x-powered-by");
+  const adapter = app.getHttpAdapter();
+  if (adapter instanceof ExpressAdapter) adapter.disable("x-powered-by");
   app.use(requestIdMiddleware);
   app.use(createRequestLogging(logger));
   app.useGlobalFilters(new ProblemDetailsFilter(logger));
   app.useGlobalPipes(new ZodValidationPipe());
   app.setGlobalPrefix("v1", { exclude: ["health/live", "health/ready"] });
 
-  const document = SwaggerModule.createDocument(
-    app,
-    new DocumentBuilder().setTitle("MuxPay API").setVersion("0.0.0").addBearerAuth().build(),
-  );
+  const document = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle("MuxPay API").setVersion("0.0.0").addBearerAuth().build());
   SwaggerModule.setup("docs", app, cleanupOpenApiDoc(document), {
     jsonDocumentUrl: "v1/openapi.json",
     ui: config.NODE_ENV !== "production",
