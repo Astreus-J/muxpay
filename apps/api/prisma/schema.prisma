@@ -89,6 +89,7 @@ model Tenant {
   postings         Posting[]
   webhookEndpoints WebhookEndpoint[]
   webhookEvents    WebhookEvent[]
+  idempotencyKeys  IdempotencyKey[]
 
   @@map("tenants")
 }
@@ -294,13 +295,13 @@ model Posting {
 /// Where one indexer stream resumes. Moves only in the transaction that stores the page it belongs to (I-02).
 model ChainCursor {
   /// The stream, for example `stellar:testnet:sac-events`. The advisory lock is taken on a hash of it.
-  streamKey  String   @id @map("stream_key")
-  network    Network
+  streamKey     String       @id @map("stream_key")
+  network       Network
   /// The `getEvents` cursor of the last page applied: `<19-digit TOID>-<10-digit event index>`.
-  cursor     String
+  cursor        String
   /// The ledger the cursor is in, for lag metrics (I-08) and gap detection (I-06).
-  lastLedger Int      @map("last_ledger")
-  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  lastLedger    Int          @map("last_ledger")
+  updatedAt     DateTime     @default(now()) @map("updated_at") @db.Timestamptz(3)
   /// `gap` while the node no longer serves the ledgers the stream needs (I-06): the stream does not advance until a
   /// page applies again (the node serves the cursor) or an operator accepts the gap (`accept-gap`).
   status        CursorStatus @default(running)
@@ -482,4 +483,24 @@ model WebhookDelivery {
   @@index([status, nextAttemptAt])
   @@index([endpointId])
   @@map("webhook_deliveries")
+
+/// A client-chosen key that makes a mutating request safe to retry (B-08). The row is inserted before the
+/// handler runs (insert-first), so two concurrent requests with the same key cannot both execute.
+model IdempotencyKey {
+  tenantId       String   @map("tenant_id") @db.Uuid
+  key            String
+  /// SHA-256 of the method, target and canonical body. Another hash under the same key is a reuse.
+  requestHash    String   @map("request_hash")
+  /// NULL while the handler runs; the status of the stored response once it finished.
+  responseStatus Int?     @map("response_status")
+  responseBody   Json?    @map("response_body")
+  /// When the current attempt took the key. An attempt that never finished can be taken over after a timeout.
+  lockedAt       DateTime @default(now()) @map("locked_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
 }
