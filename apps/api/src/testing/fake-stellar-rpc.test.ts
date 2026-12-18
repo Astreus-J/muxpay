@@ -13,13 +13,27 @@ beforeEach(async () => {
 });
 afterEach(() => rpc.stop());
 
+interface RpcEvent {
+  id: string;
+  ledger: number;
+  type: string;
+  [key: string]: unknown;
+}
 interface Reply {
-  result?: Record<string, any>;
+  result?: { events: RpcEvent[]; cursor: string; [key: string]: unknown };
   error?: { code: number; message: string; data?: unknown };
 }
 const call = async (method: string, params?: unknown): Promise<Reply> => {
-  const res = await fetch(rpc.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const res = await fetch(rpc.url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
   return (await res.json()) as Reply;
+};
+const resultOf = (reply: Reply): NonNullable<Reply["result"]> => {
+  if (reply.result === undefined) throw new Error(`expected a result, got ${JSON.stringify(reply.error)}`);
+  return reply.result;
 };
 const getEvents = (params: Record<string, unknown> = {}) => call("getEvents", { filters: [], ...params });
 const ledgerOf = (id: string): number => Number(BigInt(id.slice(0, 19)) >> 32n);
@@ -65,14 +79,14 @@ describe("event ids", () => {
 describe("getEvents paging and cursors", () => {
   it("returns a full page with the last event id as cursor and resumes strictly after it, without loss or repeat", async () => {
     const added = [920, 930, 940, 950, 960].map((ledger) => add(ledger));
-    const first = (await getEvents({ startLedger: 901, pagination: { limit: 2 } })).result ?? {};
+    const first = resultOf(await getEvents({ startLedger: 901, pagination: { limit: 2 } }));
     expect(first["events"]).toHaveLength(2);
     expect(first["cursor"]).toBe(added[1]?.id);
 
     const seen = [...first["events"]];
-    let cursor: string = first["cursor"];
+    let cursor = first["cursor"];
     for (let guard = 0; guard < 10; guard++) {
-      const page = (await getEvents({ pagination: { cursor, limit: 2 } })).result ?? {};
+      const page = resultOf(await getEvents({ pagination: { cursor, limit: 2 } }));
       seen.push(...page["events"]);
       if (page["events"].length < 2) break;
       cursor = page["cursor"];
@@ -83,11 +97,14 @@ describe("getEvents paging and cursors", () => {
   it("ends a short page at the end of the scanned span, so an empty page still advances the cursor", async () => {
     const small = await FakeStellarRpc.start({ latestLedger: 1_000, retentionLedgers: 900, maxScanLedgers: 100 });
     try {
-      const reply = await fetch(small.url, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getEvents", params: { startLedger: 101, filters: [] } }) });
+      const reply = await fetch(small.url, {
+        method: "POST",
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getEvents", params: { startLedger: 101, filters: [] } }),
+      });
       const { result } = (await reply.json()) as Reply;
       expect(result?.["events"]).toEqual([]);
       expect(result?.["cursor"]).toMatch(/-4294967295$/);
-      expect(ledgerOf(result?.["cursor"])).toBe(200);
+      expect(ledgerOf(result?.cursor ?? "")).toBe(200);
     } finally {
       await small.stop();
     }
@@ -115,7 +132,12 @@ describe("getEvents paging and cursors", () => {
 
 describe("getEvents errors, as the public nodes answer them", () => {
   it.each([
-    ["a cursor together with a ledger range", { startLedger: 950, pagination: { cursor: "0000000000000000000-0000000000" } }, -32602, "ledger ranges and cursor cannot both be set"],
+    [
+      "a cursor together with a ledger range",
+      { startLedger: 950, pagination: { cursor: "0000000000000000000-0000000000" } },
+      -32602,
+      "ledger ranges and cursor cannot both be set",
+    ],
     ["a malformed cursor", { pagination: { cursor: "nope" } }, -32602, "invalid parameters"],
     ["a limit above 10000", { startLedger: 950, pagination: { limit: 10_001 } }, -32602, "limit must not exceed 10000"],
     ["more than 5 filters", { startLedger: 950, filters: Array.from({ length: 6 }, () => ({})) }, -32602, "filters must not exceed 5"],
@@ -166,5 +188,69 @@ describe("scripted faults", () => {
     await call("getLatestLedger");
     expect(rpc.callsTo("getHealth")).toHaveLength(2);
     expect(rpc.requests.map((request) => request.method)).toEqual(["getHealth", "getHealth", "getLatestLedger"]);
+  });
+});
+
+describe("limits, defaults and filters, at their edges", () => {
+  it("accepts exactly 10000 as the limit, exactly 5 filters, and a start ledger equal to the tip", async () => {
+    const reply = await getEvents({ startLedger: 1_000, pagination: { limit: 10_000 }, filters: Array.from({ length: 5 }, () => ({})) });
+    expect(reply.error).toBeUndefined();
+  });
+
+  it.each(["1-1", "0000000000000000000-000000000", "0000000000000000000-00000000000", "0000000000000000000_0000000000"])(
+    "rejects the cursor %s as an invalid event id",
+    async (cursor) => {
+      expect((await getEvents({ pagination: { cursor } })).error).toMatchObject({ code: -32602, message: "invalid parameters" });
+    },
+  );
+
+  it("starts at the tip when no start ledger is given, and clips an end beyond the tip", async () => {
+    add(950);
+    add(1_000);
+    expect(((await getEvents()).result?.["events"] as { ledger: number }[]).map((e) => e.ledger)).toEqual([1_000]);
+
+    const clipped = resultOf(await getEvents({ startLedger: 950, endLedger: 5_000 }));
+    expect(clipped["events"]).toHaveLength(2);
+    expect(ledgerOf(clipped["cursor"])).toBe(1_000);
+  });
+
+  it("matches a topic segment by segment, and by length unless a ** ends the pattern", async () => {
+    add(950, SAC, [TRANSFER]);
+    add(951, SAC, [TRANSFER, "AAAA"]);
+    add(952, SAC, [TRANSFER, "AAAA", "BBBB"]);
+    const ledgers = async (topics: string[][]) =>
+      ((await getEvents({ startLedger: 901, filters: [{ topics }] })).result?.["events"] as { ledger: number }[]).map((e) => e.ledger);
+
+    expect(await ledgers([[TRANSFER]])).toEqual([950]);
+    expect(await ledgers([[TRANSFER, "*"]])).toEqual([951]);
+    expect(await ledgers([[TRANSFER, "*", "*"]])).toEqual([952]);
+  });
+
+  it("gives events the type contract unless told otherwise, and filters by type", async () => {
+    add(950);
+    rpc.addEvent({ ledger: 951, contractId: SAC, topic: [TRANSFER], value: "AAAA", type: "system" });
+    const types = async (type?: string) =>
+      ((await getEvents({ startLedger: 901, filters: type === undefined ? [] : [{ type }] })).result?.["events"] as { type: string }[]).map((e) => e.type);
+
+    expect(await types()).toEqual(["contract", "system"]);
+    expect(await types("contract")).toEqual(["contract"]);
+    expect(await types("system")).toEqual(["system"]);
+  });
+
+  it("answers with the id of the request", async () => {
+    const res = await fetch(rpc.url, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "getHealth" }) });
+    expect(((await res.json()) as { id: number }).id).toBe(7);
+  });
+
+  it("keeps the stock 7 day retention window unless told otherwise (VF-26)", async () => {
+    const stock = await FakeStellarRpc.start({ latestLedger: 500_000 });
+    try {
+      const { result } = (await (
+        await fetch(stock.url, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getHealth" }) })
+      ).json()) as Reply;
+      expect(result).toMatchObject({ ledgerRetentionWindow: 120_960, oldestLedger: 500_000 - 120_960 + 1 });
+    } finally {
+      await stock.stop();
+    }
   });
 });

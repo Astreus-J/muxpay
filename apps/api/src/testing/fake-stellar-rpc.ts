@@ -236,7 +236,12 @@ export class FakeStellarRpc {
           ledgerRetentionWindow: this.retentionLedgers,
         };
       case "getLatestLedger":
-        return { id: this.latestLedger.toString(16).padStart(64, "0"), protocolVersion: 30, sequence: this.latestLedger, closeTime: unixCloseTimeOf(this.latestLedger) };
+        return {
+          id: this.latestLedger.toString(16).padStart(64, "0"),
+          protocolVersion: 30,
+          sequence: this.latestLedger,
+          closeTime: unixCloseTimeOf(this.latestLedger),
+        };
       case "getEvents":
         return this.getEvents((params ?? {}) as Record<string, unknown>);
       default:
@@ -253,7 +258,8 @@ export class FakeStellarRpc {
     const { cursor, limit = DEFAULT_PAGE_SIZE } = (params["pagination"] ?? {}) as { cursor?: string; limit?: number };
     if (limit > MAX_PAGE_SIZE) throw new RpcFailure(-32602, "limit must not exceed 10000");
     if (filters.length > MAX_FILTERS) throw new RpcFailure(-32602, "filters must not exceed 5");
-    if (cursor !== undefined && (startLedger !== undefined || endLedger !== undefined)) throw new RpcFailure(-32602, "ledger ranges and cursor cannot both be set");
+    if (cursor !== undefined && (startLedger !== undefined || endLedger !== undefined))
+      throw new RpcFailure(-32602, "ledger ranges and cursor cannot both be set");
     if (cursor !== undefined && !EVENT_ID.test(cursor)) throw new RpcFailure(-32602, "invalid parameters", `invalid event id ${cursor}`);
 
     const from = cursor === undefined ? (startLedger ?? this.latestLedger) : ledgerOfEventId(cursor);
@@ -262,7 +268,11 @@ export class FakeStellarRpc {
     const to = Math.min(endLedger ?? this.latestLedger + 1, this.latestLedger + 1, from + this.maxScanLedgers);
 
     const matching = this.events.filter(
-      (event) => event.ledger >= from && event.ledger < to && (cursor === undefined || event.id > cursor) && (filters.length === 0 || filters.some((filter) => matchesFilter(event, filter))),
+      (event) =>
+        event.ledger >= from &&
+        event.ledger < to &&
+        (cursor === undefined || event.id > cursor) &&
+        (filters.length === 0 || filters.some((filter) => matchesFilter(event, filter))),
     );
     const page = matching.slice(0, limit);
     const last = page.at(-1);

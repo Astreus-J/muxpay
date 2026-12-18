@@ -97,7 +97,11 @@ export async function resetDatabase(db: TestDatabase): Promise<void> {
     );
     await client.query(`TRUNCATE ${rows.map((row) => row.name).join(", ")} RESTART IDENTITY CASCADE`);
   } finally {
-    await client.query("RESET session_replication_role");
-    client.release();
+    // If RESET fails too (a role that may not set the parameter), release(error) destroys the connection instead of
+    // leaking it, which would make `pool.end()` in `drop()` wait forever.
+    await client.query("RESET session_replication_role").then(
+      () => client.release(),
+      (error: Error) => client.release(error),
+    );
   }
 }

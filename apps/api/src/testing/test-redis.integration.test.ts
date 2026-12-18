@@ -37,4 +37,14 @@ describe.skipIf(!shouldRunRedisTests)("test Redis", { tags: ["integration"] }, (
     expect(await second.redis.get("theirs")).toBe("3");
     unprefixed.disconnect();
   });
+
+  it("clears its keys when it is closed", async () => {
+    const third = await createTestRedis();
+    await third.redis.set("gone", "1");
+    await third.close();
+
+    const probe = new Redis(redisUrl ?? "");
+    expect(await probe.exists(`${third.prefix}:gone`)).toBe(0);
+    probe.disconnect();
+  });
 });

@@ -29,6 +29,8 @@ export async function createTestRedis(): Promise<TestRedis> {
   const redis = new Redis(redisUrl, { keyPrefix: `${prefix}:` });
   // A second client without keyPrefix: SCAN patterns and DEL names must be the full key names.
   const admin = new Redis(redisUrl);
+  // Fail here, with the connection error, instead of in the first command of a test.
+  await admin.ping();
 
   const clear = async (): Promise<void> => {
     const keys: string[] = [];

@@ -14,7 +14,9 @@ describe.skipIf(!shouldRunDatabaseTests)("resetDatabase", { tags: ["integration"
   /** A tenant with a vault, an asset and one balanced journal: rows in the registry and in the append-only ledger. */
   async function populate(seed: number): Promise<void> {
     const tenant = await db.prisma.tenant.create({ data: { name: `t${seed}` } });
-    const vault = await db.prisma.vault.create({ data: { tenantId: tenant.id, network: "testnet", contractId: fakeStrkey("C", seed), wasmHash: fakeWasmHash(seed) } });
+    const vault = await db.prisma.vault.create({
+      data: { tenantId: tenant.id, network: "testnet", contractId: fakeStrkey("C", seed), wasmHash: fakeWasmHash(seed) },
+    });
     const customer = await db.prisma.customer.create({ data: { tenantId: tenant.id } });
     const asset = await db.prisma.asset.create({ data: { network: "testnet", sacContractId: fakeStrkey("C", seed + 1_000), code: "MUXUSD", decimals: 7 } });
     const holdings = await db.prisma.account.create({ data: { tenantId: tenant.id, type: "vault_holdings", vaultId: vault.id, assetId: asset.id } });
@@ -30,7 +32,13 @@ describe.skipIf(!shouldRunDatabaseTests)("resetDatabase", { tags: ["integration"
     });
   }
 
-  const count = async (table: string): Promise<number> => (await db.pool.query(`SELECT COUNT(*)::int AS n FROM ${table}`)).rows[0].n;
+  const firstValue = async (sql: string): Promise<number> => {
+    const { rows } = await db.pool.query<{ value: number }>(sql);
+    const [row] = rows;
+    if (row === undefined) throw new Error(`no row from: ${sql}`);
+    return row.value;
+  };
+  const count = (table: string): Promise<number> => firstValue(`SELECT COUNT(*)::int AS value FROM ${table}`);
 
   it("empties the registry and the append-only ledger, which refuses an ordinary TRUNCATE", async () => {
     await populate(1);
@@ -38,14 +46,15 @@ describe.skipIf(!shouldRunDatabaseTests)("resetDatabase", { tags: ["integration"
 
     await resetDatabase(db);
 
-    for (const table of ["tenants", "vaults", "customers", "assets", "accounts", "journals", "postings", "vault_mux_counters"]) expect(await count(table), table).toBe(0);
+    for (const table of ["tenants", "vaults", "customers", "assets", "accounts", "journals", "postings", "vault_mux_counters"])
+      expect(await count(table), table).toBe(0);
   });
 
   it("keeps the schema and restarts the sequences, so every test sees the same ids", async () => {
     await populate(2);
     await resetDatabase(db);
     await populate(3);
-    expect((await db.pool.query("SELECT MIN(id)::int AS first FROM postings")).rows[0].first).toBe(1);
+    expect(await firstValue("SELECT MIN(id)::int AS value FROM postings")).toBe(1);
   });
 
   it("does not weaken the append-only guard for the connections used afterwards", async () => {
