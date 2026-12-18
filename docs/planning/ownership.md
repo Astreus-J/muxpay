@@ -22,14 +22,15 @@ Known coupling to watch: `QA-01` (Wallace) tests code that Santozz-x and Maria w
 
 ## Merge rule
 
-Written rule: only `@Santozz-x` merges (see [CONTRIBUTING.md](../../CONTRIBUTING.md), PR template, `CODEOWNERS`).
+Only `@Santozz-x` merges (see [CONTRIBUTING.md](../../CONTRIBUTING.md), the PR template and `CODEOWNERS`).
 
-**Technical enforcement is not active.** On 2026-12-18 the repository is private under an organization on the free plan, and GitHub answers `403 Upgrade to GitHub Pro or make this repository public` for both branch protection and rulesets. Two collaborators have `write` access, which allows merging a PR. Until one of the options below is chosen, this rule rests on agreement, not on GitHub.
+**Enforced on GitHub since 2026-12-18**, after the repository was made public (branch protection is not available for private repositories on the free plan). Configuration on `main`, read back from the API after applying:
 
-Options to enforce it:
+- Pushes restricted to `Santozz-x`. A PR merge counts as a push, so nobody else can merge, including collaborators with `write` access.
+- Applies to administrators too (`enforce_admins`). Admins can still change the protection itself, so keep the number of admins small.
+- A pull request is required (0 approvals, because the sole merger would otherwise be unable to approve their own PR); the `docs-and-structure` check must pass.
+- Linear history (squash merge), no force pushes, no branch deletion, conversations must be resolved.
 
-| Option | Effect | Cost |
-|---|---|---|
-| Make the repository public | Free rulesets: required review from code owners, no direct push, only the owner may merge | Exposes the plan and research; decide with the hackathon in mind |
-| Upgrade the organization plan | Same rulesets while staying private | Money |
-| Lower Maria and Wallace to `triage` | They can be assigned and comment but cannot push or merge; they work from forks | Forking private repos may be disabled in the org; slower flow |
+Not tested with the other accounts: only the configuration read-back and the owner's own PR flow are verified. Ask a collaborator to try merging a throwaway PR if you want proof.
+
+The repository is public, so anyone can read the plan, research and these ownership notes.
