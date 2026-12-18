@@ -127,6 +127,8 @@ export function verifyWebhookSignature(body: RawWebhookBody, header: string | nu
   const { timestamp, signatures } = parseHeader(header);
 
   const now = Math.floor((options.now ?? new Date()).getTime() / 1000);
+  // An invalid Date would make the comparison below false and skip the replay check.
+  if (!Number.isFinite(now)) throw new RangeError("now must be a valid Date.");
   if (Math.abs(now - timestamp) > tolerance) {
     throw new WebhookSignatureError("timestamp_out_of_tolerance", `The signature timestamp is more than ${tolerance} seconds away from now.`);
   }

@@ -143,6 +143,25 @@ describe("verifyWebhookSignature", () => {
     }
   });
 
+  it("refuses an invalid `now` instead of skipping the timestamp check", () => {
+    expect(() => verifyWebhookSignature(BODY, header, SECRET, { now: new Date(Number.NaN) })).toThrow(RangeError);
+  });
+
+  it("compares whole seconds: up to 999 ms past the tolerance still verifies", () => {
+    expect(() => verifyWebhookSignature(BODY, header, SECRET, { now: new Date((T + 300) * 1000 + 999) })).not.toThrow();
+    expect(failure(BODY, header, SECRET, { now: new Date((T + 301) * 1000) })).toBe("timestamp_out_of_tolerance");
+  });
+
+  it("accepts a header of exactly 1024 characters and checks that v1 is whole hex", () => {
+    const padded = `${header},${"v0=".padEnd(1024 - header.length - 1, "x")}`;
+    expect(padded.length).toBe(1024);
+    expect(() => verifyWebhookSignature(BODY, padded, SECRET, { now: at(T) })).not.toThrow();
+    const signature = header.split("v1=")[1] ?? "";
+    expect(failure(BODY, `t=${T},v1=zz${signature}`, SECRET, { now: at(T) })).toBe("malformed_header");
+    expect(failure(BODY, `${header},=1`, SECRET, { now: at(T) })).toBe("malformed_header");
+    expect(() => verifyWebhookSignature(BODY, `t=${T}, v1=${signature} `, SECRET, { now: at(T) })).not.toThrow();
+  });
+
   it("verifies bytes and a string body alike", () => {
     expect(() => verifyWebhookSignature(Buffer.from(BODY, "utf8"), header, SECRET, { now: at(T) })).not.toThrow();
   });
