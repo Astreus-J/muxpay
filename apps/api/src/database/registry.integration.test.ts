@@ -7,13 +7,6 @@ let db: TestDatabase;
 let seed = 1000;
 const next = () => ++seed;
 
-beforeAll(async () => {
-  if (shouldRunDatabaseTests) db = await createTestDatabase();
-}, 60_000);
-afterAll(async () => {
-  if (db) await db.drop();
-});
-
 const q = (text: string, values: unknown[] = []) => db.pool.query(text, values);
 
 /** The Postgres error an operation raises, as code + constraint, or undefined when it succeeds. */
@@ -50,7 +43,15 @@ async function destination(t: string, c: string, v: string, mux: string | bigint
   );
 }
 
-describe.skipIf(!shouldRunDatabaseTests)("registry migration", () => {
+describe.skipIf(!shouldRunDatabaseTests)("registry migration", { tags: ["integration"] }, () => {
+  // Inside the tagged suite, so a run that filters it out (npm test) never creates a database.
+  beforeAll(async () => {
+    db = await createTestDatabase();
+  }, 60_000);
+  afterAll(async () => {
+    if (db) await db.drop();
+  });
+
   it("applies to a clean database and creates every B-02 table", async () => {
     const { rows } = await q(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> '_prisma_migrations' ORDER BY 1`);
     expect(rows.map((r) => r.table_name)).toEqual(["api_keys", "assets", "customers", "destinations", "tenants", "vault_assets", "vault_mux_counters", "vaults"]);
