@@ -4,6 +4,7 @@ import type { ServerResponse } from "node:http";
 import type { Redis } from "ioredis";
 import type { Pool } from "pg";
 import type { Logger } from "pino";
+import { Public } from "../auth/decorators.js";
 import { HEALTH_PROBES, LOGGER, PG_POOL, REDIS_CLIENT } from "../common/tokens.js";
 
 export type HealthProbes = Record<string, () => Promise<unknown>>;
@@ -18,6 +19,7 @@ function withTimeout<T>(work: Promise<T>): Promise<T> {
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }
 
+@Public()
 @ApiExcludeController()
 @Controller("health")
 export class HealthController implements OnModuleInit {

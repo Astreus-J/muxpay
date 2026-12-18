@@ -94,6 +94,8 @@ jobs:
           done
           docker compose --profile app logs --no-color
           exit 1
+      - name: The seed command works inside the image (key is not printed to the log)
+        run: docker compose --profile app run --rm --no-deps api node dist/cli/seed-tenant.js --name ci | grep -q '^mpk_'
       - name: All three services run as an unprivileged user
         run: |
           for s in api indexer worker; do

@@ -15,6 +15,8 @@ Compose stack and the application image (issue F-06). The compose file is `docke
 
 ## Configuration
 
+`API_KEY_PEPPER` is also required (compose refuses to start without it); the `.env.example` value is a placeholder that the API refuses in production.
+
 Everything comes from `.env` (copy of `.env.example`, git-ignored). `POSTGRES_PASSWORD` is required: compose refuses to start without it, and nothing in the repository has a real credential. The `.env.example` value is a placeholder; change it, and keep it URL-safe (letters, digits, `-`, `_`, `.`) because compose builds `DATABASE_URL` from it. Inside compose the app reaches `postgres` and `redis` by service name; `DATABASE_URL` and `REDIS_URL` in `.env` are for processes you start on the host.
 
 Changing `POSTGRES_PASSWORD` after the first start does **not** change the password inside an existing `pgdata` volume; recreate it (`docker compose down -v`, which deletes the data) or change it with `ALTER USER`.

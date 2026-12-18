@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { inspect } from "node:util";
 import type { LoggerService } from "@nestjs/common";
 import { pino, type DestinationStream, type Logger } from "pino";
-import { currentRequestId } from "./request-context.js";
+import { requestContext } from "./request-context.js";
 
 /**
  * Fields that must never reach a log line, wherever they appear one level down
@@ -34,8 +34,13 @@ export function createLogger(level: string, destination?: DestinationStream): Lo
     level,
     redact: { paths: REDACT_PATHS, censor: "[REDACTED]" },
     mixin: () => {
-      const requestId = currentRequestId();
-      return requestId === undefined ? {} : { requestId };
+      const store = requestContext.getStore();
+      if (store === undefined) return {};
+      return {
+        requestId: store.requestId,
+        ...(store.keyId === undefined ? {} : { keyId: store.keyId }),
+        ...(store.tenantId === undefined ? {} : { tenantId: store.tenantId }),
+      };
     },
   };
   return destination === undefined ? pino(options) : pino(options, destination);
@@ -87,11 +92,15 @@ export class PinoLoggerService implements LoggerService {
 export function createRequestLogging(logger: Logger) {
   return (req: IncomingMessage, res: ServerResponse, next: () => void): void => {
     const started = process.hrtime.bigint();
+    // Captured now, inside the request context: the store is mutated later by the auth guard.
+    const principal = requestContext.getStore();
     res.on("finish", () => {
       const path = (req.url ?? "").split("?")[0];
       const durationMs = Math.round(Number(process.hrtime.bigint() - started) / 1e5) / 10;
       const line = {
         requestId: res.getHeader("x-request-id"),
+        ...(principal?.keyId === undefined ? {} : { keyId: principal.keyId }),
+        ...(principal?.tenantId === undefined ? {} : { tenantId: principal.tenantId }),
         req: { method: req.method, path },
         res: { statusCode: res.statusCode },
         durationMs,
