@@ -1,5 +1,5 @@
 import { StrKey } from "@stellar/stellar-sdk";
-import type { GetEventsRequest, GetEventsResponse, RpcContractEvent } from "@muxpay/stellar";
+import { RpcLimitError, RpcRequestError, RpcUnavailableError, type GetEventsRequest, type GetEventsResponse, type RpcContractEvent } from "@muxpay/stellar";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase, shouldRunDatabaseTests, type TestDatabase } from "../database/test-database.js";
 import { IndexerLoop, type EventSource, type IndexerLogger } from "./indexer-loop.js";
@@ -47,6 +47,29 @@ class Chain implements EventSource {
     const matching = this.events.filter((e) => (after !== undefined ? e.id > after : e.ledger >= from));
     const page = matching.slice(0, request.limit ?? 3);
     const cursor = page[page.length - 1]?.id ?? after ?? idOf(request.startLedger ?? 2);
+    return Promise.resolve({ events: page, cursor, latestLedger: this.tip, oldestLedger: 2 });
+  }
+}
+
+/** A chain whose node fails on a schedule, and that also answers bounded ledger ranges like the real one (VF-28). */
+class FlakyChain extends Chain {
+  /** What the next calls do, in order: an error to throw, or `undefined` to answer. */
+  schedule: (Error | undefined)[] = [];
+
+  override getEvents(request: GetEventsRequest): Promise<GetEventsResponse> {
+    const fault = this.schedule.shift();
+    if (fault !== undefined) {
+      this.requests.push(request);
+      return Promise.reject(fault);
+    }
+    const { startLedger, endLedger } = request;
+    if (startLedger === undefined || endLedger === undefined) return super.getEvents(request);
+    this.requests.push(request);
+    const limit = request.limit ?? 3;
+    const page = this.events.filter((e) => e.ledger >= startLedger && e.ledger < endLedger).slice(0, limit);
+    const scannedTo = Math.min(this.tip, endLedger - 1);
+    const endOfSpan = `${((BigInt(scannedTo) << 32n) | 0xffff_ffffn).toString().padStart(19, "0")}-4294967295`;
+    const cursor = page.length === limit ? (page[page.length - 1]?.id ?? endOfSpan) : endOfSpan;
     return Promise.resolve({ events: page, cursor, latestLedger: this.tip, oldestLedger: 2 });
   }
 }
@@ -248,5 +271,33 @@ describe.skipIf(!shouldRunDatabaseTests)("the indexer with its real sink", { tag
     await expect(a.running).rejects.toMatchObject({ name: "StreamLockLostError" });
     expect(a.loop.status().state).toBe("failed");
     expect(await storedIds(401, 401)).toEqual([]);
+  });
+  it("fault injection: node failures, a refused span and a failing matcher, then recovery, store the complete set once (I-07)", async () => {
+    const chain = new FlakyChain();
+    for (let ledger = 500; ledger < 540; ledger++) chain.events.push(eventAt(ledger));
+    const key = stream();
+    const unavailable = (): Error => new RpcUnavailableError(4, "timeout", ["0:http://node"]);
+    const a = instance(key, chain);
+    // set before the first request goes out: the loop starts by taking the lock, which takes a round trip
+    chain.schedule.push(
+      undefined,
+      unavailable(),
+      new RpcLimitError("0:http://node"),
+      undefined,
+      new RpcRequestError("rejected", { httpStatus: 429, endpoint: "0:http://node" }),
+    );
+    chain.schedule.push(unavailable(), undefined, new RpcLimitError("0:http://node"), new RpcLimitError("0:http://node"), undefined, unavailable());
+    a.handler.failures = 2;
+
+    // The cursor is written last, in the same transaction as the events: once it is there the last page is committed.
+    await until(async () => ((await storedCursor(key)) ?? "") >= idOf(539), "the cursor to reach the last event", 15_000);
+
+    const ids = chain.events.map((e) => e.id);
+    expect(a.handler.seen).toEqual(ids); // once each, in order
+    expect(await storedIds(500, 539)).toEqual(ids);
+    expect(chain.schedule).toEqual([]); // every injected fault was hit
+    // a refused span was answered with a bounded request, never combined with a cursor
+    expect(chain.requests.some((r) => r.endLedger !== undefined)).toBe(true);
+    expect(chain.requests.every((r) => r.cursor === undefined || (r.startLedger === undefined && r.endLedger === undefined))).toBe(true);
   });
 });

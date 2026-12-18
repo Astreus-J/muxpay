@@ -3,15 +3,18 @@ import {
   compareEventIds,
   isRpcError,
   ledgerOfEventId,
+  RpcLimitError,
   RpcOutOfRangeError,
   SacFilterError,
   type CallOptions,
+  type EndpointStatus,
   type EventFilter,
   type GetEventsRequest,
   type GetEventsResponse,
   type GetHealthResponse,
   type RpcContractEvent,
 } from "@muxpay/stellar";
+import { firstLedgerToRead } from "./cursor.js";
 import { IndexerFatalError, StreamLockAbortedError } from "./stream-errors.js";
 
 /**
@@ -27,14 +30,20 @@ import { IndexerFatalError, StreamLockAbortedError } from "./stream-errors.js";
  *  - The set of registered SACs is read again every cycle.
  *
  * Storing the page is the sink's job (I-02, `PostgresPageSink`). Out of scope here, with their own issues: the
- * stored-cursor and retention gap checks and the `accept-gap` command (I-06), shrinking the span after `-32001` and publishing health
- * (I-07, I-08). What the loop does meanwhile is the safe thing: it never advances over an error and it retries.
+ * stored-cursor and retention gap checks and the `accept-gap` command (I-06) and the health endpoint (I-08). What the
+ * loop does meanwhile is the safe thing: it never advances over an error and it retries.
+ *
+ * Failures (I-07): every error is retried with a growing wait, and the cursor never moves on one. A node that answers
+ * `-32001` (the scan was too heavy, VF-29) is not a failure yet: the loop asks again for a bounded span of ledgers,
+ * halving it until the node accepts, and only gives up when one ledger is too much.
  */
 
 /** What the loop needs from the node. `RpcClient` satisfies it. */
 export interface EventSource {
   getEvents(request: GetEventsRequest, options?: CallOptions): Promise<GetEventsResponse>;
   getHealth(options?: CallOptions): Promise<GetHealthResponse>;
+  /** Where each endpoint stands (failover, cooling down), when the source has more than one. `RpcClient` has it. */
+  endpointStatus?(): EndpointStatus[];
 }
 
 /** The SACs to follow, read from the database. */
@@ -122,6 +131,10 @@ export interface IndexerStatus {
   /** The node's tip as of the last answer. */
   latestLedger: number | null;
   consecutiveFailures: number;
+  /** Ledgers per request while the node refuses heavier scans (`-32001`); `null` when requests are not bounded. */
+  scanWindow: number | null;
+  /** The RPC endpoints and which are out of rotation, when the source reports them. */
+  endpoints: EndpointStatus[];
 }
 
 /** A node that returned a cursor behind the one it was given. The page is not applied. */
@@ -141,6 +154,21 @@ const MAX_ERROR_TEXT = 300;
 const DEFAULT_BACKOFF = { baseMs: 1_000, maxMs: 30_000 };
 /** The poll interval is stretched by up to this fraction, so replicas started together drift apart. */
 const POLL_JITTER = 0.2;
+/** One call scans at most about 10,000 ledgers (VF-29); after `-32001` the first bounded try is half of it. */
+const MAX_SCAN_WINDOW = 10_000;
+const FIRST_SCAN_WINDOW = MAX_SCAN_WINDOW / 2;
+/** Successful requests at one window size before it is doubled again, so a size the node just refused is not retried at once. */
+const SUCCESSES_TO_GROW = 3;
+
+/**
+ * A bounded request that continues from an event id starts in that event's ledger (a cursor and a ledger range cannot
+ * be combined, VF-28), so the node sends the ledger's earlier events again. They were applied with the page that ended
+ * at the cursor; the page carries only what comes after it.
+ */
+function eventsAfter(cursor: string | null, events: RpcContractEvent[]): RpcContractEvent[] {
+  if (cursor === null) return events;
+  return events.filter((event) => compareEventIds(event.id, cursor) !== -1 && compareEventIds(event.id, cursor) !== 0);
+}
 
 const defaultTimers: IndexerTimers = {
   random: () => Math.random(),
@@ -161,7 +189,10 @@ export class IndexerLoop {
   private readonly stopSignal = new AbortController();
   private readonly timers: IndexerTimers;
   private readonly backoff: { baseMs: number; maxMs: number };
-  private current: IndexerStatus = { state: "starting", cursor: null, latestLedger: null, consecutiveFailures: 0 };
+  private current = { state: "starting" as IndexerState, cursor: null as string | null, latestLedger: null as number | null, consecutiveFailures: 0 };
+  /** Ledgers per request after the node refused a heavier scan; `null` while requests are not bounded. */
+  private scanWindow: number | null = null;
+  private windowSuccesses = 0;
   private started: Promise<void> | undefined;
   private contractKey = "";
 
@@ -187,7 +218,7 @@ export class IndexerLoop {
 
   /** A copy of the current state, for health and metrics. */
   status(): IndexerStatus {
-    return { ...this.current };
+    return { ...this.current, scanWindow: this.scanWindow, endpoints: this.source.endpointStatus?.() ?? [] };
   }
 
   /**
@@ -258,12 +289,17 @@ export class IndexerLoop {
     }
     const filters = buildSacEventFilters(contractIds);
     const previous = this.current.cursor;
-    const page = await this.source.getEvents(await this.requestFrom(previous, filters, signal), { signal });
+    const page = await this.fetchPage(previous, filters, signal);
+    if (page === null) {
+      // The window starts beyond the node's tip: nothing to read until it moves.
+      this.setState("caught_up");
+      return "idle";
+    }
     if (previous !== null && compareEventIds(page.cursor, previous) === -1) throw new CursorRegressionError(previous, page.cursor);
 
     // From here on the page belongs to the processing step: it is neither interrupted nor skipped.
     await this.sink.accept({
-      events: page.events,
+      events: eventsAfter(previous, page.events),
       cursor: page.cursor,
       previousCursor: previous,
       latestLedger: page.latestLedger,
@@ -279,11 +315,75 @@ export class IndexerLoop {
     return more ? "more" : "idle";
   }
 
-  private async requestFrom(cursor: string | null, filters: EventFilter[], signal: AbortSignal): Promise<GetEventsRequest> {
+  /**
+   * Asks the node for the next page. A `-32001` is answered by asking again for fewer ledgers, within this cycle and
+   * without counting as a failure; the size that worked is kept and grows back after a few successes. Returns `null`
+   * when a bounded request would start beyond the node's tip.
+   */
+  private async fetchPage(cursor: string | null, filters: EventFilter[], signal: AbortSignal): Promise<GetEventsResponse | null> {
+    for (;;) {
+      const request = await this.requestFrom(cursor, filters, signal);
+      if (request === null) return null;
+      try {
+        const page = await this.source.getEvents(request, { signal });
+        this.noteScanSucceeded();
+        return page;
+      } catch (error) {
+        if (!(error instanceof RpcLimitError)) throw error;
+        this.shrinkScanWindow(error);
+      }
+    }
+  }
+
+  private async requestFrom(cursor: string | null, filters: EventFilter[], signal: AbortSignal): Promise<GetEventsRequest | null> {
     const limit = this.settings.pageLimit;
-    if (cursor !== null) return { cursor, limit, filters };
-    const startLedger = this.settings.startLedger ?? (await this.source.getHealth({ signal })).latestLedger;
-    return { startLedger, limit, filters };
+    if (this.scanWindow === null) {
+      if (cursor !== null) return { cursor, limit, filters };
+      const startLedger = this.settings.startLedger ?? (await this.source.getHealth({ signal })).latestLedger;
+      return { startLedger, limit, filters };
+    }
+    // A cursor cannot be combined with a ledger range (VF-28), so the bounded request names the ledger the cursor leads to.
+    const startLedger =
+      cursor === null
+        ? (this.settings.startLedger ?? (await this.source.getHealth({ signal })).latestLedger)
+        : (firstLedgerToRead(cursor) ?? this.fail("The stored cursor is not an event id."));
+    // Asking beyond the tip is an error the node reports like a retention gap (VF-50), so the tip is checked first.
+    let tip = this.current.latestLedger;
+    if (tip === null || startLedger > tip) {
+      tip = (await this.source.getHealth({ signal })).latestLedger;
+      this.current.latestLedger = tip;
+    }
+    if (startLedger > tip) return null;
+    // `endLedger` is exclusive, and one beyond the tip is accepted (VF-50).
+    return { startLedger, endLedger: startLedger + this.scanWindow, limit, filters };
+  }
+
+  private fail(message: string): never {
+    throw new RangeError(message);
+  }
+
+  private shrinkScanWindow(error: RpcLimitError): void {
+    const current = this.scanWindow;
+    if (current === 1) throw error; // one ledger is too much for this node: a failure, with the usual backoff
+    this.scanWindow = current === null ? FIRST_SCAN_WINDOW : Math.floor(current / 2);
+    this.windowSuccesses = 0;
+    this.logger.warn(
+      { ledgersPerRequest: this.scanWindow, cursor: this.current.cursor },
+      "the node refused the span as too heavy (-32001); asking for fewer ledgers",
+    );
+  }
+
+  private noteScanSucceeded(): void {
+    if (this.scanWindow === null) return;
+    this.windowSuccesses += 1;
+    if (this.windowSuccesses < SUCCESSES_TO_GROW) return;
+    this.windowSuccesses = 0;
+    const doubled = this.scanWindow * 2;
+    this.scanWindow = doubled > MAX_SCAN_WINDOW ? null : doubled;
+    this.logger.info(
+      { ledgersPerRequest: this.scanWindow },
+      this.scanWindow === null ? "requests are no longer bounded" : "asking for more ledgers per request again",
+    );
   }
 
   /**
