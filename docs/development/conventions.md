@@ -1,0 +1,54 @@
+# Engineering Conventions
+
+All code, comments, identifiers, commit messages, issues, PRs and documentation are in **English**.
+
+## TypeScript
+
+- `strict: true` plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `verbatimModuleSyntax`.
+- `any` is banned (`@typescript-eslint/no-explicit-any: error`); use `unknown` and narrow. Exceptions need a one-line justification comment.
+- Explicit types on exported functions, classes and public interfaces; inference is fine inside bodies.
+- Money and chain numbers: `bigint` in code, `string` on the wire, `NUMERIC(39,0)` in the database. **Never `number`** for amounts or `u64` ids.
+- Naming: `camelCase` values, `PascalCase` types and classes, `SCREAMING_SNAKE_CASE` constants, `kebab-case` file names, one main export per file for classes.
+- Errors: throw typed `MuxPayError` subclasses with a stable `code`; never throw strings; no empty `catch`.
+- Logging: structured (pino), never `console.log` in application code.
+- Dependencies: justify each new runtime dependency in the PR; the SDK has no runtime dependencies.
+- Dependency injection through Nest providers; pure logic goes in `packages/*` without framework imports.
+
+## Backend (NestJS)
+
+Controllers: HTTP only. Services: use cases and transactions. Repositories: only where they hide real complexity (ledger, allocation, outbox). DTOs are Zod schemas from `packages/shared`. Every endpoint has OpenAPI metadata and tests. Versioned under `/v1`. Details: [backend architecture](../architecture/backend-architecture.md).
+
+## Rust (contract)
+
+`cargo fmt`, `cargo clippy -- -D warnings`, `#![no_std]`, no `unwrap` in contract code outside tests, explicit error enum, tests with `soroban-sdk` testutils.
+
+## Testing strategy
+
+| Level | Tooling | What it must prove |
+|---|---|---|
+| Unit | Vitest | Parser, `W…` round-trip, journal balancing, signature vectors, matcher rules |
+| Integration | Vitest + Postgres/Redis containers | **Idempotency** (duplicate, overlap, crash, concurrency), allocation under concurrency, outbox, tenant isolation |
+| Contract | `cargo test` | Auth on every privileged function, sweep destination fixed, init once |
+| SDK | Vitest + mocked fetch; contract tests against local API | Retries, idempotency-key reuse, error mapping, signature verification |
+| Testnet | Vitest tag `@testnet`, manual workflow | CAP-84 flow with real transactions |
+| E2E | Scripted demo scenario | Whole stack from clean state |
+
+**Coverage**: reported in CI, not used as a merge gate. What is required instead is that every invariant listed in the architecture docs (idempotency layers, ledger balance, tenant isolation, signature verification) has at least one test that fails when the invariant is broken. Reviewers check this on PRs touching those areas.
+
+## Code quality tooling
+
+ESLint (flat config) with type-aware rules, Prettier, `tsc --noEmit`, `npm audit` (reported), `cargo audit`, secret scan, markdown link check. All run in CI; PRs cannot merge red.
+
+## Git
+
+- Conventional Commits: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `perf`, `build`; optional scope matching an area (`indexer`, `api`, `sdk`, `contract`, `dashboard`, `db`, `ops`). Breaking change: `!` or `BREAKING CHANGE:` footer.
+- Branches: `feature/<issue>-<slug>`, `fix/…`, `docs/…`, `refactor/…`, `chore/…` off `main` (ADR-0014).
+- PRs: small, linked to an issue (`Closes #n`), squash-merged with a conventional title.
+
+## Definition of Ready (issue)
+
+Objective clear; acceptance criteria verifiable; scope and out-of-scope stated; dependencies done or noted; no blocking open question.
+
+## Definition of Done (issue)
+
+Implemented; tests that fail without the change; lint, typecheck, CI green; docs updated (and ADR if a decision changed); acceptance criteria checked; no secrets; PR reviewed (or self-review checklist when single-builder); issue closed with evidence link.
