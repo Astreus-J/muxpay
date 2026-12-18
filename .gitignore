@@ -27,3 +27,6 @@ planning/rendered/
 .vscode/
 __pycache__/
 *.pyc
+
+# Prisma generated client (rebuilt by npm run build, typecheck and test)
+apps/api/src/generated/
