@@ -20,5 +20,9 @@
     "plan:validate": "python3 -I scripts/planning/github_planning.py validate",
     "plan:stats": "python3 -I scripts/planning/github_planning.py stats",
     "plan:index": "python3 -I scripts/planning/github_planning.py index"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2"
   }
 }

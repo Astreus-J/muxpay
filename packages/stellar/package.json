@@ -2,6 +2,7 @@
   "name": "@muxpay/stellar",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "description": "Stellar integration: RPC client, W address codec, SAC event parser.",
   "license": "Apache-2.0",
   "dependencies": {
@@ -9,5 +10,8 @@
   },
   "devDependencies": {
     "@muxpay/config": "*"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   }
 }

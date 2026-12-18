@@ -2,6 +2,10 @@
   "name": "@muxpay/shared",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "description": "Zod schemas, types and error codes shared by the API, the Stellar library and the SDK tests.",
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
 }
