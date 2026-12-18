@@ -56,7 +56,8 @@ erDiagram
 
 | Table | Key columns | Constraints |
 |---|---|---|
-| `chain_cursors` | `stream_key` PK, `network`, `cursor`, `last_ledger`, `status` (`running`/`gap`/`stopped`), `gap_from`, `gap_to`, `updated_at` | |
+| `chain_cursors` | `stream_key` PK, `network`, `cursor`, `last_ledger`, `status` (`running`/`gap`), `gap_from`, `gap_to`, `gap_detected_at`, `updated_at` | |
+| `gap_acceptances` | `id`, `stream_key` (a name, no foreign key), `network`, `from_ledger`, `to_ledger`, `ledgers_skipped`, `cursor_before`, `cursor_after`, `operator`, `os_user`, `reason`, `accepted_at` | Append-only (trigger). One row per `accept-gap` |
 | `raw_events` | `network`, `event_id`, `ledger`, `closed_at`, `tx_hash`, `tx_index`, `op_index`, `contract_id`, `topics jsonb`, `value text`, `ingested_at` | PK `(network, event_id)` |
 
 ### Payments
@@ -126,7 +127,7 @@ Two caller obligations: a replay is recognised by `paymentId` alone and nothing 
 
 ## What I-02 implemented, and where it differs from the tables above
 
-- `chain_cursors` has `stream_key`, `network`, `cursor`, `last_ledger`, `updated_at`. `status`, `gap_from` and `gap_to` are not there: nothing writes them until I-06 (gap detection against RPC retention), which adds them in its own migration.
+- `chain_cursors` has `status` (`running` or `gap`: there is no `stopped`, a stopped process leaves the row as it was), `gap_from` (the first ledger not read), `gap_to` (the oldest ledger the node served when the gap was found, null if unknown) and `gap_detected_at` since I-06. A CHECK ties them: a stream in a gap has `gap_from` and `gap_detected_at`, a running one has none of the three. `gap_acceptances` is new in I-06 and has no foreign key to `chain_cursors`, so the record of who accepted a loss survives anything done to the stream's row.
 - `raw_events` has no `tx_index` or `op_index`: the `getEvents` response has no such fields (VF-27); the position is in `event_id`. It has `(network, ledger)` as an index, for the backfill that I-06 will need.
 - CHECKs: `event_id` and `cursor` are `<19 digits>-<10 digits>`, `contract_id` is `C` + 55 base32 characters, `tx_hash` is 64 lowercase hex, `ledger` is positive, `topics` is a JSON array. The database refuses a row the node could not have sent, which makes the page fail instead of storing it.
 - `raw_events` rejects `UPDATE`, `DELETE` and `TRUNCATE` by trigger (error `23000`), like the ledger tables. A stored event is what the node said; a correction is a new fact elsewhere, never an edit.

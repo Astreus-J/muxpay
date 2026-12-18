@@ -27,6 +27,17 @@ node dist/cli/seed-tenant.js --tenant-id <uuid> --scopes read                   
 docker compose --profile app run --rm --no-deps api node dist/cli/seed-tenant.js --name demo   # inside compose
 ```
 
+## Indexer gap
+
+When the node no longer serves the ledgers the indexer needs, the stream stops (`chain_cursors.status = 'gap'`) and skips nothing. To give those ledgers up on purpose, stop the indexer and run, with an explicit ledger and your name (both recorded):
+
+```bash
+node dist/cli/accept-gap.js --to <ledger> --operator "<your name>" --reason "<why>"
+docker compose --profile app run --rm --no-deps indexer node dist/cli/accept-gap.js --to <ledger> --operator "<your name>"   # inside compose
+```
+
+It refuses while an indexer runs, for a stream that is not in a gap, and for a ledger that would skip nothing. See [the indexer architecture](../../docs/architecture/indexer-architecture.md) and the incident runbook.
+
 Database: Prisma 7 with raw SQL appended to migrations (`prisma/`). `npm run db:migrate -w @muxpay/api` applies them; `npm run test:integration` runs the database tests, tagged `integration`, when `DATABASE_URL` points at a Postgres server (they create and drop their own databases, and are skipped locally without it, never in CI); `npm test` leaves them out. `prisma generate` runs before build, typecheck and every test command; the client is not committed.
 
 Configuration: `src/common/config.ts` validates the environment at start; every variable, its default and its rule are in the [deployment architecture](../../docs/architecture/deployment-architecture.md#environment-variables-names-stable-values-never-committed). Required: `DATABASE_URL`, `REDIS_URL`, `API_KEY_PEPPER`, `APP_ENCRYPTION_KEY`. Tests build an `AppConfig` with `testConfig()` from `src/common/test-config.ts`.
