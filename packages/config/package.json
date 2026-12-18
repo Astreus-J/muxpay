@@ -2,6 +2,15 @@
   "name": "@muxpay/config",
   "version": "0.0.0",
   "private": true,
-  "description": "Shared TypeScript and lint configuration (filled in by F-03, F-04).",
-  "license": "Apache-2.0"
+  "description": "Shared TypeScript configuration presets (base, node-lib, nest, react). Lint presets arrive with F-04.",
+  "license": "Apache-2.0",
+  "files": [
+    "tsconfig.*.json"
+  ],
+  "exports": {
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./tsconfig.node-lib.json": "./tsconfig.node-lib.json",
+    "./tsconfig.nest.json": "./tsconfig.nest.json",
+    "./tsconfig.react.json": "./tsconfig.react.json"
+  }
 }
