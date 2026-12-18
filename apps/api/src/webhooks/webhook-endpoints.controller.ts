@@ -1,11 +1,13 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Post } from "@nestjs/common";
 import { RequireScope, Tenant } from "../auth/decorators.js";
 import type { TenantContext } from "../auth/tenant-context.js";
+import { StrictRateLimit } from "../rate-limit/rate-limit.js";
 import { CreateWebhookEndpointDto, type CreatedWebhookEndpointView, type WebhookEndpointView } from "./webhook-endpoint.dto.js";
 import { WebhookEndpointsService } from "./webhook-endpoints.service.js";
 
-/** Endpoint management needs the admin scope on top of read or write (api-security.md). */
+/** Endpoint management needs the admin scope on top of read or write, and gets the strict rate limit (api-security.md). */
 @RequireScope("admin")
+@StrictRateLimit()
 @Controller("webhook-endpoints")
 export class WebhookEndpointsController {
   constructor(@Inject(WebhookEndpointsService) private readonly endpoints: WebhookEndpointsService) {}

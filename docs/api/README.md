@@ -26,7 +26,7 @@ Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids 
 | GET | `/v1/webhook-endpoints` | List | P0 |
 | DELETE | `/v1/webhook-endpoints/{id}` | Disable (idempotent; the row stays for the delivery log) | P0 |
 
-The three `/v1/webhook-endpoints` routes also need the `admin` scope.
+The three `/v1/webhook-endpoints` routes also need the `admin` scope and share the strict rate limit (10 per minute per key).
 | GET | `/v1/webhook-deliveries` | Delivery log with attempts | P1 |
 | POST | `/v1/reconciliations` | Run reconciliation `{ vaultId, assetId }` | P1 |
 | GET | `/v1/api-keys`, POST, DELETE | Key management | P1 |

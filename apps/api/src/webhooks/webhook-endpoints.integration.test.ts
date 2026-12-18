@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { Writable } from "node:stream";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../app.module.js";
 import { createTenantKey, type SeededKey } from "../auth/seed.js";
 import { configureApp } from "../bootstrap.js";
@@ -13,12 +13,27 @@ import { SecretBox } from "../common/secret-box.js";
 import { testConfig } from "../common/test-config.js";
 import { APP_CONFIG, LOGGER, PG_POOL, REDIS_CLIENT } from "../common/tokens.js";
 import { createTestDatabase, shouldRunDatabaseTests, type TestDatabase } from "../database/test-database.js";
+import { RATE_LIMIT_STORE } from "../rate-limit/rate-limit.js";
+import type { RateLimitHit, RateLimitStore } from "../rate-limit/rate-limit.store.js";
 import { webhookSecretContext } from "./webhook-endpoints.service.js";
 
 const PEPPER = "webhook-endpoints-test-pepper-0123456789";
 const ENCRYPTION_KEY = randomBytes(32).toString("base64");
 const SECRET = /^whsec_[A-Za-z0-9_-]{43}$/;
 const VALID = { url: "https://hooks.example.com/muxpay", events: ["payment.confirmed"] };
+
+/** One window per bucket, emptied before each test, so the strict limit only bites where a test means it to. */
+class MemoryRateLimitStore implements RateLimitStore {
+  readonly counts = new Map<string, number>();
+
+  hit(bucket: string, windowMs: number): Promise<RateLimitHit> {
+    const count = (this.counts.get(bucket) ?? 0) + 1;
+    this.counts.set(bucket, count);
+    return Promise.resolve({ count, resetMs: windowMs });
+  }
+}
+
+const rateLimits = new MemoryRateLimitStore();
 
 let db: TestDatabase;
 let app: INestApplication;
@@ -70,6 +85,8 @@ beforeAll(async () => {
     .useValue({ query: vi.fn().mockResolvedValue({}), end: vi.fn() })
     .overrideProvider(REDIS_CLIENT)
     .useValue({ ping: vi.fn().mockResolvedValue("PONG"), quit: vi.fn() })
+    .overrideProvider(RATE_LIMIT_STORE)
+    .useValue(rateLimits)
     .compile();
   app = moduleRef.createNestApplication();
   configureApp(app);
@@ -81,6 +98,10 @@ beforeAll(async () => {
   keys["aAdminRead"] = await createTenantKey(db.prisma, PEPPER, { tenantId: keys["a"].tenantId, scopes: ["read", "admin"] });
   keys["b"] = await createTenantKey(db.prisma, PEPPER, { name: "tenant-b", scopes: ["read", "write", "admin"] });
 }, 60_000);
+
+beforeEach(() => {
+  rateLimits.counts.clear();
+});
 
 afterAll(async () => {
   if (app) await app.close();
@@ -180,6 +201,20 @@ describe.skipIf(!shouldRunDatabaseTests)("scopes", { tags: ["integration"] }, ()
 
   it("needs write to create: 403 for a read+admin key, which can still list", async () => {
     expect((await call("", { method: "POST", key: key("aAdminRead"), body: VALID })).status).toBe(403);
+    expect((await call("", { key: key("aAdminRead") })).status).toBe(200);
+  });
+});
+
+describe.skipIf(!shouldRunDatabaseTests)("strict rate limit", { tags: ["integration"] }, () => {
+  it("allows 10 management calls per key per minute and answers the 11th with 429", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 10; i++) statuses.push((await call("", { key: key("a") })).status);
+    expect(statuses).toEqual(Array<number>(10).fill(200));
+    const res = await call("", { method: "POST", key: key("a"), body: VALID });
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("60");
+    expect(((await res.json()) as { code: string }).code).toBe("rate_limited");
+    // Another key of the same tenant has its own count.
     expect((await call("", { key: key("aAdminRead") })).status).toBe(200);
   });
 });
