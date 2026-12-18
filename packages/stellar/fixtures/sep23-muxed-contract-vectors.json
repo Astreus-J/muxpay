@@ -1,0 +1,55 @@
+{
+  "note": "Muxed contract (W...) strkey test vectors. The two SEP-23 valid vectors and the five invalid ones come from SEP-23 version 1.4.0 (updated 2026-09-18, https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0023.md), transcribed from a fetched copy and re-verified here: every valid vector decodes with a correct checksum to the contract and id listed, and every invalid one is rejected. The testnet entry is the address used in experiment E-01 (see docs/research/technical-validation.md, VF-21) and is not part of SEP-23.",
+  "valid": [
+    {
+      "source": "SEP-23 1.4.0",
+      "title": "Mux id 0",
+      "strkey": "WA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUAAAAAAAAAAAAAWWC",
+      "contractId": "CA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUWDA",
+      "contractHashHex": "3f0c34bf93ad0d9971d04ccc90f705511c838aad9734a4a2fb0d7a03fc7fe89a",
+      "id": "0"
+    },
+    {
+      "source": "SEP-23 1.4.0",
+      "title": "Unsigned id above the maximum signed 64-bit integer",
+      "strkey": "WA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVAAAAAAAAAAAACWJY",
+      "contractId": "CA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUWDA",
+      "contractHashHex": "3f0c34bf93ad0d9971d04ccc90f705511c838aad9734a4a2fb0d7a03fc7fe89a",
+      "id": "9223372036854775808"
+    },
+    {
+      "source": "testnet E-01",
+      "title": "Vault CD2ZKRSC... with mux id 1001, accepted by the network as a SAC transfer destination",
+      "strkey": "WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAD5F55Y",
+      "contractId": "CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG",
+      "id": "1001"
+    }
+  ],
+  "invalid": [
+    {
+      "source": "SEP-23 1.4.0",
+      "reason": "The unused trailing bit must be zero in the last base-32 symbol",
+      "strkey": "WA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUAAAAAAAAAAAAAWWD"
+    },
+    {
+      "source": "SEP-23 1.4.0",
+      "reason": "Invalid length (congruent to 6 mod 8)",
+      "strkey": "WA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUAAAAAAAAAAAAAWWCA"
+    },
+    {
+      "source": "SEP-23 1.4.0",
+      "reason": "Invalid length (base-32 decoding should yield 43 bytes, not 44)",
+      "strkey": "WA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUAAAAAAAAAAAAAAIOUI"
+    },
+    {
+      "source": "SEP-23 1.4.0",
+      "reason": "Invalid algorithm (low 3 bits of the version byte are 7)",
+      "strkey": "W47QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUAAAAAAAAAAAADXHW"
+    },
+    {
+      "source": "SEP-23 1.4.0",
+      "reason": "Invalid checksum",
+      "strkey": "WA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUAAAAAAAAAAAAAWWA"
+    }
+  ]
+}
