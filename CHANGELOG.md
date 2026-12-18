@@ -5,6 +5,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- Webhook endpoints (W-02): `POST`, `GET` and `DELETE /v1/webhook-endpoints` behind the `admin` scope. The `whsec_` secret is returned once and stored only encrypted (AES-256-GCM, versioned key id, tenant-bound); URLs must be `https` and public. New table `webhook_endpoints`.
 - Rate limiting (B-10): per IP before authentication and per API key after it, with a strict profile for management routes (`@StrictRateLimit()`); `429 rate_limited` with `Retry-After`; management routes fail closed when Redis is down, the rest fail open. Limits set by `RATE_LIMIT_*_PER_MINUTE`.
 - RPC failure handling in the indexer (I-07): a `-32001` (scan too heavy) is answered by asking for fewer ledgers, halving from 5,000 down to one and growing back after three successes, without counting as a failure and without a cursor combined with a range; the loop drops events at or before its cursor from a re-read ledger; `status()` reports the span and the RPC endpoints' failover state; fault-injection tests (25 seeded schedules, and one against the real sink and Postgres) show failures then recovery give the complete event set once. Measurements in VF-50.
 - `@muxpay/shared`: webhook signing and verification (W-04): `signWebhook`, `verifyWebhookSignature` and `verifyWebhook` over the raw body, HMAC-SHA256 with a 300 s tolerance, constant-time comparison, several `v1` values during rotation; published test vectors in `fixtures/webhooks/`.
