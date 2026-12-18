@@ -5,10 +5,16 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- Audit of the planning deliverables and B-03 (`docs/security/audit-2026-12-18.md`) and a timing measurement tool.
 - Planning phase: research, product, architecture, security and operations documentation.
 - 15 architecture decision records (all *Proposed*).
 - Planning manifests for 101 issues, 24 labels and 9 milestones, with a validation and apply tool.
 - Repository scaffolding: license, contributing guide, security policy, GitHub templates, documentation CI check.
+
+### Fixed
+- API key checks now run the same queries for every credential, shrinking the timing gap between an unknown and a known key prefix from 680 µs to about 100 µs.
+- The `Bearer` scheme is matched case-insensitively.
+- `npm audit` reports 0 vulnerabilities: `effect` pinned to 3.22.6 (ReDoS in a transitive Prisma CLI dependency).
 
 ### Not yet implemented
 - Everything functional: contract, indexer, API, SDK, webhooks, dashboard. See the status table in the README.
