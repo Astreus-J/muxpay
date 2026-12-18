@@ -15,10 +15,33 @@ const apiVersionSchema = z.literal(WEBHOOK_API_VERSION);
 const timestampSchema = z.iso.datetime({ offset: true });
 const uuidSchema = z.uuid();
 
+/** Largest Stellar amount: amounts are i128 on chain. */
+export const I128_MAX = 2n ** 127n - 1n;
+
+/** Parses a base-unit decimal string, or returns null; refinements also run on values a regex rejected. */
+function toBigInt(value: string): bigint | null {
+  return /^-?[0-9]+$/.test(value) ? BigInt(value) : null;
+}
+
+const withinI128 = (value: string): boolean => {
+  const parsed = toBigInt(value);
+  return parsed === null || (parsed < 0n ? -parsed : parsed) <= I128_MAX;
+};
+const I128_MESSAGE = "Value must fit in a Stellar i128 amount";
+
 /** Base units are decimal strings on the wire: never a JSON number. */
-const amountSchema = z.string().regex(/^[1-9][0-9]{0,38}$/, "Amount must be a positive base-unit integer as a decimal string");
-const balanceSchema = z.string().regex(/^(0|[1-9][0-9]{0,38})$/, "Balance must be a non-negative base-unit integer as a decimal string");
-const differenceSchema = z.string().regex(/^(0|-?[1-9][0-9]{0,38})$/, "Difference must be a signed base-unit integer as a decimal string");
+const amountSchema = z
+  .string()
+  .regex(/^[1-9][0-9]{0,38}$/, "Amount must be a positive base-unit integer as a decimal string")
+  .refine(withinI128, I128_MESSAGE);
+const balanceSchema = z
+  .string()
+  .regex(/^(0|[1-9][0-9]{0,38})$/, "Balance must be a non-negative base-unit integer as a decimal string")
+  .refine(withinI128, I128_MESSAGE);
+const differenceSchema = z
+  .string()
+  .regex(/^(0|-?[1-9][0-9]{0,38})$/, "Difference must be a signed base-unit integer as a decimal string")
+  .refine(withinI128, I128_MESSAGE);
 
 /** Sender of a SAC transfer: a classic account (G...) or a contract (C...). */
 const fromAddressSchema = z.string().regex(/^[GC][A-Z2-7]{55}$/, "Sender must be a Stellar G... or C... address");
@@ -56,16 +79,30 @@ export const PaymentUnattributedDataSchema = z.object({
 /** Candidate explanations for a vault balance vs subledger difference (P-04). */
 export const ReconciliationMismatchCauseSchema = z.enum(["unindexed_ledger", "unattributed", "clawback"]);
 
-export const ReconciliationMismatchDataSchema = z.object({
-  vaultId: uuidSchema,
-  assetId: uuidSchema,
-  onChainBalance: balanceSchema,
-  subledgerBalance: balanceSchema,
-  difference: differenceSchema,
-  indexedLedger: ledgerSchema,
-  chainLedger: ledgerSchema,
-  causes: z.array(ReconciliationMismatchCauseSchema),
-});
+/**
+ * `difference` is `onChainBalance - subledgerBalance` and is never zero: a matching vault emits no
+ * event. `causes` may be empty when no candidate explains the difference, and `indexedLedger` may
+ * briefly exceed `chainLedger` when RPC nodes lag each other, so neither is constrained.
+ */
+export const ReconciliationMismatchDataSchema = z
+  .object({
+    vaultId: uuidSchema,
+    assetId: uuidSchema,
+    onChainBalance: balanceSchema,
+    subledgerBalance: balanceSchema,
+    difference: differenceSchema,
+    indexedLedger: ledgerSchema,
+    chainLedger: ledgerSchema,
+    causes: z.array(ReconciliationMismatchCauseSchema),
+  })
+  .superRefine((data, ctx) => {
+    const [onChain, subledger, difference] = [data.onChainBalance, data.subledgerBalance, data.difference].map(toBigInt);
+    if (onChain == null || subledger == null || difference == null) return;
+    const expected = onChain - subledger;
+    if (expected === 0n || difference !== expected) {
+      ctx.addIssue({ code: "custom", path: ["difference"], message: "Difference must equal onChainBalance - subledgerBalance and not be zero" });
+    }
+  });
 
 export const PaymentConfirmedEventSchema = z.object({
   id: eventIdSchema,

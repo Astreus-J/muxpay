@@ -17,6 +17,14 @@ function isWebhookEventType(value: string): value is WebhookEventType {
   return (WEBHOOK_EVENT_TYPES as readonly string[]).includes(value);
 }
 
+/** Longest event type echoed in an error, so a hostile body cannot flood the logs. */
+const MAX_ECHOED_TYPE_LENGTH = 64;
+
+function describeType(type: string): string {
+  const shown = type.length > MAX_ECHOED_TYPE_LENGTH ? `${type.slice(0, MAX_ECHOED_TYPE_LENGTH)}…` : type;
+  return JSON.stringify(shown);
+}
+
 function formatIssues(error: ZodError): string {
   return error.issues.map((issue) => `${issue.path.length > 0 ? issue.path.join(".") : "(root)"}: ${issue.message}`).join("; ");
 }
@@ -32,13 +40,14 @@ export function parseWebhookEvent(input: unknown): WebhookEvent {
   if (typeof input === "string") {
     try {
       value = JSON.parse(input) as unknown;
-    } catch (error) {
-      throw new WebhookEventParseError("Webhook event payload is not valid JSON.", { cause: error });
+    } catch {
+      // No cause: the JSON.parse message quotes part of the body.
+      throw new WebhookEventParseError("Webhook event payload is not valid JSON.");
     }
   }
 
   if (isRecord(value) && typeof value.type === "string" && !isWebhookEventType(value.type)) {
-    throw new WebhookEventParseError(`Unknown webhook event type "${value.type}". Supported types: ${WEBHOOK_EVENT_TYPES.join(", ")}.`);
+    throw new WebhookEventParseError(`Unknown webhook event type ${describeType(value.type)}. Supported types: ${WEBHOOK_EVENT_TYPES.join(", ")}.`);
   }
 
   const result = WebhookEventSchema.safeParse(value);
