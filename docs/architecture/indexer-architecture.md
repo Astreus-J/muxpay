@@ -37,7 +37,7 @@ loop:
   BEGIN
     inserted = INSERT raw_events ... ON CONFLICT (network, event_id) DO NOTHING RETURNING *
     conflicts = existing rows whose tx_hash or value differ from the page -> log CRITICAL, do not overwrite
-    for e in inserted: validate (registered contract id, 4 topics, value i128 or map{amount,to_muxed_id}) -> match -> payment + journal + outbox
+    for e in inserted: validate (registered contract id, 4 topics, value i128 or map{amount,to_muxed_id: u64}; anything else is stored raw and counted as unrecognized, see VF-47) -> match -> payment + journal + outbox
     UPDATE chain_cursors SET cursor = page.cursor, last_ledger = ledgerOf(page.cursor), updated_at = now()
   COMMIT
   if ledgerOf(page.cursor) < health.latestLedger or page was full: next iteration immediately   # an empty page still advances the cursor, by at most ~10,000 ledgers

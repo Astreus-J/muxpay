@@ -70,3 +70,14 @@ export function fakeStrkey(prefix: "C" | "W", seed: number): string {
 }
 
 export const fakeWasmHash = (seed: number): string => seed.toString(16).padStart(64, "0");
+
+/** The Postgres error an operation raises, as code + constraint, or undefined when it succeeds. */
+export async function failure(work: Promise<unknown>): Promise<{ code?: string; constraint?: string; message: string } | undefined> {
+  try {
+    await work;
+    return undefined;
+  } catch (err) {
+    const e = err as { code?: string; constraint?: string; message: string };
+    return { ...(e.code === undefined ? {} : { code: e.code }), ...(e.constraint === undefined ? {} : { constraint: e.constraint }), message: e.message };
+  }
+}

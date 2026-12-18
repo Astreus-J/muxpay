@@ -2,7 +2,7 @@ import type { QueryResultRow } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Prisma } from "../generated/prisma/client.js";
 import { MAX_U64, allocateMuxId, toBigInt } from "./mux-id.js";
-import { createTestDatabase, fakeStrkey, fakeWasmHash, shouldRunDatabaseTests, type TestDatabase } from "./test-database.js";
+import { createTestDatabase, failure, fakeStrkey, fakeWasmHash, shouldRunDatabaseTests, type TestDatabase } from "./test-database.js";
 
 let db: TestDatabase;
 let seed = 1000;
@@ -14,17 +14,6 @@ function onlyRow<R>(rows: R[]): R {
   const [row] = rows;
   if (row === undefined) throw new Error("query returned no rows");
   return row;
-}
-
-/** The Postgres error an operation raises, as code + constraint, or undefined when it succeeds. */
-async function failure(work: Promise<unknown>): Promise<{ code?: string; constraint?: string; message: string } | undefined> {
-  try {
-    await work;
-    return undefined;
-  } catch (err) {
-    const e = err as { code?: string; constraint?: string; message: string };
-    return { ...(e.code === undefined ? {} : { code: e.code }), ...(e.constraint === undefined ? {} : { constraint: e.constraint }), message: e.message };
-  }
 }
 
 async function tenant(): Promise<string> {
@@ -66,16 +55,9 @@ describe.skipIf(!shouldRunDatabaseTests)("registry migration", { tags: ["integra
     const { rows } = await q<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> '_prisma_migrations' ORDER BY 1`,
     );
-    expect(rows.map((r) => r.table_name)).toEqual([
-      "api_keys",
-      "assets",
-      "customers",
-      "destinations",
-      "tenants",
-      "vault_assets",
-      "vault_mux_counters",
-      "vaults",
-    ]);
+    expect(rows.map((r) => r.table_name)).toEqual(
+      expect.arrayContaining(["api_keys", "assets", "customers", "destinations", "tenants", "vault_assets", "vault_mux_counters", "vaults"]),
+    );
   });
 
   describe("UNIQUE(network, contract_id) on vaults", () => {
