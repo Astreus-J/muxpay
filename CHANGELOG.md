@@ -5,6 +5,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- `@muxpay/stellar`: `W...` muxed contract address codec with SEP-23 vectors (S-02).
 - Audit of the planning deliverables and B-03 (`docs/security/audit-2026-12-18.md`) and a timing measurement tool.
 - Planning phase: research, product, architecture, security and operations documentation.
 - 15 architecture decision records (all *Proposed*).
