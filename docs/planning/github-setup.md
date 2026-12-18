@@ -51,9 +51,9 @@ Columns: Backlog, Ready, In progress, In review, Done. Fields: Priority, Milesto
 ## Branch protection (applied to `main` and `develop`, see ADR-0014)
 
 - Require pull request before merging; at least 1 approval when there are two or more contributors (a solo maintainer may rely on required checks).
-- Require status checks (job names, as GitHub lists them): `docs-and-structure`, `secrets`, `lint`, `typecheck`, `test`, `docker`. See [CI checks](#ci-checks).
+- Require status checks (job names, as GitHub lists them): `docs-and-structure`, `secrets`, `lint`, `typecheck`, `test`, `docker`, `pr-title`. See [CI checks](#ci-checks).
 - Require branches to be up to date; require conversation resolution.
-- `develop`: squash merge, linear history. `main`: merge commits from `release/*` and `hotfix/*`.
+- `develop`: squash merge with **Pull request title** as the default commit message (Settings → General → Pull Requests), linear history. `main`: merge commits from `release/*` and `hotfix/*`.
 - Block force pushes and deletions; restrict who can push to `main`.
 - Require signed commits only if all contributors can sign.
 
@@ -71,6 +71,7 @@ Every check runs the same command a developer runs locally, so a red check repro
 | `lint` | `ci.yml` | same | yes | `npm run lint`, `npm run format:check` |
 | `audit` | `ci.yml` | same | **no**: findings are reported in the job summary, never a gate | `npm audit` |
 | `vault (fmt, clippy, test, wasm)` | `contracts.yml` | PRs touching `contracts/**` | **no**: a path-filtered check never reports on other PRs, and a required check that never reports blocks the merge | `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` in `contracts/vault` |
+| `pr-title` | `pr-title.yml` | PR opened, edited, reopened or updated | yes | `PR_TITLE="…" node packages/config/pr-title.mjs` (see [pull request titles](../development/conventions.md#pull-request-titles)) |
 | `testnet` | `testnet.yml` | manual dispatch only | no | `npm run test:testnet` |
 
 Workflows use `permissions: contents: read` and pin third-party actions to full commit SHAs, with the release tag in a comment.
@@ -81,7 +82,7 @@ Gitflow (ADR-0014): `main` (tagged releases), `develop` (default), short-lived `
 
 ## Conventional commits
 
-`type(scope): summary` as in [conventions](../development/conventions.md). PR titles are validated (F-09) because squash merges into `develop` use the title. Commit messages are in English.
+`type(scope): summary` as in [conventions](../development/conventions.md). PR titles are validated by the `pr-title` check (F-09) because squash merges into `develop` use the title; rules in [pull request titles](../development/conventions.md#pull-request-titles). Commit messages are in English.
 
 ## Templates
 

@@ -63,6 +63,7 @@ Every process validates its environment at start with `apps/api/src/common/confi
 |---|---|---|
 | `ci.yml` | PR, push to `main` and `develop` | lint (F-04), typecheck, unit tests, integration tests with Postgres and Redis service containers, `npm audit` (reported, not a gate), docs/structure check, compose stack and image |
 | `contracts.yml` (when contract exists) | PR touching `contracts/**` | `cargo fmt --check`, `cargo clippy`, `cargo test`, wasm build, Wasm hash artifact |
+| `pr-title.yml` | PR opened, edited, reopened or updated | PR title is a Conventional Commit (`packages/config/pr-title.mjs`) |
 | `testnet.yml` | manual dispatch | `npm run test:testnet`: tests tagged `testnet`. Stub until the CAP-84 flow test exists; its keys will come from GitHub secrets |
 | `release.yml` | tag `v*` | build images, attach artifacts (post-hackathon) |
 
