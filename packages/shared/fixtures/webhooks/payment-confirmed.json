@@ -1,0 +1,20 @@
+{
+  "id": "evt_01J9Z6QK3M8D2V7B4C5F6G7H8A",
+  "type": "payment.confirmed",
+  "api_version": "v1",
+  "created_at": "2026-12-20T14:03:12Z",
+  "data": {
+    "id": "0192f1c0-6666-7666-8666-666666666666",
+    "status": "confirmed",
+    "customerId": "0192f1b8-2222-7222-8222-222222222222",
+    "destinationId": "0192f1bd-3333-7333-8333-333333333333",
+    "vaultId": "0192f1a1-4444-7444-8444-444444444444",
+    "assetId": "0192f19e-5555-7555-8555-555555555555",
+    "amount": "250000000",
+    "from": "GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H",
+    "txHash": "5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d",
+    "ledger": 6314334,
+    "eventId": "0027119858026061824-0000000000",
+    "occurredAt": "2026-12-20T14:03:11Z"
+  }
+}
