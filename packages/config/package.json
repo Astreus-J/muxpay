@@ -19,7 +19,7 @@
     "./prettier": "./prettier.config.mjs"
   },
   "scripts": {
-    "test": "node --test test/eslint-config.test.mjs test/pr-title.test.mjs",
+    "test": "node --test test/eslint-config.test.mjs test/pr-title.test.mjs test/dependabot.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

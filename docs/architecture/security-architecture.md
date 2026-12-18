@@ -40,7 +40,7 @@ RPC responses are untrusted until parsed; the receiver URL is attacker-influence
 | **Chain-data integrity** | Events matched by `(contract id, vault id, topic shape)`; amounts as `bigint`; unknown shapes stored raw and ignored. Vault Wasm hash allow-list at registration. |
 | **Audit logs** | P1: append-only `audit_log` for key creation/revocation, vault and endpoint changes, manual ledger actions. |
 | **Transport** | TLS terminated at the edge in any non-local deployment; HSTS; no plaintext endpoints. |
-| **Dependencies** | `npm audit` in CI; Dependabot; lockfile committed; `cargo audit` for the contract. |
+| **Dependencies** | `npm audit` in CI (reported, not a gate); weekly Dependabot pull requests for npm, Cargo, Docker, Compose and Actions with a release cooldown; lockfiles committed; action SHAs and image digests pinned; severity and response times in [CONTRIBUTING](../../CONTRIBUTING.md#vulnerabilities). `cargo audit` is a manual step before a release. |
 | **Logging hygiene** | Redaction of `authorization`, API keys, secrets; request ids; no PII beyond `externalId` and names the tenant supplies. |
 
 ## Data classification
