@@ -1,3 +1,4 @@
+import type { QueryResultRow } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Prisma } from "../generated/prisma/client.js";
 import { MAX_U64, allocateMuxId, toBigInt } from "./mux-id.js";
@@ -7,26 +8,35 @@ let db: TestDatabase;
 let seed = 1000;
 const next = () => ++seed;
 
-const q = (text: string, values: unknown[] = []) => db.pool.query(text, values);
+const q = <R extends QueryResultRow = Record<string, unknown>>(text: string, values: unknown[] = []) => db.pool.query<R>(text, values);
+
+function onlyRow<R>(rows: R[]): R {
+  const [row] = rows;
+  if (row === undefined) throw new Error("query returned no rows");
+  return row;
+}
 
 async function tenant(): Promise<string> {
-  const { rows } = await q(`INSERT INTO tenants (id, name) VALUES (gen_random_uuid(), $1) RETURNING id`, [`t${next()}`]);
-  return rows[0].id;
+  const { rows } = await q<{ id: string }>(`INSERT INTO tenants (id, name) VALUES (gen_random_uuid(), $1) RETURNING id`, [`t${next()}`]);
+  return onlyRow(rows).id;
 }
 async function customer(tenantId: string, externalId: string | null = null): Promise<string> {
-  const { rows } = await q(`INSERT INTO customers (id, tenant_id, external_id) VALUES (gen_random_uuid(), $1, $2) RETURNING id`, [tenantId, externalId]);
-  return rows[0].id;
+  const { rows } = await q<{ id: string }>(`INSERT INTO customers (id, tenant_id, external_id) VALUES (gen_random_uuid(), $1, $2) RETURNING id`, [
+    tenantId,
+    externalId,
+  ]);
+  return onlyRow(rows).id;
 }
 async function vault(tenantId: string, opts: { network?: string; contractId?: string } = {}): Promise<string> {
   const n = next();
-  const { rows } = await q(
+  const { rows } = await q<{ id: string }>(
     `INSERT INTO vaults (id, tenant_id, network, contract_id, wasm_hash) VALUES (gen_random_uuid(), $1, $2::network, $3, $4) RETURNING id`,
     [tenantId, opts.network ?? "testnet", opts.contractId ?? fakeStrkey("C", n), fakeWasmHash(n)],
   );
-  return rows[0].id;
+  return onlyRow(rows).id;
 }
 async function destination(t: string, c: string, v: string, mux: string | bigint | number, w?: string) {
-  return q(
+  return q<{ id: string }>(
     `INSERT INTO destinations (id, tenant_id, customer_id, vault_id, mux_id, w_address) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5) RETURNING id`,
     [t, c, v, String(mux), w ?? fakeStrkey("W", next())],
   );
@@ -42,8 +52,12 @@ describe.skipIf(!shouldRunDatabaseTests)("registry migration", { tags: ["integra
   });
 
   it("applies to a clean database and creates every B-02 table", async () => {
-    const { rows } = await q(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> '_prisma_migrations' ORDER BY 1`);
-    expect(rows.map((r) => r.table_name)).toEqual(expect.arrayContaining(["api_keys", "assets", "customers", "destinations", "tenants", "vault_assets", "vault_mux_counters", "vaults"]));
+    const { rows } = await q<{ table_name: string }>(
+      `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> '_prisma_migrations' ORDER BY 1`,
+    );
+    expect(rows.map((r) => r.table_name)).toEqual(
+      expect.arrayContaining(["api_keys", "assets", "customers", "destinations", "tenants", "vault_assets", "vault_mux_counters", "vaults"]),
+    );
   });
 
   describe("UNIQUE(network, contract_id) on vaults", () => {
@@ -149,8 +163,8 @@ describe.skipIf(!shouldRunDatabaseTests)("registry migration", { tags: ["integra
       const results = await Promise.all(Array.from({ length: 40 }, () => db.prisma.$transaction((tx) => allocateMuxId(tx, v))));
       expect(new Set(results).size).toBe(40);
       expect(results.sort((x, y) => Number(x - y))).toEqual(Array.from({ length: 40 }, (_, i) => BigInt(i + 1)));
-      const { rows } = await q(`SELECT next_id::text FROM vault_mux_counters WHERE vault_id = $1`, [v]);
-      expect(rows[0].next_id).toBe("41");
+      const { rows } = await q<{ next_id: string }>(`SELECT next_id::text FROM vault_mux_counters WHERE vault_id = $1`, [v]);
+      expect(onlyRow(rows).next_id).toBe("41");
     });
 
     it("hands the id back when the transaction rolls back, since nobody saw it", async () => {
@@ -198,7 +212,13 @@ describe.skipIf(!shouldRunDatabaseTests)("registry migration", { tags: ["integra
     it("rejects a wasm hash that is not 64 lowercase hex characters", async () => {
       const t = await tenant();
       for (const hash of ["abc", "G".repeat(64), "A".repeat(64)]) {
-        const error = await failure(q(`INSERT INTO vaults (id, tenant_id, network, contract_id, wasm_hash) VALUES (gen_random_uuid(), $1, 'testnet', $2, $3)`, [t, fakeStrkey("C", next()), hash]));
+        const error = await failure(
+          q(`INSERT INTO vaults (id, tenant_id, network, contract_id, wasm_hash) VALUES (gen_random_uuid(), $1, 'testnet', $2, $3)`, [
+            t,
+            fakeStrkey("C", next()),
+            hash,
+          ]),
+        );
         expect(error).toMatchObject({ code: "23514", constraint: "vaults_wasm_hash_format" });
       }
     });
@@ -218,7 +238,9 @@ describe.skipIf(!shouldRunDatabaseTests)("registry migration", { tags: ["integra
       const c = await customer(t);
       const v = await vault(t);
       expect(await failure(destination(t, c, v, 5, "W123"))).toMatchObject({ constraint: "destinations_w_address_format" });
-      const error = await failure(q(`INSERT INTO api_keys (id, tenant_id, prefix, key_hash, scopes) VALUES (gen_random_uuid(), $1, $2, $3, '{}')`, [t, `p${next()}`, Buffer.alloc(31)]));
+      const error = await failure(
+        q(`INSERT INTO api_keys (id, tenant_id, prefix, key_hash, scopes) VALUES (gen_random_uuid(), $1, $2, $3, '{}')`, [t, `p${next()}`, Buffer.alloc(31)]),
+      );
       expect(error).toMatchObject({ constraint: "api_keys_key_hash_length" });
     });
   });
@@ -228,7 +250,7 @@ describe.skipIf(!shouldRunDatabaseTests)("registry migration", { tags: ["integra
       const t = await tenant();
       const c = await customer(t);
       const v = await vault(t);
-      const id = (await destination(t, c, v, 1)).rows[0].id;
+      const id = onlyRow((await destination(t, c, v, 1)).rows).id;
       expect(await failure(q(`UPDATE destinations SET label = 'renamed' WHERE id = $1`, [id]))).toBeUndefined();
       expect(await failure(q(`UPDATE destinations SET mux_id = 2 WHERE id = $1`, [id]))).toMatchObject({ code: "23000" });
       expect(await failure(q(`UPDATE destinations SET customer_id = $1 WHERE id = $2`, [await customer(t), id]))).toMatchObject({ code: "23000" });
@@ -266,7 +288,11 @@ describe.skipIf(!shouldRunDatabaseTests)("registry migration", { tags: ["integra
 });
 
 describe("toBigInt", () => {
-  it.each([["0", 0n], ["1", 1n], ["18446744073709551615", MAX_U64]])("converts %s exactly", (text, expected) => {
+  it.each([
+    ["0", 0n],
+    ["1", 1n],
+    ["18446744073709551615", MAX_U64],
+  ])("converts %s exactly", (text, expected) => {
     expect(toBigInt(text)).toBe(expected);
   });
   it("refuses negatives, values past u64 and non-integers", () => {
@@ -275,4 +301,3 @@ describe("toBigInt", () => {
     expect(() => toBigInt("1.5")).toThrow();
   });
 });
-

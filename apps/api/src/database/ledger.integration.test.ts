@@ -1,3 +1,4 @@
+import type { QueryResultRow } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase, failure, fakeStrkey, fakeWasmHash, shouldRunDatabaseTests, type TestDatabase } from "./test-database.js";
 
@@ -12,31 +13,36 @@ afterAll(async () => {
   if (db) await db.drop();
 });
 
-const q = (text: string, values: unknown[] = []) => db.pool.query(text, values);
-const insertedId = async (text: string, values: unknown[]): Promise<string> => (await q(text, values)).rows[0].id;
+const q = <R extends QueryResultRow = Record<string, unknown>>(text: string, values: unknown[] = []) => db.pool.query<R>(text, values);
+function onlyRow<R>(rows: R[]): R {
+  const [row] = rows;
+  if (row === undefined) throw new Error("query returned no rows");
+  return row;
+}
+const insertedId = async (text: string, values: unknown[]): Promise<string> => onlyRow((await q<{ id: string }>(text, values)).rows).id;
 
 const tenant = () => insertedId(`INSERT INTO tenants (id, name) VALUES (gen_random_uuid(), $1) RETURNING id`, [`t${next()}`]);
 const customer = (tenantId: string) => insertedId(`INSERT INTO customers (id, tenant_id) VALUES (gen_random_uuid(), $1) RETURNING id`, [tenantId]);
 const asset = () =>
-  insertedId(`INSERT INTO assets (id, network, sac_contract_id, code, decimals) VALUES (gen_random_uuid(), 'testnet', $1, 'MUXUSD', 7) RETURNING id`, [fakeStrkey("C", next())]);
+  insertedId(`INSERT INTO assets (id, network, sac_contract_id, code, decimals) VALUES (gen_random_uuid(), 'testnet', $1, 'MUXUSD', 7) RETURNING id`, [
+    fakeStrkey("C", next()),
+  ]);
 const vault = (tenantId: string) => {
   const n = next();
-  return insertedId(
-    `INSERT INTO vaults (id, tenant_id, network, contract_id, wasm_hash) VALUES (gen_random_uuid(), $1, 'testnet', $2, $3) RETURNING id`,
-    [tenantId, fakeStrkey("C", n), fakeWasmHash(n)],
-  );
+  return insertedId(`INSERT INTO vaults (id, tenant_id, network, contract_id, wasm_hash) VALUES (gen_random_uuid(), $1, 'testnet', $2, $3) RETURNING id`, [
+    tenantId,
+    fakeStrkey("C", n),
+    fakeWasmHash(n),
+  ]);
 };
 
 type AccountColumns = { tenant: string; type: string; vault?: string | null; customer?: string | null; asset: string };
 const insertAccount = (a: AccountColumns) =>
-  q(`INSERT INTO accounts (id, tenant_id, type, vault_id, customer_id, asset_id) VALUES (gen_random_uuid(), $1, $2::account_type, $3, $4, $5) RETURNING id`, [
-    a.tenant,
-    a.type,
-    a.vault ?? null,
-    a.customer ?? null,
-    a.asset,
-  ]);
-const account = async (a: AccountColumns): Promise<string> => (await insertAccount(a)).rows[0].id;
+  q<{ id: string }>(
+    `INSERT INTO accounts (id, tenant_id, type, vault_id, customer_id, asset_id) VALUES (gen_random_uuid(), $1, $2::account_type, $3, $4, $5) RETURNING id`,
+    [a.tenant, a.type, a.vault ?? null, a.customer ?? null, a.asset],
+  );
+const account = async (a: AccountColumns): Promise<string> => onlyRow((await insertAccount(a)).rows).id;
 
 interface Line {
   account: string;
@@ -49,22 +55,22 @@ async function book(tenantId: string, lines: Line[], options: { kind?: string; p
   const client = await db.pool.connect();
   try {
     await client.query("BEGIN");
-    const { rows } = await client.query(`INSERT INTO journals (id, tenant_id, kind, payment_id) VALUES (gen_random_uuid(), $1, $2::journal_kind, $3) RETURNING id`, [
-      tenantId,
-      options.kind ?? "payment",
-      options.paymentId ?? null,
-    ]);
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO journals (id, tenant_id, kind, payment_id) VALUES (gen_random_uuid(), $1, $2::journal_kind, $3) RETURNING id`,
+      [tenantId, options.kind ?? "payment", options.paymentId ?? null],
+    );
+    const journalId = onlyRow(rows).id;
     for (const line of lines) {
       await client.query(`INSERT INTO postings (tenant_id, journal_id, account_id, asset_id, amount) VALUES ($1, $2, $3, $4, $5)`, [
         tenantId,
-        rows[0].id,
+        journalId,
         line.account,
         line.asset,
         String(line.amount),
       ]);
     }
     await client.query("COMMIT");
-    return rows[0].id;
+    return journalId;
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;
@@ -100,7 +106,7 @@ describe.skipIf(!shouldRunDatabaseTests)("accounts", { tags: ["integration"] }, 
     const vaultDuplicate = await failure(insertAccount({ tenant: w.tenant, type: "vault_holdings", vault: w.vault, asset: w.asset }));
     expect(vaultDuplicate?.code).toBe("23505");
 
-    const customerId = (await q(`SELECT customer_id FROM accounts WHERE id = $1`, [w.customerAccount])).rows[0].customer_id;
+    const customerId = onlyRow((await q<{ customer_id: string }>(`SELECT customer_id FROM accounts WHERE id = $1`, [w.customerAccount])).rows).customer_id;
     const customerDuplicate = await failure(insertAccount({ tenant: w.tenant, type: "customer", customer: customerId, asset: w.asset }));
     expect(customerDuplicate?.code).toBe("23505");
   });
@@ -141,8 +147,11 @@ describe.skipIf(!shouldRunDatabaseTests)("journals and postings", { tags: ["inte
       { account: w.holdings, asset: w.asset, amount: 1_000n },
       { account: w.customerAccount, asset: w.asset, amount: -1_000n },
     ]);
-    const { rows } = await q(`SELECT SUM(amount)::text AS total, COUNT(*)::int AS lines FROM postings WHERE journal_id = $1`, [journal]);
-    expect(rows[0]).toEqual({ total: "0", lines: 2 });
+    const { rows } = await q<{ total: string; lines: number }>(
+      `SELECT SUM(amount)::text AS total, COUNT(*)::int AS lines FROM postings WHERE journal_id = $1`,
+      [journal],
+    );
+    expect(onlyRow(rows)).toEqual({ total: "0", lines: 2 });
   });
 
   it("fail at commit, not at insert, when the postings do not sum to zero", async () => {
@@ -150,9 +159,17 @@ describe.skipIf(!shouldRunDatabaseTests)("journals and postings", { tags: ["inte
     const client = await db.pool.connect();
     try {
       await client.query("BEGIN");
-      const journal = (await client.query(`INSERT INTO journals (id, tenant_id, kind) VALUES (gen_random_uuid(), $1, 'payment') RETURNING id`, [w.tenant])).rows[0].id;
+      const journal = onlyRow(
+        (await client.query<{ id: string }>(`INSERT INTO journals (id, tenant_id, kind) VALUES (gen_random_uuid(), $1, 'payment') RETURNING id`, [w.tenant]))
+          .rows,
+      ).id;
       await expect(
-        client.query(`INSERT INTO postings (tenant_id, journal_id, account_id, asset_id, amount) VALUES ($1, $2, $3, $4, 1000)`, [w.tenant, journal, w.holdings, w.asset]),
+        client.query(`INSERT INTO postings (tenant_id, journal_id, account_id, asset_id, amount) VALUES ($1, $2, $3, $4, 1000)`, [
+          w.tenant,
+          journal,
+          w.holdings,
+          w.asset,
+        ]),
       ).resolves.toBeDefined();
       expect((await failure(client.query("COMMIT")))?.code).toBe("23514");
     } finally {
@@ -202,8 +219,8 @@ describe.skipIf(!shouldRunDatabaseTests)("journals and postings", { tags: ["inte
       { account: w.holdings, asset: w.asset, amount: max },
       { account: w.customerAccount, asset: w.asset, amount: -max },
     ]);
-    const { rows } = await q(`SELECT MAX(amount)::text AS largest FROM postings WHERE journal_id = $1`, [journal]);
-    expect(BigInt(rows[0].largest)).toBe(max);
+    const { rows } = await q<{ largest: string }>(`SELECT MAX(amount)::text AS largest FROM postings WHERE journal_id = $1`, [journal]);
+    expect(BigInt(onlyRow(rows).largest)).toBe(max);
   });
 
   it("book a payment once: (kind, payment_id) is unique, other kinds and NULL ids are not limited", async () => {
@@ -212,7 +229,7 @@ describe.skipIf(!shouldRunDatabaseTests)("journals and postings", { tags: ["inte
       { account: w.holdings, asset: w.asset, amount: 10n },
       { account: w.customerAccount, asset: w.asset, amount: -10n },
     ];
-    const paymentId = (await q(`SELECT gen_random_uuid() AS id`)).rows[0].id;
+    const paymentId = onlyRow((await q<{ id: string }>(`SELECT gen_random_uuid() AS id`)).rows).id;
     await book(w.tenant, lines, { paymentId });
     expect((await failure(book(w.tenant, lines, { paymentId })))?.code).toBe("23505");
     await expect(book(w.tenant, lines, { kind: "reversal", paymentId })).resolves.toBeDefined();
@@ -267,7 +284,7 @@ describe.skipIf(!shouldRunDatabaseTests)("append-only ledger", { tags: ["integra
 
   it.each(mutations)("rejects %s", async (_name, statement) => {
     expect((await failure(q(statement())))?.code).toBe("23000");
-    const { rows } = await q(`SELECT COUNT(*)::int AS lines FROM postings WHERE journal_id = $1`, [journal]);
-    expect(rows[0].lines).toBe(2);
+    const { rows } = await q<{ lines: number }>(`SELECT COUNT(*)::int AS lines FROM postings WHERE journal_id = $1`, [journal]);
+    expect(onlyRow(rows).lines).toBe(2);
   });
 });

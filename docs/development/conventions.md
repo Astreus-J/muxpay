@@ -65,7 +65,10 @@ chmod +x .git/hooks/pre-commit
 
 ## Code quality tooling
 
-ESLint (flat config) with type-aware rules, Prettier, `tsc --noEmit`, `npm audit` (reported), `cargo audit`, secret scan, markdown link check. All run in CI; PRs cannot merge red.
+ESLint (flat config in `packages/config/eslint.mjs`) with type-aware rules, Prettier (preset in `packages/config/prettier.config.mjs`), `.editorconfig`, `tsc --noEmit`, `npm audit` (reported), `cargo audit`, secret scan, markdown link check. All run in CI; PRs cannot merge red.
+
+- `npm run lint` (fix with `npm run lint:fix`): type-aware `@typescript-eslint/no-explicit-any: error`, `import-x/no-extraneous-dependencies`, no `console` in application code (CLI commands excepted).
+- `npm run format:check` (fix with `npm run format`): Prettier with 160-column lines and trailing commas. Markdown prose, generated files, snapshots and ESLint fixtures are excluded in `.prettierignore`.
 
 ## Git
 
@@ -85,7 +88,7 @@ Objective clear; acceptance criteria verifiable; scope and out-of-scope stated; 
 Implemented; tests that fail without the change; lint, typecheck, CI green; docs updated (and ADR if a decision changed); acceptance criteria checked; no secrets; PR reviewed (or self-review checklist when single-builder); issue closed with evidence link.
 
 ## Adding dependencies
-Edit the workspace `package.json` and run `npm install` at the root. `npm install -w <workspace> <pkg>@<version>` fails with ERESOLVE while the Nest peer ranges are stale (VF-40). Keep the root `overrides` (VF-33).
+Edit the workspace `package.json` and run `npm install` at the root. `npm install -w <workspace> <pkg>@<version>` fails with ERESOLVE while the Nest peer ranges are stale (VF-40). Keep the root `overrides` (VF-33). The root `typescript` alias points at `@typescript/typescript6` (the JS compiler API `typescript-eslint` supports) while `@typescript/native` aliases TypeScript 7 and provides the `tsc` binary; keep both aliases and the `typescript: "$typescript"` override until `typescript-eslint` supports TypeScript 7.
 
 ## ESM and imports (decided by spike R-05)
 `apps/api` and the library packages are ES modules (`"type": "module"`, `nodenext`). Relative imports end in `.js` (`import { x } from "./x.js"`). Constructor dependencies use an explicit `@Inject(token)`; injection by class type is unverified under Vitest (VF-38), and a class used that way must be imported as a value, not with `import type`.

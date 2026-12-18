@@ -16,7 +16,9 @@ interface Capture {
   cases: Record<string, Record<string, RpcContractEvent[]>>;
 }
 const capture = readJson<Capture>("sac-events-testnet.json");
-const realEvents = Object.entries(capture.cases).flatMap(([symbol, byShape]) => Object.entries(byShape).flatMap(([shape, events]) => events.map((event) => ({ symbol, shape, event }))));
+const realEvents = Object.entries(capture.cases).flatMap(([symbol, byShape]) =>
+  Object.entries(byShape).flatMap(([shape, events]) => events.map((event) => ({ symbol, shape, event }))),
+);
 
 /** A contract is a genuine SAC when the asset named in its events derives exactly its contract id. An oracle that does not use the parser. */
 function genuineSacs(): Set<string> {
@@ -38,9 +40,26 @@ function genuineSacs(): Set<string> {
 }
 const SACS = genuineSacs();
 
-const e01 = readJson<{ sacContractId: string; vaultContractId: string; txHash: string; ledger: number; muxId: string; amountStroops: string; event: Record<string, unknown> & { id: string; ledgerClosedAt: string; topicXdr: string[]; valueXdr: string } }>("cap84-sac-transfer-event.json");
+const e01 = readJson<{
+  sacContractId: string;
+  vaultContractId: string;
+  txHash: string;
+  ledger: number;
+  muxId: string;
+  amountStroops: string;
+  event: Record<string, unknown> & { id: string; ledgerClosedAt: string; topicXdr: string[]; valueXdr: string };
+}>("cap84-sac-transfer-event.json");
 /** The R-01 file stores the RPC fields as topicXdr and valueXdr; the RPC itself calls them topic and value. */
-const e01Event: RpcContractEvent = { id: e01.event.id, type: "contract", ledger: e01.ledger, ledgerClosedAt: e01.event.ledgerClosedAt, contractId: e01.sacContractId, txHash: e01.txHash, topic: e01.event.topicXdr, value: e01.event.valueXdr };
+const e01Event: RpcContractEvent = {
+  id: e01.event.id,
+  type: "contract",
+  ledger: e01.ledger,
+  ledgerClosedAt: e01.event.ledgerClosedAt,
+  contractId: e01.sacContractId,
+  txHash: e01.txHash,
+  topic: e01.event.topicXdr,
+  value: e01.event.valueXdr,
+};
 
 const GA = StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 1));
 const GB = StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 2));
@@ -122,7 +141,14 @@ describe("real testnet events", () => {
 
   it("parses a mint, with no sender, with and without a mux id", () => {
     const plain = transfer(parseSacEvent(realEvents.find((e) => e.event.id === "0027091945033572357-0000000000")?.event, SACS));
-    expect(plain).toMatchObject({ kind: "mint", from: null, to: "GBRLODXBXEAIR55HDCI32J7J6HK5VBPMJPQTDMCNJSPHDURUATKXCMOM", amount: 602100600000n, muxedId: null, asset: "USDC:GCZC3VUBR5SJSBTC5LNOBCL6YXEHORPVN3NWYT4MSBTJJ25VYM2X66YU" });
+    expect(plain).toMatchObject({
+      kind: "mint",
+      from: null,
+      to: "GBRLODXBXEAIR55HDCI32J7J6HK5VBPMJPQTDMCNJSPHDURUATKXCMOM",
+      amount: 602100600000n,
+      muxedId: null,
+      asset: "USDC:GCZC3VUBR5SJSBTC5LNOBCL6YXEHORPVN3NWYT4MSBTJJ25VYM2X66YU",
+    });
     const muxed = realEvents.find((e) => e.symbol === "mint" && e.shape.includes("to_muxed_id:scvU64"))?.event;
     expect(transfer(parseSacEvent(muxed, SACS))).toMatchObject({ kind: "mint", from: null, amount: 1225000000n, muxedId: 9919191919n });
   });
@@ -275,7 +301,11 @@ describe("mux ids", () => {
 describe("shapes that are not understood are reported, never guessed", () => {
   const cases: [string, Synthetic, string][] = [
     ["transfer with 3 topics", { topic: [sym("transfer"), addr(GA), addr(CA)] }, "unexpected_topic_count"],
-    ["transfer with 5 topics", { topic: [sym("transfer"), addr(GA), addr(CA), xdr.ScVal.scvString("native"), xdr.ScVal.scvString("x")] }, "unexpected_topic_count"],
+    [
+      "transfer with 5 topics",
+      { topic: [sym("transfer"), addr(GA), addr(CA), xdr.ScVal.scvString("native"), xdr.ScVal.scvString("x")] },
+      "unexpected_topic_count",
+    ],
     ["mint with 2 topics", { topic: [sym("mint"), addr(CA)] }, "unexpected_topic_count"],
     ["mint with 4 topics", { topic: [sym("mint"), addr(GA), addr(CA), xdr.ScVal.scvString("native")] }, "unexpected_topic_count"],
     ["sender is not an address", { topic: [sym("transfer"), xdr.ScVal.scvString("x"), addr(CA), xdr.ScVal.scvString("native")] }, "unexpected_topic_type"],
@@ -287,12 +317,28 @@ describe("shapes that are not understood are reported, never guessed", () => {
     ["value is void", { value: xdr.ScVal.scvVoid() }, "unexpected_value_shape"],
     ["value is a vec", { value: xdr.ScVal.scvVec([i128(1n)]) }, "unexpected_value_shape"],
     ["map without to_muxed_id", { value: xdr.ScVal.scvMap([entry("amount", i128(1n))]) }, "unexpected_map_keys"],
-    ["map with an extra key", { value: xdr.ScVal.scvMap([entry("amount", i128(1n)), entry("to_muxed_id", xdr.ScVal.scvU64(1n)), entry("memo", xdr.ScVal.scvU32(1))]) }, "unexpected_map_keys"],
+    [
+      "map with an extra key",
+      { value: xdr.ScVal.scvMap([entry("amount", i128(1n)), entry("to_muxed_id", xdr.ScVal.scvU64(1n)), entry("memo", xdr.ScVal.scvU32(1))]) },
+      "unexpected_map_keys",
+    ],
     ["map with another key name", { value: xdr.ScVal.scvMap([entry("amount", i128(1n)), entry("mux_id", xdr.ScVal.scvU64(1n))]) }, "unexpected_map_keys"],
     ["map with a duplicate key", { value: xdr.ScVal.scvMap([entry("amount", i128(1n)), entry("amount", i128(2n))]) }, "unexpected_map_keys"],
-    ["map with a duplicate key next to the real two", { value: xdr.ScVal.scvMap([entry("amount", i128(1n)), entry("to_muxed_id", xdr.ScVal.scvU64(1n)), entry("amount", i128(999n))]) }, "unexpected_map_keys"],
-    ["map with a repeated mux id key", { value: xdr.ScVal.scvMap([entry("to_muxed_id", xdr.ScVal.scvU64(1n)), entry("amount", i128(1n)), entry("to_muxed_id", xdr.ScVal.scvU64(2n))]) }, "unexpected_map_keys"],
-    ["map with a non-symbol key", { value: xdr.ScVal.scvMap([new xdr.ScMapEntry({ key: xdr.ScVal.scvU32(1), val: i128(1n) }), entry("to_muxed_id", xdr.ScVal.scvU64(1n))]) }, "unexpected_map_keys"],
+    [
+      "map with a duplicate key next to the real two",
+      { value: xdr.ScVal.scvMap([entry("amount", i128(1n)), entry("to_muxed_id", xdr.ScVal.scvU64(1n)), entry("amount", i128(999n))]) },
+      "unexpected_map_keys",
+    ],
+    [
+      "map with a repeated mux id key",
+      { value: xdr.ScVal.scvMap([entry("to_muxed_id", xdr.ScVal.scvU64(1n)), entry("amount", i128(1n)), entry("to_muxed_id", xdr.ScVal.scvU64(2n))]) },
+      "unexpected_map_keys",
+    ],
+    [
+      "map with a non-symbol key",
+      { value: xdr.ScVal.scvMap([new xdr.ScMapEntry({ key: xdr.ScVal.scvU32(1), val: i128(1n) }), entry("to_muxed_id", xdr.ScVal.scvU64(1n))]) },
+      "unexpected_map_keys",
+    ],
     ["map with an empty body", { value: xdr.ScVal.scvMap([]) }, "unexpected_map_keys"],
     ["amount in the map is not i128", { value: muxMap(xdr.ScVal.scvU64(5n), xdr.ScVal.scvU64(1n)) }, "unexpected_value_shape"],
   ];
@@ -302,16 +348,24 @@ describe("shapes that are not understood are reported, never guessed", () => {
 
   it("refuses sender or destination addresses that are neither an account nor a contract", () => {
     const claimable = new Address(StrKey.encodeClaimableBalance(Buffer.concat([Buffer.alloc(1), Buffer.alloc(32, 4)]))).toScVal();
-    expect(unrecognizedReason(parseSacEvent(synthetic({ topic: [sym("transfer"), claimable, addr(CA), xdr.ScVal.scvString("native")] }), registry))).toBe("unsupported_address_type");
-    expect(unrecognizedReason(parseSacEvent(synthetic({ topic: [sym("transfer"), addr(GA), claimable, xdr.ScVal.scvString("native")] }), registry))).toBe("unsupported_address_type");
+    expect(unrecognizedReason(parseSacEvent(synthetic({ topic: [sym("transfer"), claimable, addr(CA), xdr.ScVal.scvString("native")] }), registry))).toBe(
+      "unsupported_address_type",
+    );
+    expect(unrecognizedReason(parseSacEvent(synthetic({ topic: [sym("transfer"), addr(GA), claimable, xdr.ScVal.scvString("native")] }), registry))).toBe(
+      "unsupported_address_type",
+    );
   });
 
   it("ignores other event names and non-contract events of a registered SAC", () => {
     for (const name of ["burn", "clawback", "approve", "set_authorized", "TRANSFER", "transfer_from"]) {
       expect(parseSacEvent(synthetic({ topic: [sym(name), addr(GA)] }), registry)).toEqual({ status: "ignored", reason: "other_event_type" });
     }
-    expect(parseSacEvent(synthetic({ topic: [xdr.ScVal.scvString("transfer"), addr(GA), addr(CA), xdr.ScVal.scvString("native")] }), registry)).toEqual({ status: "ignored", reason: "other_event_type" });
-    for (const type of ["diagnostic", "system", "", "Contract"]) expect(parseSacEvent(synthetic({ type }), registry)).toEqual({ status: "ignored", reason: "not_a_contract_event" });
+    expect(parseSacEvent(synthetic({ topic: [xdr.ScVal.scvString("transfer"), addr(GA), addr(CA), xdr.ScVal.scvString("native")] }), registry)).toEqual({
+      status: "ignored",
+      reason: "other_event_type",
+    });
+    for (const type of ["diagnostic", "system", "", "Contract"])
+      expect(parseSacEvent(synthetic({ type }), registry)).toEqual({ status: "ignored", reason: "not_a_contract_event" });
   });
 
   it("matches the registry by exact contract id, as a set or as a predicate", () => {

@@ -85,10 +85,7 @@
               "operationIndex": 0,
               "transactionIndex": 0,
               "txHash": "c34a37b784800be3ac2d4ed8c127d760dce3eb30a81107bf97aba806d726dd9c",
-              "topic": [
-                "AAAADwAAAANmZWUA",
-                "AAAAEgAAAAAAAAAAtjl7h6a/7IXtqytXCxN8u49NvS9aaXlFkW/5c8cEsGM="
-              ],
+              "topic": ["AAAADwAAAANmZWUA", "AAAAEgAAAAAAAAAAtjl7h6a/7IXtqytXCxN8u49NvS9aaXlFkW/5c8cEsGM="],
               "value": "AAAACgAAAAAAAAAAAAAAAAAACcQ="
             },
             {
@@ -100,10 +97,7 @@
               "operationIndex": 0,
               "transactionIndex": 0,
               "txHash": "41818bcb714e731b55cc99518ef6a98ee875a1c86449ac801f35166fc83d00ad",
-              "topic": [
-                "AAAADwAAAANmZWUA",
-                "AAAAEgAAAAAAAAAACeBFOHGFFG7cR6fkeyq5H9aMLilXEY2TOPlQB4EhUpQ="
-              ],
+              "topic": ["AAAADwAAAANmZWUA", "AAAAEgAAAAAAAAAACeBFOHGFFG7cR6fkeyq5H9aMLilXEY2TOPlQB4EhUpQ="],
               "value": "AAAACgAAAAAAAAAAAAAAAAAAAGQ="
             }
           ],

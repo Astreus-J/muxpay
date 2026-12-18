@@ -82,6 +82,7 @@ git clone <repository-url> && cd muxpay
 cp .env.example .env                                  # placeholders; edit POSTGRES_PASSWORD (URL-safe) and the matching DATABASE_URL
 docker compose up -d postgres redis                   # Postgres 17 and Redis 7, both reach "healthy"
 npm ci && npm test                                    # database tests run when DATABASE_URL points at that Postgres
+npm run lint && npm run format:check                  # ESLint (type-aware) and Prettier checks
 docker compose --profile app up -d --build            # optional: migrate + api, indexer, worker from one image
 curl localhost:3000/health/ready                      # {"status":"ok","checks":{"postgres":"ok","redis":"ok"}}
 

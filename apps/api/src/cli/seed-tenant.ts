@@ -24,7 +24,10 @@ if (values.help === true) {
   process.exit(0);
 }
 
-const scopes = (values.scopes ?? "read,write").split(",").map((s) => s.trim()).filter(Boolean);
+const scopes = (values.scopes ?? "read,write")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 const unknown = scopes.filter((s) => !(SCOPES as readonly string[]).includes(s));
 if (unknown.length > 0) {
   console.error(`Unknown scope(s): ${unknown.join(", ")}. Valid: ${SCOPES.join(", ")}`);

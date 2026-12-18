@@ -148,7 +148,18 @@ describe("invalid input", () => {
 
   it("rejects wrong lengths, case, padding and whitespace", () => {
     const valid = encodeWAddress(VAULT, 1001n);
-    for (const bad of ["", "W", valid.slice(0, -1), `${valid}A`, valid.toLowerCase(), ` ${valid}`, `${valid} `, `${valid}\n`, `${valid}=`, valid.replace("W", "w")]) {
+    for (const bad of [
+      "",
+      "W",
+      valid.slice(0, -1),
+      `${valid}A`,
+      valid.toLowerCase(),
+      ` ${valid}`,
+      `${valid} `,
+      `${valid}\n`,
+      `${valid}=`,
+      valid.replace("W", "w"),
+    ]) {
       expect(isValidWAddress(bad), JSON.stringify(bad)).toBe(false);
     }
   });

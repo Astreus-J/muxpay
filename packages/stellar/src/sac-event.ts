@@ -123,7 +123,8 @@ export function parseSacEvent(input: unknown, registry: SacRegistry): SacEventRe
   if (type !== "contract") return { status: "ignored", reason: "not_a_contract_event" };
 
   if (typeof id !== "string" || !EVENT_ID.test(id)) return unrecognized("malformed_event", "id is not <19 digits>-<10 digits>.");
-  if (typeof ledger !== "number" || !Number.isSafeInteger(ledger) || ledger < 0) return unrecognized("malformed_event", "ledger is not a non-negative integer.");
+  if (typeof ledger !== "number" || !Number.isSafeInteger(ledger) || ledger < 0)
+    return unrecognized("malformed_event", "ledger is not a non-negative integer.");
   if (typeof ledgerClosedAt !== "string" || ledgerClosedAt.length === 0) return unrecognized("malformed_event", "ledgerClosedAt is missing.");
   if (typeof txHash !== "string" || !TX_HASH.test(txHash)) return unrecognized("malformed_event", "txHash is not 64 lower-case hex characters.");
   if (!Array.isArray(topic) || topic.length === 0) return unrecognized("malformed_event", "topic is not a non-empty array.");
@@ -152,7 +153,11 @@ export function parseSacEvent(input: unknown, registry: SacRegistry): SacEventRe
     const sender = rest[0];
     if (sender === undefined) return unrecognized("unexpected_topic_count", "Missing sender topic.");
     const parsedFrom = addressOf(sender);
-    if (parsedFrom === undefined) return unrecognized(sender.type === "scvAddress" ? "unsupported_address_type" : "unexpected_topic_type", "The sender topic is not an account or contract address.");
+    if (parsedFrom === undefined)
+      return unrecognized(
+        sender.type === "scvAddress" ? "unsupported_address_type" : "unexpected_topic_type",
+        "The sender topic is not an account or contract address.",
+      );
     from = parsedFrom;
     toValue = rest[1];
     assetValue = rest[2];
@@ -162,7 +167,11 @@ export function parseSacEvent(input: unknown, registry: SacRegistry): SacEventRe
   }
   if (toValue === undefined || assetValue === undefined) return unrecognized("unexpected_topic_count", "Missing destination or asset topic.");
   const to = addressOf(toValue);
-  if (to === undefined) return unrecognized(toValue.type === "scvAddress" ? "unsupported_address_type" : "unexpected_topic_type", "The destination topic is not an account or contract address.");
+  if (to === undefined)
+    return unrecognized(
+      toValue.type === "scvAddress" ? "unsupported_address_type" : "unexpected_topic_type",
+      "The destination topic is not an account or contract address.",
+    );
   if (assetValue.type !== "scvString") return unrecognized("unexpected_topic_type", "The asset topic is not a string.");
   const asset = assetValue.str.toString();
   if (asset.length === 0) return unrecognized("unexpected_topic_type", "The asset topic is empty.");
@@ -185,7 +194,8 @@ export function parseSacEvent(input: unknown, registry: SacRegistry): SacEventRe
     }
     const amountValue = byKey.get("amount");
     const muxValue = byKey.get("to_muxed_id");
-    if (byKey.size !== 2 || amountValue === undefined || muxValue === undefined) return unrecognized("unexpected_map_keys", "A muxed value has exactly the keys amount and to_muxed_id.");
+    if (byKey.size !== 2 || amountValue === undefined || muxValue === undefined)
+      return unrecognized("unexpected_map_keys", "A muxed value has exactly the keys amount and to_muxed_id.");
     if (amountValue.type !== "scvI128") return unrecognized("unexpected_value_shape", "amount is not an i128.");
     // A SAC reports a u64. Other id types (string, bytes, void) exist on other tokens and mean something else.
     if (muxValue.type !== "scvU64") return unrecognized("unsupported_muxed_id_type", `to_muxed_id is ${muxValue.type}, expected scvU64.`);

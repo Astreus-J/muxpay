@@ -61,7 +61,8 @@ class FakeNode {
 
 const body = (value: unknown): Reply => ({ body: JSON.stringify(value) });
 const ok = (result: unknown): Reply => body({ jsonrpc: "2.0", id: 1, result });
-const rpcError = (code: number, message: string, data?: unknown): Reply => body({ jsonrpc: "2.0", id: 1, error: { code, message, ...(data === undefined ? {} : { data }) } });
+const rpcError = (code: number, message: string, data?: unknown): Reply =>
+  body({ jsonrpc: "2.0", id: 1, error: { code, message, ...(data === undefined ? {} : { data }) } });
 
 interface CapturedBody {
   httpStatus: number;
@@ -129,8 +130,12 @@ describe("against real testnet responses", () => {
     const n = await node((r) => ok(fixture.results[r.method as keyof typeof fixture.results]?.body.result));
     const { rpc } = client([n.url]);
     expect(await rpc.getHealth()).toMatchObject({ status: "healthy", latestLedger: 6316025, oldestLedger: 6195066, ledgerRetentionWindow: 120960 });
-    expect(await rpc.getLatestLedger()).toMatchObject({ protocolVersion: 30, sequence: 6316025, id: expect.stringMatching(/^[0-9a-f]{64}$/) });
-    expect(await rpc.getVersionInfo()).toMatchObject({ protocolVersion: 30, version: expect.stringMatching(/^\d+\.\d+\.\d+/) });
+    const latest = await rpc.getLatestLedger();
+    expect(latest).toMatchObject({ protocolVersion: 30, sequence: 6316025 });
+    expect(latest.id).toMatch(/^[0-9a-f]{64}$/);
+    const version = await rpc.getVersionInfo();
+    expect(version.protocolVersion).toBe(30);
+    expect(version.version).toMatch(/^\d+\.\d+\.\d+/);
     const entries = await rpc.getLedgerEntries([fixture.ledgerEntryKey]);
     expect(entries.latestLedger).toBe(6316025);
     expect(entries.entries).toHaveLength(1);
@@ -147,12 +152,19 @@ describe("against real testnet responses", () => {
   it("returns real events untouched, and the S-03 parser reads them", async () => {
     const n = await node(() => real("getEvents"));
     const { rpc } = client([n.url]);
-    const page = await rpc.getEvents({ startLedger: 6315825, endLedger: 6315925, filters: [{ type: "contract", contractIds: [fixture.nativeSacContractId] }], limit: 2 });
+    const page = await rpc.getEvents({
+      startLedger: 6315825,
+      endLedger: 6315925,
+      filters: [{ type: "contract", contractIds: [fixture.nativeSacContractId] }],
+      limit: 2,
+    });
     const rawEvents = (fixture.results.getEvents.body.result as { events: unknown[] }).events;
     expect(page.events).toEqual(rawEvents);
-    expect(page).toMatchObject({ cursor: expect.stringMatching(/^\d{19}-\d{10}$/), latestLedger: 6316025, oldestLedger: 6195066 });
+    expect(page.cursor).toMatch(/^\d{19}-\d{10}$/);
+    expect(page).toMatchObject({ latestLedger: 6316025, oldestLedger: 6195066 });
     expect(page.events.length).toBeGreaterThan(0);
-    for (const event of page.events) expect(["parsed", "ignored", "unrecognized"]).toContain(parseSacEvent(event, new Set([fixture.nativeSacContractId])).status);
+    for (const event of page.events)
+      expect(["parsed", "ignored", "unrecognized"]).toContain(parseSacEvent(event, new Set([fixture.nativeSacContractId])).status);
   });
 
   it("maps a startLedger below the window and above the tip to the typed gap error, with the node's own range", async () => {
@@ -189,7 +201,12 @@ describe("requests", () => {
     const n = await node(() => real("getEvents"));
     const { rpc } = client([n.url]);
     await rpc.getEvents({ startLedger: 100, endLedger: 200, limit: 50, filters: [{ type: "contract", contractIds: ["CA"], topics: [["a", "**"]] }] });
-    expect(n.seen[0]?.params).toEqual({ startLedger: 100, endLedger: 200, filters: [{ type: "contract", contractIds: ["CA"], topics: [["a", "**"]] }], pagination: { limit: 50 } });
+    expect(n.seen[0]?.params).toEqual({
+      startLedger: 100,
+      endLedger: 200,
+      filters: [{ type: "contract", contractIds: ["CA"], topics: [["a", "**"]] }],
+      pagination: { limit: 50 },
+    });
   });
 
   it("sends getEvents from a cursor with no ledger range", async () => {
@@ -231,7 +248,12 @@ describe("requests", () => {
   it("accepts the limits themselves", async () => {
     const n = await node(() => real("getEvents"));
     const { rpc } = client([n.url]);
-    await rpc.getEvents({ startLedger: 1, endLedger: 1, limit: 10_000, filters: Array.from({ length: 5 }, () => ({ contractIds: ["a", "b", "c", "d", "e"] })) });
+    await rpc.getEvents({
+      startLedger: 1,
+      endLedger: 1,
+      limit: 10_000,
+      filters: Array.from({ length: 5 }, () => ({ contractIds: ["a", "b", "c", "d", "e"] })),
+    });
     await rpc.getEvents({ startLedger: 0, limit: 1, filters: [] });
     expect(n.seen).toHaveLength(2);
   });
@@ -303,10 +325,21 @@ describe("failures that are retried", () => {
 
   it("retries a bad events envelope and a bad event entry", async () => {
     const goodPage = { events: [], cursor: "0000000000000000001-0000000000", latestLedger: 9, oldestLedger: 1 };
-    for (const bad of [{ ...goodPage, events: null }, { ...goodPage, events: ["x"] }, { ...goodPage, events: [[]] }, { ...goodPage, cursor: 7 }, (({ cursor: _c, ...rest }) => rest)(goodPage), { ...goodPage, latestLedger: undefined }, { ...goodPage, oldestLedger: 1.5 }]) {
+    for (const bad of [
+      { ...goodPage, events: null },
+      { ...goodPage, events: ["x"] },
+      { ...goodPage, events: [[]] },
+      { ...goodPage, cursor: 7 },
+      { events: goodPage.events, latestLedger: goodPage.latestLedger, oldestLedger: goodPage.oldestLedger },
+      { ...goodPage, latestLedger: undefined },
+      { ...goodPage, oldestLedger: 1.5 },
+    ]) {
       const n = await node(() => ok(bad));
       const { rpc } = client([n.url], { maxAttempts: 2 });
-      expect(await failure(rpc.getEvents({ startLedger: 1, filters: [] })), JSON.stringify(bad)).toMatchObject({ kind: "unavailable", reason: "invalid_response" });
+      expect(await failure(rpc.getEvents({ startLedger: 1, filters: [] })), JSON.stringify(bad)).toMatchObject({
+        kind: "unavailable",
+        reason: "invalid_response",
+      });
     }
   });
 
@@ -354,8 +387,9 @@ describe("failures that are not retried", () => {
     const target = await node(() => real("getHealth"));
     const redirector = await node(() => ({ status: 302, headers: { location: target.url } }));
     const { rpc } = client([redirector.url], { headers: { "x-api-key": "secret-key" } });
-    const error = await failure(rpc.getHealth());
-    expect(error).toMatchObject({ kind: "request", httpStatus: 302, detail: expect.stringContaining("redirects") });
+    const error = (await failure(rpc.getHealth())) as RpcRequestError;
+    expect(error).toMatchObject({ kind: "request", httpStatus: 302 });
+    expect(error.detail).toContain("redirects");
     expect(target.seen).toHaveLength(0);
     expect(redirector.seen).toHaveLength(1);
   });
@@ -364,7 +398,7 @@ describe("failures that are not retried", () => {
     const n = await node(() => rpcError(-32602, `bad\u0000\u001b[31m params ${"x".repeat(500)}`));
     const { rpc } = client([n.url]);
     const error = (await failure(rpc.getHealth())) as RpcRequestError;
-    expect(error.detail).not.toMatch(/[\u0000-\u001f]/);
+    for (const char of error.detail) expect(char.codePointAt(0) ?? 0).toBeGreaterThanOrEqual(0x20);
     expect(error.detail.length).toBeLessThanOrEqual(203);
     expect(error.detail.startsWith("bad")).toBe(true);
   });
@@ -373,7 +407,10 @@ describe("failures that are not retried", () => {
 describe("backoff", () => {
   it("grows exponentially with jitter between a half and the whole ceiling, and is capped", async () => {
     const n = await node(() => ({ status: 503 }));
-    for (const [random, expected] of [[0, [100, 200, 400, 500, 500]], [1, [200, 400, 800, 1000, 1000]]] as const) {
+    for (const [random, expected] of [
+      [0, [100, 200, 400, 500, 500]],
+      [1, [200, 400, 800, 1000, 1000]],
+    ] as const) {
       const { rpc, delays } = client([n.url], { maxAttempts: 6, random: () => random, backoff: { baseMs: 200, maxMs: 1000 }, failoverAfter: 100 });
       await failure(rpc.getHealth());
       expect(delays).toEqual(expected);
@@ -657,7 +694,11 @@ describe("what never leaks", () => {
     const { logger, logged } = memoryLogger();
     const { rpc } = client([withKey], { headers: { authorization: "Bearer HEADER-KEY-cc33dd44" }, logger, maxAttempts: 2 });
     const errors = [await failure(rpc.getEvents({ startLedger: 987_654_321, filters: [] })), await failure(rpc.getHealth())];
-    const everything = JSON.stringify([errors.map((e) => ({ name: (e as Error).name, message: (e as Error).message, ...(e as object) })), logged, rpc.endpointStatus()]);
+    const everything = JSON.stringify([
+      errors.map((e) => ({ name: (e as Error).name, message: (e as Error).message, ...(e as object) })),
+      logged,
+      rpc.endpointStatus(),
+    ]);
     expect(everything).not.toContain("PATH-KEY-aa11bb22");
     expect(everything).not.toContain("HEADER-KEY-cc33dd44");
     expect(everything).not.toContain("987654321");
@@ -679,7 +720,11 @@ describe("shapes it accepts", () => {
   });
 
   it("keeps optional fields absent when the node omits them", async () => {
-    const n = await node((r) => (r.method === "getHealth" ? ok({ status: "healthy", latestLedger: 9, oldestLedger: 1, ledgerRetentionWindow: 8 }) : ok({ entries: [{ key: "k", xdr: "x", lastModifiedLedgerSeq: 3 }], latestLedger: 9 })));
+    const n = await node((r) =>
+      r.method === "getHealth"
+        ? ok({ status: "healthy", latestLedger: 9, oldestLedger: 1, ledgerRetentionWindow: 8 })
+        : ok({ entries: [{ key: "k", xdr: "x", lastModifiedLedgerSeq: 3 }], latestLedger: 9 }),
+    );
     const { rpc } = client([n.url]);
     const health = await rpc.getHealth();
     expect(Object.keys(health)).toEqual(["status", "latestLedger", "oldestLedger", "ledgerRetentionWindow"]);
@@ -712,7 +757,8 @@ describe("whatever the node says, only typed errors come out", () => {
       if (depth > 2 || roll < 0.3) return [null, true, 0, -5, 1.5, 2 ** 60, "", "x", "0000000000000000001-0000000000"][Math.floor(Math.random() * 9)];
       if (roll < 0.55) return Array.from({ length: Math.floor(Math.random() * 3) }, () => randomValue(depth + 1));
       const o: Record<string, unknown> = {};
-      for (const k of ["result", "error", "code", "message", "events", "cursor", "latestLedger", "oldestLedger", "status", "entries", "id", "key", "xdr"]) if (Math.random() < 0.3) o[k] = randomValue(depth + 1);
+      for (const k of ["result", "error", "code", "message", "events", "cursor", "latestLedger", "oldestLedger", "status", "entries", "id", "key", "xdr"])
+        if (Math.random() < 0.3) o[k] = randomValue(depth + 1);
       return o;
     };
     const statuses = [200, 200, 200, 200, 500, 429, 404, 302];
@@ -721,7 +767,13 @@ describe("whatever the node says, only typed errors come out", () => {
       return { status: statuses[Math.floor(Math.random() * statuses.length)] ?? 200, body: JSON.stringify(randomValue()) };
     });
     const { rpc } = client([n.url], { maxAttempts: 2 });
-    const calls: (() => Promise<unknown>)[] = [() => rpc.getHealth(), () => rpc.getLatestLedger(), () => rpc.getVersionInfo(), () => rpc.getLedgerEntries(["k"]), () => rpc.getEvents({ startLedger: 1, filters: [] })];
+    const calls: (() => Promise<unknown>)[] = [
+      () => rpc.getHealth(),
+      () => rpc.getLatestLedger(),
+      () => rpc.getVersionInfo(),
+      () => rpc.getLedgerEntries(["k"]),
+      () => rpc.getEvents({ startLedger: 1, filters: [] }),
+    ];
     const kinds = new Set<string>();
     for (let i = 0; i < 600; i++) {
       try {
