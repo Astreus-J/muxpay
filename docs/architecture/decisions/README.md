@@ -17,7 +17,7 @@ Format: Context, Decision, Alternatives considered, Consequences, Status. Status
 | [0011](0011-api-versioning.md) | URI versioning, additive within a version | Proposed |
 | [0012](0012-webhook-delivery.md) | Webhook delivery, signing and retry strategy | Proposed |
 | [0013](0013-non-custodial-signing.md) | Non-custodial signing model | Proposed |
-| [0014](0014-git-workflow.md) | Trunk-based Git workflow (`main` only) | Proposed |
+| [0014](0014-git-workflow.md) | Gitflow branching and SemVer releases | Accepted |
 | [0015](0015-subledger-model.md) | Append-only balanced journal subledger | Proposed |
 
 The brief's repository sketch lists both `docs/decisions/` and `docs/architecture/decisions/`; we keep **one** location: this directory.

@@ -12,7 +12,7 @@ Format follows the KZ planning method: each question states impact on the plan a
 | Q-06 | Vault: include owner transfer in the MVP? How is instance TTL (rent) handled? | Contract is non-upgradeable; an omission costs a redeploy | No owner transfer; extend TTL on each call | C-01 |
 | Q-07 | Incident contacts and escalation path for the operations docs. | Incident response completeness | Placeholder | none for the MVP |
 | Q-08 | May we download and install Stellar CLI v30.1.0 (official release asset, Linux x86_64)? | Convenience; JS SDK can deploy instead | Not installed until approved | F-12 (optional) |
-| Q-09 | Branch model: `main` only (ADR-0014) or `main` + `develop` as in the sibling project? | Workflow and branch protection | `main` only | F-01 |
+| Q-09 | Branch model | Workflow and branch protection | **Resolved 2026-12-18**: gitflow, `main` + `develop`, SemVer tags (ADR-0014) | F-01 |
 | Q-10 | License and copyright holder. Apache-2.0 proposed. | Legal notice in LICENSE and README | Apache-2.0, "MuxPay contributors" | F-01 |
 | Q-11 | Demo asset: self-issued testnet asset or a real testnet stablecoin? | Setup complexity and realism | Self-issued `MUXUSD` | C-06 |
 | Q-12 | Is a hosted public demo needed, or is a recording plus reproducible repository enough? | Deployment work | Recording plus repository | none |

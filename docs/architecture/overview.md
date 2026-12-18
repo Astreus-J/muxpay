@@ -84,7 +84,7 @@ Rule: **chain is the truth for money; MuxPay is the truth for attribution.** The
 | API versioning | URI `/v1`, additive changes | 0011 |
 | Webhooks | Outbox, HMAC, backoff schedule | 0012 |
 | Signing | Non-custodial, MuxPay never signs | 0013 |
-| Git workflow | Trunk-based with short-lived branches | 0014 |
+| Git workflow | Gitflow (`main`, `develop`, `feature/*`, `release/*`, `hotfix/*`), SemVer tags | 0014 |
 | Subledger | Append-only balanced journal | 0015 |
 
 ## Reading order

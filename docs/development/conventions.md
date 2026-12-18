@@ -42,8 +42,11 @@ ESLint (flat config) with type-aware rules, Prettier, `tsc --noEmit`, `npm audit
 ## Git
 
 - Conventional Commits: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `perf`, `build`; optional scope matching an area (`indexer`, `api`, `sdk`, `contract`, `dashboard`, `db`, `ops`). Breaking change: `!` or `BREAKING CHANGE:` footer.
-- Branches: `feature/<issue>-<slug>`, `fix/…`, `docs/…`, `refactor/…`, `chore/…` off `main` (ADR-0014).
-- PRs: small, linked to an issue (`Closes #n`), squash-merged with a conventional title.
+- Gitflow (ADR-0014): `main` holds tagged releases, `develop` is the integration and default branch.
+- Work branches: `feature/<issue>-<slug>`, `fix/…`, `docs/…`, `refactor/…`, `chore/…` off `develop`; `release/X.Y.Z` off `develop`; `hotfix/X.Y.Z` off `main`.
+- Commit messages and PR titles are in English.
+- PRs into `develop`: small, linked to an issue (`Closes #n`), squash-merged with a conventional title. `release/*` and `hotfix/*` PRs into `main` are merge commits, then merged back into `develop`.
+- Versions: SemVer, annotated tags `vX.Y.Z` on `main`, CHANGELOG updated in the release branch.
 
 ## Definition of Ready (issue)
 

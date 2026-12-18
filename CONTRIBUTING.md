@@ -12,12 +12,12 @@ Thanks for helping. The project is in its planning phase: contributions today ar
 ## Workflow
 
 1. Pick an issue (start with the dependency-free ones in [docs/planning/issue-index.md](docs/planning/issue-index.md)). Comment to claim it.
-2. Branch from `main`: `feature/<issue>-<slug>`, `fix/…`, `docs/…`, `refactor/…`, `chore/…`.
-3. Commit with [Conventional Commits](https://www.conventionalcommits.org/): `feat(indexer): persist raw events idempotently`.
-4. Open a pull request linking the issue (`Closes #n`). Keep it small. The PR title follows the same convention (squash merge uses it).
+2. Branch from `develop` (the default branch): `feature/<issue>-<slug>`, `fix/…`, `docs/…`, `refactor/…`, `chore/…`. Releases and hotfixes follow gitflow, see [ADR-0014](docs/architecture/decisions/0014-git-workflow.md).
+3. Commit in **English** with [Conventional Commits](https://www.conventionalcommits.org/): `feat(indexer): persist raw events idempotently`.
+4. Open a pull request **into `develop`** linking the issue (`Closes #n`). Keep it small. The PR title follows the same convention (squash merge uses it). Only `release/*` and `hotfix/*` branches target `main`.
 5. **Only the project owner (`@Santozz-x`) merges.** Everyone else opens the pull request, gets it green, and asks for review; nobody merges their own or anyone else's PR, even where the GitHub UI allows it. Every issue lists the project owner as co-assignee, so the owner reviews each one. Ownership of issues is in [docs/planning/ownership.md](docs/planning/ownership.md).
-5. CI must be green. For changes to money paths (indexer, ledger, webhooks, auth), include a test that fails without your change.
-6. Update docs and, if a decision changed, the ADR.
+6. CI must be green. For changes to money paths (indexer, ledger, webhooks, auth), include a test that fails without your change.
+7. Update docs and, if a decision changed, the ADR.
 
 Details: [engineering conventions](docs/development/conventions.md) and [ADR-0014](docs/architecture/decisions/0014-git-workflow.md).
 

@@ -18,7 +18,7 @@ Status: **prepared locally; nothing has been created on GitHub.** The authentica
 1. **Owner**: personal account or organization (Q-01). Local `git` identity and the GitHub login differ; commits will carry the local identity.
 2. **Visibility**: public (as suggested) or private until the hackathon submission.
 3. **Name**: keep `muxpay` or rename (Q-02).
-4. **Branch model**: `main` only (ADR-0014) or `main` + `develop`.
+4. **Branch model**: decided on 2026-12-18, gitflow (ADR-0014).
 
 ## Publish procedure (after approval)
 
@@ -48,22 +48,22 @@ Nine, from `planning/milestones.toml`, with due dates inside the hackathon windo
 
 Columns: Backlog, Ready, In progress, In review, Done. Fields: Priority, Milestone, Estimate, Track (A/B/C). Views: by milestone, by priority, blocked. Issue F-11 tracks this.
 
-## Branch protection recommendations (for `main`)
+## Branch protection (applied to `main` and `develop`, see ADR-0014)
 
 - Require pull request before merging; at least 1 approval when there are two or more contributors (a solo maintainer may rely on required checks).
 - Require status checks: `docs-and-structure`, then `lint`, `typecheck`, `test`, `contracts` as they appear.
 - Require branches to be up to date; require conversation resolution.
-- Squash merge only; linear history.
+- `develop`: squash merge, linear history. `main`: merge commits from `release/*` and `hotfix/*`.
 - Block force pushes and deletions; restrict who can push to `main`.
 - Require signed commits only if all contributors can sign.
 
 ## Branching
 
-`main` plus short-lived `feature/*`, `fix/*`, `docs/*`, `refactor/*`, `chore/*` (ADR-0014). A `develop` branch is **not** recommended for a 12-day, one-to-two-builder effort: it adds a promotion step with no release train to justify it.
+Gitflow (ADR-0014): `main` (tagged releases), `develop` (default), short-lived `feature/*`, `fix/*`, `docs/*`, `refactor/*`, `chore/*` off `develop`, plus `release/*` and `hotfix/*`.
 
 ## Conventional commits
 
-`type(scope): summary` as in [conventions](../development/conventions.md). PR titles are validated (F-09) because squash merges use the title.
+`type(scope): summary` as in [conventions](../development/conventions.md). PR titles are validated (F-09) because squash merges into `develop` use the title. Commit messages are in English.
 
 ## Templates
 

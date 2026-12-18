@@ -40,6 +40,6 @@ One person can hold several roles; the point is that each output has a named res
 
 1. Pick the next unblocked P0 issue (dependency order in the execution plan).
 2. Branch, implement with tests, open a PR linked to the issue.
-3. CI green, review, squash-merge.
+3. CI green, review, squash-merge into `develop` (gitflow, ADR-0014).
 4. Update docs and technical-validation if a fact changed (an experiment result changes a `H-` or `A-` item to a `VF-` item).
 5. Daily 5-minute status: done, next, blockers; re-evaluate the cut list at each milestone gate.
