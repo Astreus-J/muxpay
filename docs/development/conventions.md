@@ -92,3 +92,10 @@ Edit the workspace `package.json` and run `npm install` at the root. `npm instal
 
 ## ESM and imports (decided by spike R-05)
 `apps/api` and the library packages are ES modules (`"type": "module"`, `nodenext`). Relative imports end in `.js` (`import { x } from "./x.js"`). Constructor dependencies use an explicit `@Inject(token)`; injection by class type is unverified under Vitest (VF-38), and a class used that way must be imported as a value, not with `import type`.
+
+## Workspace libraries (`packages/*`)
+An app imports a library by its package name (`import { RpcClient } from "@muxpay/stellar"`). Each library compiles with `tsc` to `dist/` (`npm run build -w @muxpay/stellar`) and its `package.json` points `exports`, `main` and `types` there, so the same import works in Node, in `tsc` and in the Docker image. Rules:
+- `npm run build` builds the libraries first (the `workspaces` order in the root `package.json` is `packages/*` then `apps/*`), `npm run build:packages` builds only them, and `typecheck` and `lint` run it first because the apps' types come from `dist/*.d.ts`.
+- Tests of an app resolve the libraries to their TypeScript source (alias in the app's `vitest.config.ts`), so a library edit is visible without a rebuild. A new library imported by an app needs an entry there.
+- A new library gets `build` and `tsconfig.build.json` (copy `packages/stellar`) and a line in `build:packages` and in the Dockerfile `COPY --from=build` list.
+- Order matters when a library imports another one: list the dependency first in `build:packages` and keep it before the dependent in the glob order of `workspaces` (alphabetical inside `packages/*`), or move to TypeScript project references (`tsc -b`).

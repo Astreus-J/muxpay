@@ -5,6 +5,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- Workspace libraries compile to `dist/` and are imported by package name from `apps/api`; `build:packages`, Dockerfile and test aliases updated (prerequisite of I-01).
 - `@muxpay/stellar`: typed RPC client with per-call timeout, bounded retries with jitter, ordered failover and typed errors for gaps, limits and bad requests; real testnet responses as fixtures (S-01).
 - `@muxpay/stellar`: SAC `transfer` and `mint` event parser with real testnet fixtures; unknown shapes are reported, never guessed (S-03).
 - `@muxpay/stellar`: `W...` muxed contract address codec with SEP-23 vectors (S-02).
