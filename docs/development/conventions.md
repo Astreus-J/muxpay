@@ -49,6 +49,19 @@ Vitest runs once from the repository root (`vitest.config.mts`). Each app and pa
 
 Tag a suite or a test with the options argument: `describe("registry migration", { tags: ["integration"] }, () => { ... })`. Keep set-up that needs the database (`beforeAll`) inside the tagged suite, so a run that filters it out never connects. A tag that is not defined in the preset fails the run; `npx vitest --list-tags` lists them.
 
+### Test harness
+
+Integration tests share a few utilities. One server serves every test file: Postgres and Redis come from `docker compose up -d postgres redis` locally and from service containers in CI (same images and digests), and each file isolates itself instead of starting its own containers.
+
+| Need | Utility | How it isolates |
+|---|---|---|
+| A migrated database | `createTestDatabase()` in `apps/api/src/database/test-database.ts` | A new database per test file, all migrations applied; `drop()` removes it |
+| A clean database per test | `resetDatabase(db)` in the same file | `TRUNCATE ... RESTART IDENTITY` on every table, keeping the schema. Needs a role that may set `session_replication_role` (the superuser of compose and CI), because the ledger's append-only triggers also guard TRUNCATE |
+| Redis | `createTestRedis()` in `apps/api/src/testing/test-redis.ts` | A random key prefix per file; `clear()` deletes only that prefix. Pass `prefix` to BullMQ |
+| A Stellar RPC node | `FakeStellarRpc` in `apps/api/src/testing/fake-stellar-rpc.ts` | Serves `getHealth`, `getLatestLedger` and `getEvents` with the cursor, id, retention and error behaviour measured in VF-27 to VF-29; `fail()` scripts HTTP errors, JSON-RPC errors, garbage, hangs and dropped connections |
+
+Locally, database and Redis tests skip without `DATABASE_URL` and `REDIS_URL`; in CI a missing variable fails the run instead. The whole integration suite takes under ten seconds on a laptop.
+
 ## Secret scanning
 
 CI runs [gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1, checksum verified, over every commit of every branch (`secrets` job). The rules are the gitleaks defaults plus a Stellar secret seed rule, in `.gitleaks.toml`. Findings are redacted in the log.
