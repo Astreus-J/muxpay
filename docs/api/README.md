@@ -1,6 +1,6 @@
 # API Reference (draft)
 
-Status: **design draft**. Implemented so far: customers (B-04, `POST`, `GET`, `PATCH`, list) and the payment reads (B-07: `GET /v1/payments`, `GET /v1/payments/{id}`, `GET /v1/customers/{id}/balances`). The authoritative contract will be the generated OpenAPI document at `/v1/openapi.json`.
+Status: **design draft**. Implemented so far: customers (B-04, `POST`, `GET`, `PATCH`, list) the payment reads (B-07: `GET /v1/payments`, `GET /v1/payments/{id}`, `GET /v1/customers/{id}/balances`) and `GET /v1/vaults/{id}/balances` (I-04). The authoritative contract will be the generated OpenAPI document at `/v1/openapi.json`.
 
 Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids that exceed 53 bits are **strings**. Errors are `application/problem+json`.
 
@@ -21,6 +21,7 @@ Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids 
 | GET | `/v1/payments` | Filters: `customerId`, `status`, `assetId`, `vaultId`, `from`, `to`; cursor pagination | P0 (done) |
 | GET | `/v1/payments/{id}` | Read, with chain evidence (`txHash`, `ledger`, `eventId`) | P0 (done) |
 | GET | `/v1/customers/{id}/balances` | Attributed balance per asset | P0 (done) |
+| GET | `/v1/vaults/{id}/balances` | What the vault holds per asset, with the unattributed part apart | P0 (done) |
 | POST | `/v1/webhook-endpoints` | Register `{ url, events[] }` → returns secret once | P0 |
 | GET | `/v1/webhook-endpoints` | List | P0 |
 | DELETE | `/v1/webhook-endpoints/{id}` | Disable | P0 |
@@ -53,6 +54,8 @@ Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids 
 `GET /v1/payments` takes `status` (`confirmed`, `unattributed`, `reversed`), `customerId`, `assetId`, `vaultId` and a time range on `occurredAt`: `from` inclusive, `to` exclusive, ISO 8601 with a time (a `Z` or an offset), `from` before `to`. Filters combine with AND and keep working across pages. Payments come oldest first, by id.
 
 `GET /v1/customers/{id}/balances` answers `{ "customerId": "…", "balances": [{ "assetId": "…", "amount": "350" }] }`: one entry per asset the customer has been credited in, read from the ledger postings (not recomputed from payments). Unattributed payments belong to no customer and are not in it. An unknown or another tenant's customer answers 404.
+
+`GET /v1/vaults/{id}/balances` answers `{ "vaultId": "…", "assets": [{ "assetId": "…", "total": "650", "attributed": "500", "unattributed": "150" }] }`, from the ledger postings. `total` is what the subledger says the vault holds; `unattributed` is the part that arrived without a mux id or with an id nobody owns (it waits for an owner and is in no customer's balance); `attributed` is the rest. Transfers that cannot be attributed are never dropped: they are `GET /v1/payments?status=unattributed`, with no `customerId`, and count in `total`. An unknown or another tenant's vault answers 404.
 
 ## Webhook events (MVP)
 

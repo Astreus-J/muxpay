@@ -5,7 +5,7 @@ import { decodeCursor, toPage, type Page } from "../common/pagination.js";
 import { TenantDbService } from "../database/tenant-db.js";
 import type { Payment, Prisma } from "../generated/prisma/client.js";
 import { toAmount } from "../ledger/amounts.js";
-import type { BalancesView, ListPaymentsQuery, PaymentView } from "./payment.dto.js";
+import type { BalancesView, ListPaymentsQuery, PaymentView, VaultBalancesView } from "./payment.dto.js";
 
 const present = (row: Payment): PaymentView => ({
   id: row.id,
@@ -74,6 +74,31 @@ export class PaymentsService {
     return {
       customerId,
       balances: sums.map((row) => ({ assetId: row.assetId, amount: (-(row._sum.amount === null ? 0n : toAmount(row._sum.amount))).toString() })),
+    };
+  }
+
+  /**
+   * What a vault holds per asset according to the subledger, split into what is credited to customers and what is
+   * still unattributed. Money that arrived without a known destination is part of the total (it is in the vault) and is
+   * never left out. The chain balance is the truth; reconciliation (P-04) compares the two.
+   */
+  async vaultBalances(context: TenantContext, vaultId: string): Promise<VaultBalancesView> {
+    const db = this.db.forTenant(context);
+    if ((await db.vault.findUnique({ where: { id: vaultId }, select: { id: true } })) === null) throw notFound("Vault");
+    const sumsOf = async (type: "vault_holdings" | "unattributed"): Promise<Map<string, bigint>> => {
+      const rows = await db.posting.groupBy({ by: ["assetId"], where: { account: { type, vaultId } }, _sum: { amount: true } });
+      return new Map(rows.map((row) => [row.assetId, row._sum.amount === null ? 0n : toAmount(row._sum.amount)]));
+    };
+    const [holdings, unattributed] = [await sumsOf("vault_holdings"), await sumsOf("unattributed")];
+    const assets = [...new Set([...holdings.keys(), ...unattributed.keys()])].sort();
+    return {
+      vaultId,
+      assets: assets.map((assetId) => {
+        const total = holdings.get(assetId) ?? 0n;
+        // The unattributed account is a credit, stored negative, like a customer's.
+        const waiting = -(unattributed.get(assetId) ?? 0n);
+        return { assetId, total: total.toString(), attributed: (total - waiting).toString(), unattributed: waiting.toString() };
+      }),
     };
   }
 }
