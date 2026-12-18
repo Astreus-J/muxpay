@@ -5,6 +5,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- `@muxpay/sdk`: dual ESM and CommonJS build with an `exports` map, no runtime dependencies, typed error hierarchy and type re-exports from `@muxpay/shared`; the API error codes move to `@muxpay/shared` (K-01).
 - Dependabot (F-10): weekly pull requests for npm, Cargo, Docker, Compose and GitHub Actions, minor and patch grouped, a 3-day release cooldown, Conventional Commit titles; a dependency policy with severities and response times in CONTRIBUTING; a structure test for the config. GitHub security alerts and Dependabot security updates enabled in the repository settings.
 - Indexer persistence (I-02): `raw_events` and `chain_cursors` tables; each page is one transaction (raw events with `ON CONFLICT DO NOTHING`, the matcher hook for the newly inserted events only, the cursor last); a Postgres advisory lock makes the indexer single-writer per stream, with a compare-and-swap on the cursor as a second line of defence; a lost lock or moved cursor ends the process with exit code 1. `raw_events` is append-only.
 - Indexer poll loop (I-01): requests transfer and mint events of the registered SACs (up to 25 per call), pages in order with the RPC cursor, keeps going through empty pages until the tip, sleeps with jitter, backs off on failures and shuts down after the page in hand. Events are not stored until I-02. `@muxpay/stellar` gains `buildSacEventFilters` and event id helpers (VF-49).
