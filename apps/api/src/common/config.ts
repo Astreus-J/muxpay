@@ -34,6 +34,8 @@ const list = z.string().transform((value) =>
     .filter((item) => item.length > 0),
 );
 
+const perMinute = z.coerce.number().int().min(1).max(1_000_000);
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -57,6 +59,11 @@ const schema = z.object({
   ALLOW_UNVERIFIED_VAULTS: flag,
   /** Development only: deliver webhooks to private and loopback addresses. */
   WEBHOOK_ALLOW_PRIVATE_TARGETS: flag,
+  /** Requests per minute (api-security.md). Starting points, to be measured. */
+  RATE_LIMIT_KEY_PER_MINUTE: perMinute.default(120),
+  RATE_LIMIT_IP_PER_MINUTE: perMinute.default(600),
+  /** Key and endpoint management routes, on top of the per-key limit. */
+  RATE_LIMIT_STRICT_PER_MINUTE: perMinute.default(10),
 });
 
 type ParsedEnv = z.infer<typeof schema>;
