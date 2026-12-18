@@ -162,6 +162,18 @@ describe.skipIf(!shouldRunDatabaseTests)("Idempotency-Key", { tags: ["integratio
       expect(ran("delete-once")).toBe(1);
     });
 
+    it("makes POST /v1/customers safe to retry: one customer, the same answer", async () => {
+      const idempotencyKey = uniqueKey();
+      const body = { externalId: `cus-${randomUUID()}`, name: "Ada" };
+      const first = await send("/v1/customers", { idempotencyKey, body });
+      const retry = await send("/v1/customers", { idempotencyKey, body });
+
+      expect([first.status, retry.status]).toEqual([201, 201]);
+      expect(retry.headers.get("idempotent-replayed")).toBe("true");
+      expect(await json(retry)).toEqual(await json(first));
+      expect(await db.prisma.customer.count({ where: { externalId: body.externalId } })).toBe(1);
+    });
+
     it("works for PATCH, and a key used for POST and then PATCH is a reuse", async () => {
       const idempotencyKey = uniqueKey();
       expect((await send(ORDERS, { method: "PATCH", idempotencyKey, body: { label: "patch" } })).status).toBe(200);
