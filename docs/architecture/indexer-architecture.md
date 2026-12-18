@@ -29,16 +29,22 @@ loop:
   acquire advisory lock for stream (single writer)
   cursor = read chain_cursors[stream]
   health = getHealth()
-  if cursor.ledger < health.oldestLedger -> status = GAP; alert; stop advancing; sleep
-  page = getEvents(filters, cursor or startLedger, limit = 1000)
+  if cursor is set and ledgerOf(cursor) < health.oldestLedger -> status = GAP; alert; stop advancing; sleep
+  if cursor is null: page = getEvents(startLedger = INDEXER_START_LEDGER or health.latestLedger, filters, limit = 1000)
+  else:              page = getEvents(pagination.cursor = cursor, filters, limit = 1000)      # never with startLedger/endLedger
+  on error -32600 "startLedger must be within the ledger range" -> GAP path (also raised for a stale cursor)
+  on error -32001 (processing limit)                         -> retry the same cursor with a smaller span (bounded startLedger..endLedger window), keep iterating
   BEGIN
     inserted = INSERT raw_events ... ON CONFLICT (network, event_id) DO NOTHING RETURNING *
-    for e in inserted: parse -> match -> payment + journal + outbox
-    UPDATE chain_cursors SET cursor = page.cursor, last_ledger = ..., updated_at = now()
+    conflicts = existing rows whose tx_hash or value differ from the page -> log CRITICAL, do not overwrite
+    for e in inserted: validate (registered contract id, 4 topics, value i128 or map{amount,to_muxed_id}) -> match -> payment + journal + outbox
+    UPDATE chain_cursors SET cursor = page.cursor, last_ledger = ledgerOf(page.cursor), updated_at = now()
   COMMIT
-  if page was empty: advance cursor to health.latestLedger (only inside the same kind of transaction)
-  sleep(pollInterval + jitter) unless page was full
+  if ledgerOf(page.cursor) < health.latestLedger or page was full: next iteration immediately   # an empty page still advances the cursor, by at most ~10,000 ledgers
+  else: sleep(pollInterval + jitter)
 ```
+
+Measured facts behind this (VF-27 to VF-29): the cursor is the end of the scanned span even for an empty page, one call scans at most about 10,000 ledgers, a cursor cannot be combined with `startLedger`/`endLedger`, and `endLedger` is exclusive. So "advance to `latestLedger`" is not something the indexer does itself: it stores the returned cursor and keeps going until the cursor reaches the tip.
 
 Poll interval default 2 s (A-02). A full page triggers an immediate next request.
 
@@ -86,7 +92,7 @@ Timeouts and retries per call; exponential backoff (base 1 s, cap 30 s, full jit
 
 ## Finality
 
-Assumed deterministic at ledger close (A-01, to be confirmed by E-03). If it does not hold, add status `pending` and a confirmation depth config.
+Final at ledger close (A-01 verified, VF-24: closed ledgers are not reorganized, provided the quorums overlap). No `pending` state and no confirmation depth. As a cheap guard against the one residual condition, a replayed event id whose transaction hash or value differs from the stored row is logged as a critical conflict and never overwritten.
 
 ## Observability
 

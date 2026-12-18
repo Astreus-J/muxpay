@@ -1,0 +1,87 @@
+{
+  "rpc": "https://mainnet.sorobanrpc.com",
+  "health": {
+    "status": "healthy",
+    "latestLedger": 66060999,
+    "latestLedgerCloseTime": "1797596344",
+    "oldestLedger": 65940040,
+    "oldestLedgerCloseTime": "1796991473",
+    "ledgerRetentionWindow": 120960
+  },
+  "emptyPage": {
+    "events": 0,
+    "cursor": "0283729834541055999-4294967295",
+    "cursorLedger": 66060999,
+    "responseLatestLedger": 66060999,
+    "cursorIsAtTip": true
+  },
+  "resumeFromEmptyPageCursor": {
+    "events": 0,
+    "cursorLedger": 66060999
+  },
+  "boundedRangeEmpty": {
+    "cursorLedger": 66060958,
+    "endLedger": 66060959
+  },
+  "rejections": {
+    "cursorPlusStartLedger": {
+      "code": -32602,
+      "message": "ledger ranges and cursor cannot both be set"
+    },
+    "cursorPlusEndLedger": {
+      "code": -32602,
+      "message": "ledger ranges and cursor cannot both be set"
+    },
+    "badCursor": {
+      "code": -32602,
+      "message": "invalid parameters",
+      "data": "invalid event id garbage"
+    },
+    "limitAbove10000": {
+      "code": -32602,
+      "message": "limit must not exceed 10000"
+    },
+    "noRangeNoCursor": {
+      "code": -32602,
+      "message": "startLedger must be positive"
+    },
+    "sixFilters": {
+      "code": -32602,
+      "message": "maximum 5 filters per request"
+    },
+    "sixContractIds": {
+      "code": -32602,
+      "message": "filter 1 invalid: maximum 5 contract IDs per filter"
+    }
+  },
+  "endLedger": {
+    "ledgerUnderTest": 66060799,
+    "startL_endLplus1": [
+      66060799
+    ],
+    "startL_endL": [],
+    "startL_endLplus2": [
+      66060799,
+      66060800
+    ]
+  },
+  "cursorOutsideWindow": {
+    "oldestLedger": 65940040,
+    "belowOldestBy1000": {
+      "code": -32600,
+      "message": "startLedger must be within the ledger range: 65940040 - 66060999"
+    },
+    "justBelowOldest": {
+      "code": -32600,
+      "message": "startLedger must be within the ledger range: 65940040 - 66060999"
+    },
+    "atOldestPlus5": {
+      "code": -32001,
+      "message": "[-32001] request exceeded processing limit threshold"
+    },
+    "aboveLatestBy1000": {
+      "code": -32600,
+      "message": "startLedger must be within the ledger range: 65940042 - 66061001"
+    }
+  }
+}
