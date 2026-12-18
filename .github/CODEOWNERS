@@ -1,0 +1,5 @@
+# Add owners once the repository owner is confirmed (open question Q-01).
+# Example (do not enable until real handles exist):
+# *                          @OWNER-OR-TEAM
+# /contracts/                @OWNER-OR-TEAM
+# /docs/security/            @OWNER-OR-TEAM

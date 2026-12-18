@@ -1,0 +1,15 @@
+{
+  "name": "muxpay",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Developer-first payment identification, indexing, and reconciliation infrastructure for Stellar.",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=24.11.0" },
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "check:docs": "python3 -I scripts/check_docs.py",
+    "plan:validate": "python3 -I scripts/planning/github_planning.py validate",
+    "plan:stats": "python3 -I scripts/planning/github_planning.py stats",
+    "plan:index": "python3 -I scripts/planning/github_planning.py index"
+  }
+}

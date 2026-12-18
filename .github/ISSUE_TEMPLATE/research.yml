@@ -1,0 +1,18 @@
+name: Research / experiment
+description: A question that needs evidence before a design depends on it
+labels: ["type: research"]
+body:
+  - type: textarea
+    id: question
+    attributes: { label: Question }
+    validations: { required: true }
+  - type: textarea
+    id: pass
+    attributes: { label: Pass / fail criterion }
+    validations: { required: true }
+  - type: textarea
+    id: method
+    attributes: { label: Method and sources }
+  - type: input
+    id: ref
+    attributes: { label: Related hypothesis or assumption id (H-, A-, E-) }

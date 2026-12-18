@@ -1,0 +1,27 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+target/
+*.wasm
+!contracts/**/fixtures/*.wasm
+
+# Environment and secrets: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.keystore
+.stellar/
+secrets/
+
+# Generated / local
+planning/rendered/
+*.log
+.DS_Store
+.idea/
+.vscode/

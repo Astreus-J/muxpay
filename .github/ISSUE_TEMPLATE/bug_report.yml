@@ -1,0 +1,27 @@
+name: Bug report
+description: Something does not work as documented
+labels: ["type: bug"]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "Expected vs actual behavior" }
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes: { label: Steps to reproduce, description: "Commands, requests, ledger or transaction hash (testnet)" }
+    validations: { required: true }
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [backend, sdk, smart-contracts, indexer, dashboard, database, devops, stellar, webhooks, docs]
+    validations: { required: true }
+  - type: dropdown
+    id: money
+    attributes:
+      label: Does it affect money or attribution (wrong customer, duplicate, missing payment)?
+      options: ["No", "Yes, treat as high priority"]
+    validations: { required: true }
+  - type: textarea
+    id: env
+    attributes: { label: Environment, description: "Versions, network (testnet/mainnet). Never paste secrets." }

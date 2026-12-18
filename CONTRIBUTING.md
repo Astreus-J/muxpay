@@ -1,0 +1,42 @@
+# Contributing to MuxPay
+
+Thanks for helping. The project is in its planning phase: contributions today are mostly documentation, research and experiments (see issues labeled `type: research`).
+
+## Ground rules
+
+- **English only** for code, comments, identifiers, commits, issues, PRs and docs.
+- **No secrets, ever.** No keys, seeds, tokens or real customer data in commits, issues, logs or screenshots. Use placeholders. Testnet keys are generated locally and stay in untracked files.
+- Be honest about status: do not describe something as working until it has a test or an experiment behind it.
+- Facts in docs cite a source or an experiment ([technical-validation](docs/research/technical-validation.md)).
+
+## Workflow
+
+1. Pick an issue (start with the dependency-free ones in [docs/planning/issue-index.md](docs/planning/issue-index.md)). Comment to claim it.
+2. Branch from `main`: `feature/<issue>-<slug>`, `fix/…`, `docs/…`, `refactor/…`, `chore/…`.
+3. Commit with [Conventional Commits](https://www.conventionalcommits.org/): `feat(indexer): persist raw events idempotently`.
+4. Open a pull request linking the issue (`Closes #n`). Keep it small. The PR title follows the same convention (squash merge uses it).
+5. CI must be green. For changes to money paths (indexer, ledger, webhooks, auth), include a test that fails without your change.
+6. Update docs and, if a decision changed, the ADR.
+
+Details: [engineering conventions](docs/development/conventions.md) and [ADR-0014](docs/architecture/decisions/0014-git-workflow.md).
+
+## Local checks (current)
+
+```bash
+python3 scripts/check_docs.py          # docs, links, issue ids, secret patterns
+python3 scripts/planning/github_planning.py validate
+```
+
+Application checks (lint, typecheck, tests) arrive with the foundation issues (F-02 to F-07).
+
+## Dependency policy
+
+New runtime dependencies need a one-line justification in the PR. The SDK has no runtime dependencies. Audit findings are triaged per [security architecture](docs/architecture/security-architecture.md).
+
+## Security issues
+
+Do not open public issues for vulnerabilities. See [SECURITY.md](SECURITY.md).
+
+## License
+
+By contributing you agree that your contributions are licensed under Apache-2.0.
