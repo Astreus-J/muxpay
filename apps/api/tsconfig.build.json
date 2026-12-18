@@ -3,5 +3,5 @@
   "compilerOptions": {
     "noEmit": false
   },
-  "exclude": ["src/**/*.test.ts", "src/**/test-database.ts", "src/**/test-config.ts"]
+  "exclude": ["src/**/*.test.ts", "src/**/test-database.ts", "src/**/test-config.ts", "src/testing/**"]
 }

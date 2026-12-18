@@ -9,8 +9,8 @@ const JS_FILES = ["**/*.js", "**/*.mjs", "**/*.cjs"];
 // Build-tool config files sit outside the app tsconfig; lint them without type
 // information instead of widening the compiler project.
 const CONFIG_FILES = ["**/*.config.ts", "**/*.config.mts", "**/*.config.cts"];
-// Files that may import development-only packages (tests, configs, shared presets).
-const DEV_DEPENDENCY_FILES = ["**/*.test.*", "**/*.config.*", "**/vitest.config.*", "packages/config/**"];
+// Files that may import development-only packages (tests, test helpers, configs, shared presets).
+const DEV_DEPENDENCY_FILES = ["**/*.test.*", "**/*.config.*", "**/vitest.config.*", "packages/config/**", "apps/*/src/testing/**"];
 
 const IGNORES = ["**/node_modules/**", "**/dist/**", "**/coverage/**", "apps/api/src/generated/**", "packages/config/test/fixtures/**"];
 

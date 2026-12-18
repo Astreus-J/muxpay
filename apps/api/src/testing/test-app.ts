@@ -1,0 +1,63 @@
+import "reflect-metadata";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import type { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import { vi } from "vitest";
+import { AppModule } from "../app.module.js";
+import { createTenantKey, type SeededKey } from "../auth/seed.js";
+import { configureApp } from "../bootstrap.js";
+import { createLogger } from "../common/logging.js";
+import { testConfig } from "../common/test-config.js";
+import { APP_CONFIG, LOGGER, PG_POOL, REDIS_CLIENT } from "../common/tokens.js";
+import type { PrismaClient } from "../generated/prisma/client.js";
+
+const PEPPER = "http-test-pepper-0123456789abcdef0123";
+
+export interface RequestOptions {
+  method?: string;
+  key?: string;
+  body?: unknown;
+}
+
+export interface TestApp {
+  app: INestApplication;
+  prisma: PrismaClient;
+  /** Sends a request to the running application, authenticated when a key is given. */
+  call(path: string, options?: RequestOptions): Promise<Response>;
+  /** Creates a tenant with one API key. */
+  tenantKey(name: string, scopes?: readonly ("read" | "write" | "admin")[]): Promise<SeededKey>;
+  close(): Promise<void>;
+}
+
+/** The real HTTP application (AppModule and `configureApp`) on a test database, listening on a free port. */
+export async function createTestApp(databaseUrl: string, prisma: PrismaClient): Promise<TestApp> {
+  const config = testConfig({ PORT: 0, LOG_LEVEL: "silent", DATABASE_URL: databaseUrl, API_KEY_PEPPER: PEPPER });
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(APP_CONFIG)
+    .useValue(config)
+    .overrideProvider(LOGGER)
+    .useValue(createLogger("silent"))
+    .overrideProvider(PG_POOL)
+    .useValue({ query: vi.fn().mockResolvedValue({}), end: vi.fn() })
+    .overrideProvider(REDIS_CLIENT)
+    .useValue({ ping: vi.fn().mockResolvedValue("PONG"), quit: vi.fn() })
+    .compile();
+  const app = moduleRef.createNestApplication();
+  configureApp(app);
+  await app.listen(0, "127.0.0.1");
+  const base = `http://127.0.0.1:${((app.getHttpServer() as Server).address() as AddressInfo).port}`;
+
+  return {
+    app,
+    prisma,
+    call: (path, { method = "GET", key, body } = {}) =>
+      fetch(base + path, {
+        method,
+        headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(key === undefined ? {} : { authorization: `Bearer ${key}` }) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    tenantKey: (name, scopes = ["read", "write"]) => createTenantKey(prisma, PEPPER, { name, scopes }),
+    close: () => app.close(),
+  };
+}
