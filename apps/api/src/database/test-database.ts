@@ -81,3 +81,23 @@ export async function failure(work: Promise<unknown>): Promise<{ code?: string; 
     return { ...(e.code === undefined ? {} : { code: e.code }), ...(e.constraint === undefined ? {} : { constraint: e.constraint }), message: e.message };
   }
 }
+
+/**
+ * Empties every table, keeping the schema, so a test file can share one database and still start each test clean.
+ * Truncating is far cheaper than creating and migrating a database. The append-only triggers of the ledger also guard
+ * TRUNCATE, so the session switches to `replica`, which skips them; that needs a role allowed to set it, such as the
+ * superuser of docker-compose and of CI.
+ */
+export async function resetDatabase(db: TestDatabase): Promise<void> {
+  const client = await db.pool.connect();
+  try {
+    await client.query("SET session_replication_role = replica");
+    const { rows } = await client.query<{ name: string }>(
+      `SELECT quote_ident(tablename) AS name FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`,
+    );
+    await client.query(`TRUNCATE ${rows.map((row) => row.name).join(", ")} RESTART IDENTITY CASCADE`);
+  } finally {
+    await client.query("RESET session_replication_role");
+    client.release();
+  }
+}
