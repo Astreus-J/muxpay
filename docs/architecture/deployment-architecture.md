@@ -45,6 +45,9 @@ Every process validates its environment at start with `apps/api/src/common/confi
 | `MUXPAY_VAULT_WASM_HASHES` | no | empty | comma-separated 64-character lowercase hex hashes, allow-list for vault registration |
 | `ALLOW_UNVERIFIED_VAULTS` | no | `false` | `true`/`false`; development only, refused in production |
 | `WEBHOOK_ALLOW_PRIVATE_TARGETS` | no | `false` | `true`/`false`; development only, refused in production |
+| `RATE_LIMIT_KEY_PER_MINUTE` | no | `120` | requests per minute per API key |
+| `RATE_LIMIT_IP_PER_MINUTE` | no | `600` | requests per minute per client IP |
+| `RATE_LIMIT_STRICT_PER_MINUTE` | no | `10` | per key on key and endpoint management routes |
 
 `.env.example` lists all of them with placeholders; a test checks that it is a valid development configuration and that production refuses its secrets. Compose passes them to the app containers. Demo account keys live in an untracked `.env.demo`.
 
