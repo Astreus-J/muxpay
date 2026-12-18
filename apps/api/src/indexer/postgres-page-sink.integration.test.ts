@@ -551,4 +551,89 @@ describe.skipIf(!shouldRunDatabaseTests)("PostgresPageSink", { tags: ["integrati
       expect((await failure(bad))?.constraint).toBe("chain_cursors_cursor_format");
     });
   });
+  describe("recording a gap (I-06)", () => {
+    interface GapRow {
+      cursor: string;
+      last_ledger: number;
+      status: string;
+      gap_from: number | null;
+      gap_to: number | null;
+      gap_detected_at: Date | null;
+    }
+    const row = async (streamKey: string): Promise<GapRow | undefined> =>
+      (
+        await db.pool.query<GapRow>(`SELECT cursor, last_ledger, status, gap_from, gap_to, gap_detected_at FROM chain_cursors WHERE stream_key = $1`, [
+          streamKey,
+        ])
+      ).rows[0];
+
+    async function streamAt(ledger: number): Promise<Made> {
+      const made = make();
+      await start(made);
+      await made.sink.accept(page([event(ledger)], eventId(ledger), null));
+      return made;
+    }
+
+    it("marks the stream as stopped at a gap and leaves the cursor and the events where they were", async () => {
+      const made = await streamAt(10);
+      expect((await row(made.streamKey))?.status).toBe("running");
+
+      await made.sink.recordGap({ cursor: eventId(10), from: 10, nodeOldestLedger: 5_000 });
+
+      expect(await row(made.streamKey)).toMatchObject({ cursor: eventId(10), last_ledger: 10, status: "gap", gap_from: 10, gap_to: 5_000 });
+      expect((await row(made.streamKey))?.gap_detected_at).toBeInstanceOf(Date);
+      expect(await eventsOf([eventId(10)])).toBe(1);
+    });
+
+    it("keeps the node's window start unknown when the node did not say", async () => {
+      const made = await streamAt(11);
+      await made.sink.recordGap({ cursor: eventId(11), from: 11, nodeOldestLedger: null });
+      expect(await row(made.streamKey)).toMatchObject({ status: "gap", gap_from: 11, gap_to: null });
+    });
+
+    it("can record the same gap again", async () => {
+      const made = await streamAt(12);
+      await made.sink.recordGap({ cursor: eventId(12), from: 12, nodeOldestLedger: 5_000 });
+      await made.sink.recordGap({ cursor: eventId(12), from: 12, nodeOldestLedger: 5_100 });
+      expect(await row(made.streamKey)).toMatchObject({ status: "gap", gap_to: 5_100 });
+    });
+
+    it("clears the gap when the next page applies: the node served what the stream needed", async () => {
+      const made = await streamAt(13);
+      await made.sink.recordGap({ cursor: eventId(13), from: 13, nodeOldestLedger: 5_000 });
+
+      await made.sink.accept(page([event(14)], eventId(14), eventId(13)));
+
+      expect(await row(made.streamKey)).toMatchObject({ cursor: eventId(14), status: "running", gap_from: null, gap_to: null, gap_detected_at: null });
+    });
+
+    it("writes nothing when the stored cursor is no longer the one the gap was found at, and says so", async () => {
+      const made = await streamAt(15);
+      await made.sink.accept(page([event(16)], eventId(16), eventId(15)));
+
+      await made.sink.recordGap({ cursor: eventId(15), from: 15, nodeOldestLedger: 5_000 });
+
+      expect(await row(made.streamKey)).toMatchObject({ cursor: eventId(16), status: "running" });
+      expect(made.log.logs.messages).toContain("the gap was not recorded: the stored cursor is not the one it was found at");
+    });
+
+    it("refuses when this instance does not hold the stream lock", async () => {
+      const made = make();
+      await expect(made.sink.recordGap({ cursor: eventId(20), from: 20, nodeOldestLedger: 5_000 })).rejects.toBeInstanceOf(StreamLockLostError);
+    });
+
+    it("keeps a stream in a gap and a stream that runs apart: the database refuses a half-described state", async () => {
+      const insert = (columns: string, values: string): Promise<unknown> =>
+        db.pool.query(
+          `INSERT INTO chain_cursors (stream_key, network, cursor, last_ledger, ${columns}) VALUES ('test:gap-check-${streamCounter++}', 'testnet', '${eventId(30)}', 30, ${values})`,
+        );
+      expect((await failure(insert("status", "'gap'")))?.constraint).toBe("chain_cursors_gap_state");
+      expect((await failure(insert("status, gap_from", "'running', 30")))?.constraint).toBe("chain_cursors_gap_state");
+      expect((await failure(insert("status, gap_from, gap_detected_at", "'running', 30, now()")))?.constraint).toBe("chain_cursors_gap_state");
+      expect((await failure(insert("status, gap_from, gap_to, gap_detected_at", "'gap', 30, 30, now()")))?.constraint).toBe("chain_cursors_gap_ledgers");
+      expect((await failure(insert("status, gap_from, gap_to, gap_detected_at", "'gap', 30, 20, now()")))?.constraint).toBe("chain_cursors_gap_ledgers");
+      await insert("status, gap_from, gap_to, gap_detected_at", "'gap', 30, 31, now()");
+      await insert("status, gap_from, gap_detected_at", "'gap', 30, now()"); // the node's window start may be unknown
+    });
+  });
 });

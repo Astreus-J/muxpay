@@ -15,7 +15,16 @@ import {
 } from "@muxpay/stellar";
 import { describe, expect, it } from "vitest";
 import { CursorConflictError, IndexerFatalError, StreamLockAbortedError, StreamLockLostError } from "./stream-errors.js";
-import { IndexerLoop, type AssetRegistry, type EventPage, type EventSource, type IndexerLogger, type IndexerSettings, type PageSink } from "./indexer-loop.js";
+import {
+  IndexerLoop,
+  type AssetRegistry,
+  type EventPage,
+  type EventSource,
+  type IndexerLogger,
+  type IndexerSettings,
+  type PageSink,
+  type StreamGap,
+} from "./indexer-loop.js";
 
 // ---------------------------------------------------------------------------------------------------------
 // A chain in memory that answers like the public nodes measured in R-03 (VF-27 to VF-29): event ids are
@@ -59,6 +68,8 @@ class SimNode implements EventSource {
   maxScan = 10_000;
   /** A scan of more ledgers than this is refused with -32001, as the public mainnet RPC does (VF-29). */
   heavy: number | undefined;
+  /** A node that never refuses a ledger behind its window: it answers from the oldest one it has, without an error. */
+  lax = false;
   /** What `endpointStatus` reports, as `RpcClient` does. */
   endpoints: EndpointStatus[] = [];
 
@@ -96,12 +107,13 @@ class SimNode implements EventSource {
     const limit = request.limit ?? 100;
     // `after`: the first position to read, as an id; events strictly after the cursor, or from the start ledger on.
     const from = request.cursor !== undefined ? ledgerOf(request.cursor) : (request.startLedger ?? 0);
-    if (from < this.oldest || from > this.tip) throw new RpcOutOfRangeError(this.oldest, this.tip, "0:http://node");
+    if ((!this.lax && from < this.oldest) || from > this.tip) throw new RpcOutOfRangeError(this.oldest, this.tip, "0:http://node");
+    const firstServed = Math.max(from, this.oldest);
     const bound = request.endLedger === undefined ? Number.POSITIVE_INFINITY : request.endLedger - 1; // endLedger is exclusive
     const lastScanned = Math.min(this.tip, from + this.maxScan - 1, bound);
     if (this.heavy !== undefined && lastScanned - from + 1 > this.heavy) throw new RpcLimitError("0:http://node");
     const pool = this.events
-      .filter((e) => ids.has(e.contractId) && e.ledger >= from && e.ledger <= lastScanned && (request.cursor === undefined || e.id > request.cursor))
+      .filter((e) => ids.has(e.contractId) && e.ledger >= firstServed && e.ledger <= lastScanned && (request.cursor === undefined || e.id > request.cursor))
       .sort((a, b) => (a.id < b.id ? -1 : 1));
     const page = pool.slice(0, limit);
     const full = pool.length > limit || page.length === limit;
@@ -132,6 +144,17 @@ class RecordingSink implements PageSink {
   failures: Error[] = [];
   /** Runs while a page is being accepted, before it counts as applied. */
   during: ((page: EventPage) => Promise<void> | void) | undefined;
+
+  /** Gaps the loop told the sink about, and errors to fail the next calls with. */
+  gaps: StreamGap[] = [];
+  recordGapFailures: Error[] = [];
+
+  recordGap(gap: StreamGap): Promise<void> {
+    const failure = this.recordGapFailures.shift();
+    if (failure !== undefined) return Promise.reject(failure);
+    this.gaps.push(gap);
+    return Promise.resolve();
+  }
 
   /** The signal the loop passed to the last `resumeCursor`. */
   resumeSignal: AbortSignal | undefined;
@@ -701,44 +724,6 @@ describe("failures", () => {
     expect(h.logs.of("error")).toEqual([]);
   });
 
-  it("marks a gap when the node does not serve the ledger the stream needs, and never moves the cursor", async () => {
-    const h = harness({ tip: 500_000, events: [eventAt(499_000, 0)] });
-    h.node.oldest = 380_000;
-    h.sink.stored = idOf(1_000, 4294967295);
-
-    h.onSleep.current = (_ms, count) => {
-      if (count === 3) {
-        // the operator accepts the gap by moving the stored cursor; here the node's window catches up instead
-        h.node.oldest = 1;
-        void h.loop.stop();
-      }
-    };
-    await h.loop.run();
-
-    const gapLogs = h.logs.of("error").filter((l) => String(l.message).includes("does not serve"));
-    expect(gapLogs).toHaveLength(3);
-    expect(gapLogs[0]?.fields).toMatchObject({ cursor: idOf(1_000, 4294967295), nodeOldestLedger: 380_000, nodeLatestLedger: 500_000 });
-    // three refused attempts, all from the same cursor, then the window moved and the page arrived
-    expect(h.node.requests.slice(0, 3).every((r) => r.cursor === idOf(1_000, 4294967295))).toBe(true);
-  });
-
-  it("reports the gap state while the node refuses, and leaves it when the page is applied", async () => {
-    const h = harness({ tip: 500_000 });
-    h.node.oldest = 380_000;
-    h.sink.stored = idOf(1_000, 4294967295);
-    const states: string[] = [];
-    h.onSleep.current = (_ms, count) => {
-      states.push(h.loop.status().state);
-      if (count === 1) h.node.oldest = 1;
-      if (count === 2) void h.loop.stop();
-    };
-
-    await h.loop.run();
-
-    expect(states[0]).toBe("gap");
-    expect(h.sink.pages.length).toBeGreaterThan(0);
-  });
-
   it("logs a short message for a processing error, never more than a few hundred characters", async () => {
     const h = harness({ tip: 100 });
     h.sink.failures = [new Error(`insert failed ${"x".repeat(5_000)}`)];
@@ -1034,6 +1019,252 @@ describe("the span after a refusal (-32001), continued", () => {
     expect(h.node.requests[0]).toMatchObject({ cursor: `${toid(100)}-4294967295` });
     expect(whileWaiting).toMatchObject({ state: "caught_up", latestLedger: 100, consecutiveFailures: 0, scanWindow: 5_000 });
     expect(h.node.calls.filter((c) => c.method === "getHealth")).toHaveLength(1);
+  });
+});
+
+describe("a retention gap (I-06, T-03)", () => {
+  const stored = idOf(1_000, 4_294_967_295); // the end of ledger 1000: the stream needs 1001
+
+  it("stops at the gap: no page is applied, the cursor stays, the sink is told once, and the node is asked once per poll", async () => {
+    const h = harness({ tip: 500_000, events: [eventAt(1_500, 0), eventAt(499_000, 0)] });
+    h.node.oldest = 380_000;
+    h.sink.stored = stored;
+    const states: string[] = [];
+    h.onSleep.current = (_ms, count) => {
+      states.push(h.loop.status().state);
+      if (count === 3) void h.loop.stop();
+    };
+
+    await h.loop.run();
+
+    expect(states).toEqual(["gap", "gap", "gap"]);
+    expect(h.sink.pages).toEqual([]);
+    expect(h.sink.gaps).toEqual([{ cursor: stored, from: 1_001, nodeOldestLedger: 380_000 }]);
+    expect(h.node.requests.map((r) => r.cursor)).toEqual([stored, stored, stored]);
+    // it waits at the poll pace, not the growing backoff, and a gap is not a failed attempt
+    expect(h.sleeps).toEqual([2_000, 2_000, 2_000]);
+    expect(h.loop.status().consecutiveFailures).toBe(0);
+    expect(h.loop.status().gap).toMatchObject({ from: 1_001, nodeOldestLedger: 380_000 });
+    expect(h.logs.of("error")).toHaveLength(1); // once, not at every poll
+    expect(h.logs.of("error")[0]?.message).toContain("GAP");
+  });
+
+  it("goes on from the same cursor when the node serves it again: nothing in between is skipped, and the gap is cleared", async () => {
+    const events = [eventAt(1_500, 0), eventAt(30_000, 0), eventAt(499_000, 0)];
+    const h = harness({ tip: 500_000, events });
+    h.node.oldest = 380_000;
+    h.sink.stored = stored;
+    h.onSleep.current = (_ms, count) => {
+      if (count === 2) h.node.oldest = 2; // a node with a longer window answers (a failover, an archive)
+      if (count === 4) void h.loop.stop();
+    };
+
+    await h.loop.run();
+
+    expect(h.sink.events.map((e) => e.id)).toEqual(events.map((e) => e.id));
+    expect(h.sink.pages[0]?.previousCursor).toBe(stored);
+    expect(h.loop.status().gap).toBeNull();
+    expect(h.sink.gaps).toHaveLength(1);
+    expect(h.logs.of("info").some((l) => l.message.includes("gap is over"))).toBe(true);
+  });
+
+  it("records a second gap too, after the first one was over", async () => {
+    const h = harness({ tip: 500_000, events: [] });
+    h.node.oldest = 380_000;
+    h.sink.stored = stored;
+    h.onSleep.current = (_ms, count) => {
+      if (count === 2) h.node.oldest = 2; // the first gap ends: the stream reads on to the tip
+      if (count === 5) {
+        h.node.tip = 900_000; // a long outage later, the window has moved past the cursor again
+        h.node.oldest = 800_000;
+      }
+      if (count === 8) void h.loop.stop();
+    };
+
+    await h.loop.run();
+
+    expect(h.sink.gaps).toEqual([
+      { cursor: stored, from: 1_001, nodeOldestLedger: 380_000 },
+      { cursor: `${toid(500_000)}-4294967295`, from: 500_001, nodeOldestLedger: 800_000 },
+    ]);
+    expect(h.logs.of("error").filter((l) => l.message.includes("GAP"))).toHaveLength(2);
+    expect(h.logs.of("info").filter((l) => l.message.includes("gap is over"))).toHaveLength(1);
+  });
+
+  it("treats a node that answers without an error but starts after the ledger the stream needs as a gap, and does not apply the page", async () => {
+    const h = harness({ tip: 500_000, events: [eventAt(1_500, 0), eventAt(499_000, 0)] });
+    h.node.oldest = 380_000;
+    h.node.lax = true; // it serves from its oldest ledger, silently leaving out everything before
+    h.sink.stored = stored;
+
+    await runUntilSleeps(h, 2);
+
+    expect(h.sink.pages).toEqual([]);
+    expect(h.sink.events).toEqual([]);
+    expect(h.sink.gaps).toEqual([{ cursor: stored, from: 1_001, nodeOldestLedger: 380_000 }]);
+    expect(h.node.requests.length).toBe(2); // it did ask, and judged each answer by the window it announced
+  });
+
+  it("at the very edge, where the node refuses the cursor but still has the ledger the stream needs, asks by ledger and loses nothing (VF-51)", async () => {
+    const h = harness({ tip: 500_000, events: [eventAt(1_001, 0), eventAt(1_002, 0)] });
+    h.node.oldest = 1_001; // the cursor ends ledger 1000, which is just outside; ledger 1001 is the first one served
+    h.sink.stored = stored;
+
+    await runUntilSleeps(h, 1);
+
+    expect(h.sink.gaps).toEqual([]);
+    expect(h.sink.events.map((e) => e.id)).toEqual([eventAt(1_001, 0).id, eventAt(1_002, 0).id]);
+    expect(h.node.requests[0]).toMatchObject({ cursor: stored });
+    expect(h.node.requests[1]).toMatchObject({ startLedger: 1_001 });
+    expect(h.logs.of("error")).toEqual([]);
+    expect(h.loop.status().consecutiveFailures).toBe(0);
+  });
+
+  it("does not use that fallback when the ledger it needs is gone: that is the gap", async () => {
+    const h = harness({ tip: 500_000, events: [eventAt(1_001, 0)] });
+    h.node.oldest = 1_002; // ledger 1001 is outside the window
+    h.sink.stored = stored;
+
+    await runUntilSleeps(h, 1);
+
+    expect(h.sink.gaps).toEqual([{ cursor: stored, from: 1_001, nodeOldestLedger: 1_002 }]);
+    expect(h.sink.events).toEqual([]);
+  });
+
+  it("at the edge, also when the ledger the stream needs is the node's latest one", async () => {
+    const h = harness({ tip: 1_001, events: [eventAt(1_001, 0)] });
+    h.node.oldest = 1_001;
+    h.sink.stored = stored;
+
+    await runUntilSleeps(h, 1);
+
+    expect(h.sink.gaps).toEqual([]);
+    expect(h.sink.events.map((e) => e.id)).toEqual([eventAt(1_001, 0).id]);
+  });
+
+  it("asks by ledger only once for a request: a bounded request the node refuses is a failure with backoff, never a loop", async () => {
+    const h = harness({ tip: 500_000, events: [] });
+    h.sink.stored = stored;
+    h.node.onGetEvents = (call) => {
+      // the cursor request is refused as heavy; every bounded one is then refused as out of range, though the ledger is inside the window
+      if (h.node.requests.length > 40) throw new Error("runaway: the same request was repeated without waiting");
+      if (call.request?.cursor !== undefined) throw new RpcLimitError("0:http://node");
+      throw new RpcOutOfRangeError(2, 500_000, "0:http://node");
+    };
+
+    await runUntilSleeps(h, 1);
+
+    expect(h.node.requests.length).toBeLessThan(5);
+    expect(h.sink.gaps).toEqual([]);
+    expect(h.loop.status().consecutiveFailures).toBeGreaterThan(0);
+    expect(h.logs.of("error")[0]?.fields).toMatchObject({ kind: "out_of_range" });
+  });
+
+  it("a bounded request refused at exactly the ledger the stream needs, with that ledger still in the window, is not a gap", async () => {
+    const h = harness({ tip: 500_000, events: [] });
+    h.sink.stored = stored;
+    h.node.onGetEvents = (call) => {
+      if (call.request?.cursor !== undefined) throw new RpcLimitError("0:http://node");
+      throw new RpcOutOfRangeError(1_001, 500_000, "0:http://node"); // the window starts at the needed ledger
+    };
+
+    await runUntilSleeps(h, 1);
+
+    expect(h.sink.gaps).toEqual([]);
+    expect(h.loop.status().gap).toBeNull();
+    expect(h.logs.of("error")[0]?.fields).toMatchObject({ kind: "out_of_range" });
+  });
+
+  it.each([
+    ["only the tip", null, 500_000],
+    ["only the start of the window", 380_000, null],
+  ])("is a gap when the node's message gave %s: the edge fallback needs both", async (_name, oldest, latest) => {
+    const h = harness({ tip: 500_000 });
+    h.sink.stored = stored;
+    h.node.failures.push(new RpcOutOfRangeError(oldest, latest, "0:http://node"));
+
+    await runUntilSleeps(h, 1);
+
+    expect(h.sink.gaps).toEqual([{ cursor: stored, from: 1_001, nodeOldestLedger: oldest }]);
+    expect(h.sink.pages).toEqual([]);
+  });
+
+  it("is not a gap when the ledger the stream needs is ahead of the node's tip: a lagging node is an ordinary failure", async () => {
+    const h = harness({ tip: 500, events: [] });
+    h.sink.stored = idOf(900, 4_294_967_295);
+    const states: string[] = [];
+    h.onSleep.current = (_ms, count) => {
+      states.push(h.loop.status().state);
+      if (count === 2) void h.loop.stop();
+    };
+
+    await h.loop.run();
+
+    expect(states).toEqual(["backing_off", "backing_off"]);
+    expect(h.sink.gaps).toEqual([]);
+    expect(h.loop.status().gap).toBeNull();
+    expect(h.loop.status().consecutiveFailures).toBe(2);
+    expect(h.logs.of("error")[0]?.fields).toMatchObject({ kind: "out_of_range" });
+  });
+
+  it("is a gap when the node refuses without saying its window: the stream does not guess", async () => {
+    const h = harness({ tip: 500_000 });
+    h.sink.stored = stored;
+    h.node.failures.push(new RpcOutOfRangeError(null, null, "0:http://node"));
+
+    await runUntilSleeps(h, 1);
+
+    expect(h.sink.gaps).toEqual([{ cursor: stored, from: 1_001, nodeOldestLedger: null }]);
+    expect(h.sink.pages).toEqual([]);
+  });
+
+  it("with no stored cursor and a start ledger the node no longer has, stops and says what to change, and records nothing", async () => {
+    const h = harness({ tip: 500_000, settings: { startLedger: 2 } });
+    h.node.oldest = 100;
+
+    await runUntilSleeps(h, 2);
+
+    expect(h.sink.pages).toEqual([]);
+    expect(h.sink.gaps).toEqual([]); // there is no stream row to mark
+    expect(h.loop.status()).toMatchObject({ state: "stopped", gap: { from: 2, nodeOldestLedger: 100 } });
+    expect(h.logs.of("error")).toHaveLength(1);
+    expect(h.logs.of("error")[0]?.message).toContain("INDEXER_START_LEDGER");
+  });
+
+  it("tries again to record the gap when the sink fails, at the next poll, and keeps the stream stopped meanwhile", async () => {
+    const h = harness({ tip: 500_000 });
+    h.node.oldest = 380_000;
+    h.sink.stored = stored;
+    h.sink.recordGapFailures.push(new Error("connection reset"), new Error("connection reset"));
+
+    await runUntilSleeps(h, 3);
+
+    expect(h.sink.gaps).toEqual([{ cursor: stored, from: 1_001, nodeOldestLedger: 380_000 }]);
+    expect(h.logs.of("error").filter((l) => l.message.includes("could not record the gap"))).toHaveLength(2);
+    expect(h.sink.pages).toEqual([]);
+  });
+
+  it("works with a sink that cannot record gaps: the state is still gap and nothing is applied", async () => {
+    const h = harness({ tip: 500_000 });
+    h.node.oldest = 380_000;
+    h.sink.stored = stored;
+    (h.sink as { recordGap?: unknown }).recordGap = undefined;
+
+    await runUntilSleeps(h, 2);
+
+    expect(h.loop.status().gap).toMatchObject({ from: 1_001 });
+    expect(h.sink.pages).toEqual([]);
+  });
+
+  it("a gap inside a bounded request is found the same way, from the ledger the bounded range starts at", async () => {
+    const h = harness({ tip: 500_000, events: [] });
+    h.sink.stored = stored;
+    h.node.oldest = 380_000;
+    h.node.heavy = 0; // the request from the cursor is refused as heavy, then the bounded ones are refused as out of range
+
+    await runUntilSleeps(h, 1);
+
+    expect(h.sink.gaps).toEqual([{ cursor: stored, from: 1_001, nodeOldestLedger: 380_000 }]);
   });
 });
 
