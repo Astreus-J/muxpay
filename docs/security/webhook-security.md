@@ -12,7 +12,7 @@ v1              = HMAC-SHA256(endpointSecret, signed payload)
 - Receivers **must** use the raw body bytes, compare in constant time, and reject if `|now − t| > 300 s`.
 - During rotation the header may carry two `v1` values; accept either.
 - `t` is Unix seconds, written without leading zeros; `v1` is 64 lowercase hex characters. Other schemes in the header are ignored.
-- Implementation: `signWebhook`, `verifyWebhookSignature` and `verifyWebhook` in `packages/shared/src/webhooks/signature.ts`, used by the API signer and bundled into the SDK's `muxpay.webhooks.verify()`.
+- Implementation: `signWebhook`, `verifyWebhookSignature` and `verifyWebhook` in `packages/shared/src/webhooks/signature.ts`. The delivery worker (W-05) and the SDK's `muxpay.webhooks.verify()` will use them.
 - Test vectors: [`packages/shared/fixtures/webhooks/signature-vectors.json`](../../packages/shared/fixtures/webhooks/signature-vectors.json), signing and verification cases (tolerance edges, tampered body, wrong secret, rotation, malformed headers), so any language can reimplement and check itself.
 
 ## Delivery headers
