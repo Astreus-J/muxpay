@@ -1,0 +1,166 @@
+// Registry and tenancy tables (B-02). Chain data, payments, the subledger and
+// webhooks arrive with I-02, P-01 and W-02. Constraints Prisma cannot express
+// (CHECKs, triggers, the allocation function) live in the hand-written part of
+// the migration; see prisma/migrations/*_registry/migration.sql.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Network {
+  testnet
+  mainnet
+
+  @@map("network")
+}
+
+enum TenantStatus {
+  active
+  suspended
+
+  @@map("tenant_status")
+}
+
+enum VaultStatus {
+  pending
+  verified
+  disabled
+
+  @@map("vault_status")
+}
+
+model Tenant {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  name      String
+  status    TenantStatus @default(active)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  apiKeys      ApiKey[]
+  customers    Customer[]
+  vaults       Vault[]
+  destinations Destination[]
+
+  @@map("tenants")
+}
+
+model ApiKey {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  prefix     String    @unique
+  /// HMAC-SHA256 of the key with the server pepper (32 bytes).
+  keyHash    Bytes     @map("key_hash")
+  scopes     String[]
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId])
+  @@map("api_keys")
+}
+
+model Customer {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  externalId String?  @map("external_id")
+  name       String?
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  destinations Destination[]
+
+  // NULL external ids never collide (NULLs are distinct), so this is the
+  // "unique where external_id is not null" rule of database-design.md.
+  @@unique([tenantId, externalId])
+  // Target of the composite foreign key from destinations.
+  @@unique([tenantId, id])
+  @@map("customers")
+}
+
+model Asset {
+  id            String  @id @default(uuid(7)) @db.Uuid
+  network       Network
+  sacContractId String  @map("sac_contract_id")
+  code          String
+  issuer        String?
+  decimals      Int
+
+  vaultAssets VaultAsset[]
+
+  @@unique([network, sacContractId])
+  @@map("assets")
+}
+
+model Vault {
+  id                   String      @id @default(uuid(7)) @db.Uuid
+  tenantId             String      @map("tenant_id") @db.Uuid
+  network              Network
+  contractId           String      @map("contract_id")
+  wasmHash             String      @map("wasm_hash")
+  status               VaultStatus @default(pending)
+  registeredFromLedger BigInt?     @map("registered_from_ledger")
+  createdAt            DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assets       VaultAsset[]
+  muxCounter   VaultMuxCounter?
+  destinations Destination[]
+
+  // One vault belongs to exactly one tenant.
+  @@unique([network, contractId])
+  // Target of the composite foreign key from destinations.
+  @@unique([tenantId, id])
+  @@index([tenantId])
+  @@map("vaults")
+}
+
+model VaultAsset {
+  vaultId String  @map("vault_id") @db.Uuid
+  assetId String  @map("asset_id") @db.Uuid
+  enabled Boolean @default(true)
+
+  vault Vault @relation(fields: [vaultId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([vaultId, assetId])
+  @@map("vault_assets")
+}
+
+model VaultMuxCounter {
+  vaultId String  @id @map("vault_id") @db.Uuid
+  /// Next mux id to hand out (u64 range, so numeric rather than bigint). Use allocate_mux_id().
+  nextId  Decimal @default(1) @map("next_id") @db.Decimal(20, 0)
+
+  vault Vault @relation(fields: [vaultId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("vault_mux_counters")
+}
+
+model Destination {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  vaultId    String   @map("vault_id") @db.Uuid
+  /// u64 mux id as numeric(20,0); read it with BigInt(String(value)).
+  muxId      Decimal  @map("mux_id") @db.Decimal(20, 0)
+  wAddress   String   @unique @map("w_address")
+  label      String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  // Composite foreign keys: the customer and the vault must belong to the same tenant.
+  customer Customer @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  vault    Vault    @relation(fields: [tenantId, vaultId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([vaultId, muxId])
+  @@index([tenantId, customerId])
+  @@map("destinations")
+}

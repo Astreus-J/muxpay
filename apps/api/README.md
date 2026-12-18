@@ -14,6 +14,8 @@ DATABASE_URL=postgresql://... REDIS_URL=redis://... npm run start:api -w @muxpay
 npm test -w @muxpay/api
 ```
 
+Database: Prisma 7 with raw SQL appended to migrations (`prisma/`). `npm run db:migrate -w @muxpay/api` applies them; `npm test` runs the database tests when `DATABASE_URL` points at a Postgres server (they create and drop their own databases, and are skipped locally without it, never in CI). `prisma generate` runs before build, typecheck and test; the client is not committed.
+
 Required environment today: `DATABASE_URL`, `REDIS_URL`. Optional: `PORT`, `LOG_LEVEL`, `NODE_ENV`. F-08 adds the full configuration module and `.env.example`.
 
 ## What the bootstrap guarantees

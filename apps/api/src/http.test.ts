@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Writable } from "node:stream";
 import type { AddressInfo } from "node:net";
-import { Body, Controller, Get, HttpStatus, type INestApplication, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpStatus, type INestApplication, Param, Post } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { createZodDto } from "nestjs-zod";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import { configureApp } from "./bootstrap.js";
 import type { AppConfig } from "./common/config.js";
 import { AppException, ErrorCode } from "./common/errors.js";
 import { createLogger } from "./common/logging.js";
+import { Prisma } from "./generated/prisma/client.js";
 import { APP_CONFIG, LOGGER, PG_POOL, REDIS_CLIENT } from "./common/tokens.js";
 
 class EchoDto extends createZodDto(
@@ -27,6 +28,15 @@ class TestController {
   @Get("domain-error")
   domainError(): never {
     throw new AppException(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCode.VaultNotVerified, "Vault Wasm hash is not allow-listed.");
+  }
+
+  @Get("db/:code")
+  dbError(@Param("code") code: string): never {
+    throw new Prisma.PrismaClientKnownRequestError(`Unique constraint failed on the fields: (\`contract_id\`) value=S3CR3T-VALUE`, {
+      code,
+      clientVersion: "test",
+      meta: { target: ["contract_id"] },
+    });
   }
 
   @Get("boom")
@@ -131,6 +141,20 @@ describe("error responses (RFC 9457)", () => {
     expect(res.status).toBe(500);
     expect(JSON.parse(text)).toMatchObject({ status: 500, code: "internal_error", detail: "An unexpected error occurred." });
     for (const secret of ["S3CR3T-PASSWORD", "ECONNREFUSED", "secret.ts", "/srv/app", "stack"]) expect(text).not.toContain(secret);
+  });
+
+  it.each([
+    ["P2002", 409, "conflict"],
+    ["P2003", 409, "conflict"],
+    ["P2025", 404, "not_found"],
+    ["P2034", 500, "internal_error"],
+  ])("maps database error %s to %i %s without echoing the database message", async (code, status, appCode) => {
+    const res = await get(`/v1/test/db/${code}`);
+    const text = await res.text();
+    expect(res.status).toBe(status);
+    expect(res.headers.get("content-type")).toContain("application/problem+json");
+    expect(JSON.parse(text)).toMatchObject({ status, code: appCode });
+    for (const leaked of ["S3CR3T-VALUE", "contract_id", "Unique constraint"]) expect(text).not.toContain(leaked);
   });
 
   it("logs the real error server-side with its request id", async () => {

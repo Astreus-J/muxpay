@@ -2,6 +2,7 @@ import { STATUS_CODES, type ServerResponse } from "node:http";
 import { Catch, HttpException, type ArgumentsHost, type ExceptionFilter } from "@nestjs/common";
 import { ZodValidationException } from "nestjs-zod";
 import type { Logger } from "pino";
+import { Prisma } from "../generated/prisma/client.js";
 import { AppException, ErrorCode, problemTypeFor, type ProblemDetails } from "./errors.js";
 import { currentRequestId } from "./request-context.js";
 
@@ -84,6 +85,13 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
     if (exception instanceof ZodValidationException) {
       return { ...base(400, ErrorCode.ValidationFailed, "The request did not match the expected shape."), errors: zodIssues(exception) };
+    }
+    if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+      // Messages and meta of database errors can contain table names and values: never echoed.
+      if (exception.code === "P2002" || exception.code === "P2003") {
+        return base(409, ErrorCode.Conflict, "The request conflicts with existing data.");
+      }
+      if (exception.code === "P2025") return base(404, ErrorCode.NotFound, "The requested resource was not found.");
     }
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
