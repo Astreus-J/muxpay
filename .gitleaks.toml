@@ -1,0 +1,27 @@
+# Secret scan configuration (QA-06). CI runs gitleaks with this file on every commit of every
+# branch; see docs/development/conventions.md#secret-scanning. Keep allow-lists narrow: a finding
+# that is a real key is rotated first, never allow-listed.
+title = "muxpay"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "stellar-secret-seed"
+description = "Stellar secret seed: S followed by 55 base32 characters"
+regex = '''\bS[A-Z2-7]{55}\b'''
+tags = ["key", "stellar"]
+
+[[allowlists]]
+description = "Captured testnet RPC responses: public ledger keys and XDR, no credentials"
+targetRules = ["generic-api-key"]
+paths = ['''^packages/stellar/fixtures/[^/]+\.json$''']
+
+[[allowlists]]
+description = "Placeholders documented in .env.example; the config module refuses them in production"
+regexTarget = "match"
+regexes = [
+  '''change-me''',
+  # base64 of "change-me-change-me-change-me-12", the APP_ENCRYPTION_KEY placeholder
+  '''Y2hhbmdlLW1lLWNoYW5nZS1tZS1jaGFuZ2UtbWUtMTI=''',
+]
