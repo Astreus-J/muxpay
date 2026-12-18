@@ -94,7 +94,7 @@ async function world(): Promise<World> {
   };
 }
 
-describe("accounts", () => {
+describe.skipIf(!shouldRunDatabaseTests)("accounts", { tags: ["integration"] }, () => {
   it("are unique per type, vault, customer and asset even though one of vault and customer is NULL", async () => {
     const w = await world();
     const vaultDuplicate = await failure(insertAccount({ tenant: w.tenant, type: "vault_holdings", vault: w.vault, asset: w.asset }));
@@ -134,7 +134,7 @@ describe("accounts", () => {
   });
 });
 
-describe("journals and postings", () => {
+describe.skipIf(!shouldRunDatabaseTests)("journals and postings", { tags: ["integration"] }, () => {
   it("commit when the postings of the journal sum to zero", async () => {
     const w = await world();
     const journal = await book(w.tenant, [
@@ -240,7 +240,7 @@ describe("journals and postings", () => {
   });
 });
 
-describe("append-only ledger", () => {
+describe.skipIf(!shouldRunDatabaseTests)("append-only ledger", { tags: ["integration"] }, () => {
   let w: World;
   let journal: string;
 

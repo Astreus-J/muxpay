@@ -20,7 +20,7 @@ afterAll(async () => {
   if (db) await db.drop();
 });
 
-describe.skipIf(!shouldRunDatabaseTests)("ensureAccount", () => {
+describe.skipIf(!shouldRunDatabaseTests)("ensureAccount", { tags: ["integration"] }, () => {
   it("creates a vault account bound to its vault and no customer", async () => {
     const created = await ensureAccount(db.prisma, { type: "vault_holdings", tenantId, vaultId, assetId });
     expect(created).toMatchObject({ type: "vault_holdings", tenantId, vaultId, customerId: null, assetId });
