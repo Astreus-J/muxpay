@@ -1,0 +1,108 @@
+# Database Design
+
+PostgreSQL. Prisma for schema, migrations and queries; **raw SQL migrations** for what Prisma cannot express (partial unique indexes, immutability triggers, deferred balance constraint, RLS). See ADR-0003.
+
+## Conventions
+
+- Primary keys: UUIDv7 (`uuid`) for MuxPay entities; natural composite keys for chain data.
+- Money: `NUMERIC(39,0)` base units (an `i128` has up to 39 digits). TypeScript side: `bigint`. API side: decimal string.
+- Stellar `u64` ids: `NUMERIC(20,0)`.
+- Every tenant-owned table has `tenant_id uuid NOT NULL` and an index starting with it.
+- Timestamps `timestamptz`, UTC.
+- No hard deletes of financial rows. Soft state via `status`.
+
+## Entity overview
+
+```mermaid
+erDiagram
+  tenants ||--o{ api_keys : has
+  tenants ||--o{ customers : has
+  tenants ||--o{ vaults : owns
+  tenants ||--o{ webhook_endpoints : has
+  vaults ||--o{ destinations : issues
+  customers ||--o{ destinations : receives
+  vaults }o--o{ assets : "vault_assets"
+  raw_events ||--o| payments : produces
+  destinations ||--o{ payments : attributed
+  payments ||--|| journals : posts
+  journals ||--|{ postings : has
+  accounts ||--o{ postings : receives
+  payments ||--o{ webhook_events : triggers
+  webhook_events ||--o{ webhook_deliveries : fans_out
+  webhook_deliveries ||--o{ webhook_attempts : logs
+```
+
+## Tables
+
+### Tenancy
+
+| Table | Key columns | Constraints |
+|---|---|---|
+| `tenants` | `id`, `name`, `status`, `created_at` | |
+| `api_keys` | `id`, `tenant_id`, `prefix`, `key_hash`, `scopes text[]`, `last_used_at`, `expires_at`, `revoked_at`, `created_at` | `UNIQUE(prefix)`; `key_hash` is HMAC-SHA256 of the key with a server pepper (keys are 256-bit random, so a fast keyed hash is appropriate) |
+| `customers` | `id`, `tenant_id`, `external_id`, `name`, `metadata jsonb`, `created_at` | `UNIQUE(tenant_id, external_id)` where `external_id IS NOT NULL` |
+
+### Chain registry
+
+| Table | Key columns | Constraints |
+|---|---|---|
+| `assets` | `id`, `network`, `sac_contract_id`, `code`, `issuer`, `decimals` | `UNIQUE(network, sac_contract_id)` |
+| `vaults` | `id`, `tenant_id`, `network`, `contract_id`, `wasm_hash`, `status`, `registered_from_ledger`, `created_at` | `UNIQUE(network, contract_id)`: one vault belongs to one tenant |
+| `vault_assets` | `vault_id`, `asset_id`, `enabled` | PK `(vault_id, asset_id)` |
+| `vault_mux_counters` | `vault_id`, `next_id numeric(20,0)` | PK `vault_id`; allocation `UPDATE ... RETURNING` is atomic |
+| `destinations` | `id`, `tenant_id`, `customer_id`, `vault_id`, `mux_id numeric(20,0)`, `w_address`, `label`, `created_at` | `UNIQUE(vault_id, mux_id)`; `UNIQUE(w_address)`; composite FK so customer and vault belong to the same tenant |
+
+### Indexing
+
+| Table | Key columns | Constraints |
+|---|---|---|
+| `chain_cursors` | `stream_key` PK, `network`, `cursor`, `last_ledger`, `status` (`running`/`gap`/`stopped`), `gap_from`, `gap_to`, `updated_at` | |
+| `raw_events` | `network`, `event_id`, `ledger`, `closed_at`, `tx_hash`, `tx_index`, `op_index`, `contract_id`, `topics jsonb`, `value text`, `ingested_at` | PK `(network, event_id)` |
+
+### Payments
+
+| Table | Key columns | Constraints |
+|---|---|---|
+| `payments` | `id`, `tenant_id`, `network`, `event_id`, `vault_id`, `destination_id` null, `customer_id` null, `asset_id`, `amount numeric(39,0)`, `from_address`, `tx_hash`, `ledger`, `occurred_at`, `status`, `created_at` | `UNIQUE(network, event_id)`; `CHECK(amount > 0)`; `CHECK(status='confirmed' → customer_id NOT NULL)`; `CHECK(status='unattributed' → customer_id IS NULL)` |
+
+`status` ∈ `confirmed`, `unattributed`, `reversed` (ADR-0015). Status changes are limited to `unattributed → confirmed` (manual assignment, P2) and `→ reversed` (P2), each with a journal entry.
+
+### Subledger (ADR-0015)
+
+| Table | Key columns | Constraints |
+|---|---|---|
+| `accounts` | `id`, `tenant_id`, `type` (`VAULT_HOLDINGS`, `CUSTOMER`, `UNATTRIBUTED`), `vault_id`, `customer_id`, `asset_id` | `UNIQUE(type, vault_id, customer_id, asset_id)` with `NULLS NOT DISTINCT` |
+| `journals` | `id`, `tenant_id`, `kind` (`payment`, `reversal`, `adjustment`), `payment_id`, `created_at` | `UNIQUE(kind, payment_id)` |
+| `postings` | `id bigserial`, `journal_id`, `account_id`, `asset_id`, `amount numeric(39,0)` signed (debit +, credit −) | Deferred constraint trigger: `SUM(amount) = 0` per journal. `BEFORE UPDATE OR DELETE` trigger raises: **append-only** |
+
+A confirmed payment of `X` posts `+X` to `VAULT_HOLDINGS(vault, asset)` and `−X` to `CUSTOMER(customer, asset)`. An unattributed one credits `UNATTRIBUTED(vault, asset)` instead. Customer balance = `−SUM(postings)` on the customer account. Corrections are new journals, never edits.
+
+### Webhooks
+
+| Table | Key columns | Constraints |
+|---|---|---|
+| `webhook_endpoints` | `id`, `tenant_id`, `url`, `secret_ciphertext`, `events text[]`, `status`, `created_at` | URL validated (https; no private IP ranges in production). Secret encrypted with an app key (AES-256-GCM) because it must be recoverable to sign |
+| `webhook_events` (outbox) | `id` (event id `evt_…`), `tenant_id`, `type`, `payload jsonb`, `dedupe_key`, `created_at` | `UNIQUE(dedupe_key)` |
+| `webhook_deliveries` | `id`, `event_id`, `endpoint_id`, `status` (`pending`/`delivered`/`failed`), `attempt_count`, `next_attempt_at`, `last_status_code`, `last_error`, `delivered_at` | `UNIQUE(event_id, endpoint_id)`; index on `(status, next_attempt_at)` |
+| `webhook_attempts` | `id`, `delivery_id`, `attempted_at`, `status_code`, `duration_ms`, `error` | append-only |
+
+### Operations
+
+| Table | Key columns |
+|---|---|
+| `idempotency_keys` | `tenant_id`, `key`, `request_hash`, `response_status`, `response_body`, `created_at`; PK `(tenant_id, key)`; TTL 24 h |
+| `audit_log` (P1) | `id`, `tenant_id`, `actor_key_id`, `action`, `resource_type`, `resource_id`, `ip`, `details jsonb`, `created_at`; append-only |
+
+## Tenant isolation
+
+Layer 1 (P0): `TenantContext` required by every service method; every query filters on `tenant_id`; integration test asserts a second tenant gets 404 for the first tenant's ids.
+Layer 2 (P2): Postgres RLS with `SET LOCAL app.tenant_id` per transaction.
+The indexer operates under a system role and derives `tenant_id` from the matched vault.
+
+## Migration policy
+
+Forward-only. Destructive changes need an ADR note. Constraints and triggers live in hand-written SQL migrations under `apps/api/prisma/migrations`. CI runs migrations against a clean database.
+
+## Retention
+
+`raw_events`: keep (cheap, provenance). `webhook_attempts`: 90 days (configurable). Financial tables: never deleted.

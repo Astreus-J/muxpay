@@ -1,0 +1,66 @@
+# API Reference (draft)
+
+Status: **design draft**, not implemented. The authoritative contract will be the generated OpenAPI document at `/v1/openapi.json`.
+
+Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids that exceed 53 bits are **strings**. Errors are `application/problem+json`.
+
+## Resources and endpoints (MVP)
+
+| Method | Path | Purpose | Pri |
+|---|---|---|---|
+| POST | `/v1/customers` | Create customer `{ externalId?, name?, metadata? }` | P0 |
+| GET | `/v1/customers` / `/v1/customers/{id}` | List (cursor) / read | P0 |
+| PATCH | `/v1/customers/{id}` | Update | P0 |
+| POST | `/v1/assets` | Register SAC asset `{ network, sacContractId }` | P0 |
+| GET | `/v1/assets` | List | P0 |
+| POST | `/v1/vaults` | Register vault `{ network, contractId }` (verifies Wasm hash) | P0 |
+| GET | `/v1/vaults` / `/v1/vaults/{id}` | List / read | P0 |
+| POST | `/v1/vaults/{id}/assets` | Enable asset on vault | P0 |
+| POST | `/v1/destinations` | `{ customerId, vaultId, label? }` → `{ id, muxId, wAddress }` (Idempotency-Key) | P0 |
+| GET | `/v1/destinations` / `/v1/destinations/{id}` | List / read | P0 |
+| GET | `/v1/payments` | Filters: `customerId`, `status`, `assetId`, `vaultId`, `from`, `to`; cursor pagination | P0 |
+| GET | `/v1/payments/{id}` | Read, with chain evidence (`txHash`, `ledger`, `eventId`) | P0 |
+| GET | `/v1/customers/{id}/balances` | Attributed balance per asset | P0 |
+| POST | `/v1/webhook-endpoints` | Register `{ url, events[] }` → returns secret once | P0 |
+| GET | `/v1/webhook-endpoints` | List | P0 |
+| DELETE | `/v1/webhook-endpoints/{id}` | Disable | P0 |
+| GET | `/v1/webhook-deliveries` | Delivery log with attempts | P1 |
+| POST | `/v1/reconciliations` | Run reconciliation `{ vaultId, assetId }` | P1 |
+| GET | `/v1/api-keys`, POST, DELETE | Key management | P1 |
+| GET | `/health/live`, `/health/ready` | Probes (unversioned) | P0 |
+
+## Payment object (shape)
+
+```json
+{
+  "id": "0192f1c0-…",
+  "status": "confirmed",
+  "customerId": "0192f1b8-…",
+  "destinationId": "0192f1bd-…",
+  "vaultId": "0192f1a1-…",
+  "assetId": "0192f19e-…",
+  "amount": "250000000",
+  "from": "G…",
+  "txHash": "…",
+  "ledger": 6306900,
+  "eventId": "0027088…-0000000001",
+  "occurredAt": "2026-12-20T14:03:11Z"
+}
+```
+
+`amount` is base units as a decimal string.
+
+## Webhook events (MVP)
+
+| Type | When |
+|---|---|
+| `payment.confirmed` | Payment attributed to a customer |
+| `payment.unattributed` | Transfer into a vault with no known id |
+| `payment.reversed` | (P2) |
+| `reconciliation.mismatch` | (P1) |
+
+Envelope: `{ "id": "evt_…", "type": "payment.confirmed", "api_version": "v1", "created_at": "…", "data": { <payment object> } }`. See [webhook-security](../security/webhook-security.md) and ADR-0012.
+
+## Conventions
+
+Pagination: `?limit=` (≤100) and `?cursor=`; response `{ data: [], nextCursor: string | null }`. Idempotency: `Idempotency-Key` header. Request id: `X-Request-Id`. Errors: `{ type, title, status, detail, code, requestId }` with codes such as `validation_failed`, `not_found`, `unauthorized`, `rate_limited`, `idempotency_key_reuse`, `vault_not_verified`, `asset_not_supported`.
