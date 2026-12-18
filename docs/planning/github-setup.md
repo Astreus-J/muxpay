@@ -51,7 +51,7 @@ Columns: Backlog, Ready, In progress, In review, Done. Fields: Priority, Milesto
 ## Branch protection (applied to `main` and `develop`, see ADR-0014)
 
 - Require pull request before merging; at least 1 approval when there are two or more contributors (a solo maintainer may rely on required checks).
-- Require status checks (job names, as GitHub lists them): `docs-and-structure`, `typecheck`, `test`, `docker`, and `lint` once F-04 adds it. See [CI checks](#ci-checks).
+- Require status checks (job names, as GitHub lists them): `docs-and-structure`, `lint`, `typecheck`, `test`, `docker`. See [CI checks](#ci-checks).
 - Require branches to be up to date; require conversation resolution.
 - `develop`: squash merge, linear history. `main`: merge commits from `release/*` and `hotfix/*`.
 - Block force pushes and deletions; restrict who can push to `main`.
@@ -67,7 +67,7 @@ Every check runs the same command a developer runs locally, so a red check repro
 | `typecheck` | `ci.yml` | same | yes | `npm run typecheck` |
 | `test` | `ci.yml` | same, with Postgres and Redis service containers | yes | `npm test`, then `npm run test:coverage` with `DATABASE_URL` and `REDIS_URL` set (`docker compose up -d postgres redis`) |
 | `docker` | `ci.yml` | same | yes | `docker compose --profile app up -d --build` |
-| `lint` | `ci.yml` (F-04) | same | yes, once it exists | `npm run lint`, `npm run format:check` |
+| `lint` | `ci.yml` | same | yes | `npm run lint`, `npm run format:check` |
 | `audit` | `ci.yml` | same | **no**: findings are reported in the job summary, never a gate | `npm audit` |
 | `vault (fmt, clippy, test, wasm)` | `contracts.yml` | PRs touching `contracts/**` | **no**: a path-filtered check never reports on other PRs, and a required check that never reports blocks the merge | `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` in `contracts/vault` |
 | `testnet` | `testnet.yml` | manual dispatch only | no | `npm run test:testnet` |
