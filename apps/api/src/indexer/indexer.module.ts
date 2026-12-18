@@ -4,7 +4,8 @@ import type { Logger } from "pino";
 import type { AppConfig } from "../common/config.js";
 import { APP_CONFIG, LOGGER } from "../common/tokens.js";
 import { IndexerService } from "./indexer.service.js";
-import { NoopNewEventsHandler, type NewEventsHandler } from "./new-events-handler.js";
+import type { NewEventsHandler } from "./new-events-handler.js";
+import { PaymentMatcher } from "./payment-matcher.js";
 import { PostgresPageSink } from "./postgres-page-sink.js";
 import { PrismaAssetRegistry } from "./prisma-asset-registry.js";
 import { PrismaService } from "../database/prisma.service.js";
@@ -27,7 +28,11 @@ const rpcLogger = (logger: Logger): RpcLogger => ({
     },
     PrismaAssetRegistry,
     { provide: ASSET_REGISTRY, useExisting: PrismaAssetRegistry },
-    { provide: NEW_EVENTS_HANDLER, inject: [LOGGER], useFactory: (logger: Logger): NoopNewEventsHandler => new NoopNewEventsHandler(logger) },
+    {
+      provide: NEW_EVENTS_HANDLER,
+      inject: [APP_CONFIG, LOGGER],
+      useFactory: (config: AppConfig, logger: Logger): PaymentMatcher => new PaymentMatcher({ network: config.STELLAR_NETWORK, logger }),
+    },
     {
       provide: PAGE_SINK,
       inject: [PrismaService, APP_CONFIG, LOGGER, NEW_EVENTS_HANDLER],

@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { insertPaymentRow } from "../testing/payment-rows.js";
 import { createTestDatabase, fakeStrkey, fakeWasmHash, shouldRunDatabaseTests, type TestDatabase } from "../database/test-database.js";
 import { MAX_I128 } from "./amounts.js";
 import { customerBalance, unattributedBalance, vaultHoldings } from "./balances.js";
@@ -33,14 +33,22 @@ async function world(): Promise<World> {
   };
 }
 
-const confirmed = (w: World, amount: bigint, paymentId = randomUUID()): PaymentPostingInput => ({ ...w, paymentId, amount });
-const unattributed = (w: World, amount: bigint, paymentId = randomUUID()): PaymentPostingInput => ({ ...w, paymentId, amount, customerId: null });
+/**
+ * A payment to book. The `payments` row has to exist (journals reference it) and is created here, attributed or not;
+ * its own amount is irrelevant, so it is always 1 and the ledger gets the amount under test.
+ */
+async function confirmed(w: World, amount: bigint): Promise<PaymentPostingInput> {
+  return { ...w, paymentId: await insertPaymentRow(db.pool, { ...w, customerId: w.customerId }), amount };
+}
+async function unattributed(w: World, amount: bigint): Promise<PaymentPostingInput> {
+  return { ...w, paymentId: await insertPaymentRow(db.pool, { ...w, customerId: null }), amount, customerId: null };
+}
 const post = (input: PaymentPostingInput) => db.prisma.$transaction((tx) => postPayment(tx, input));
 
 describe.skipIf(!shouldRunDatabaseTests)("postPayment", { tags: ["integration"] }, () => {
   it("debits the vault and credits the customer for a confirmed payment", async () => {
     const w = await world();
-    const { journalId, created } = await post(confirmed(w, 2_500n));
+    const { journalId, created } = await post(await confirmed(w, 2_500n));
 
     expect(created).toBe(true);
     const postings = await db.prisma.posting.findMany({ where: { journalId }, include: { account: true } });
@@ -54,7 +62,7 @@ describe.skipIf(!shouldRunDatabaseTests)("postPayment", { tags: ["integration"] 
 
   it("credits the unattributed account when there is no customer", async () => {
     const w = await world();
-    await post(unattributed(w, 700n));
+    await post(await unattributed(w, 700n));
 
     expect(await vaultHoldings(db.prisma, w.vaultId, w.assetId)).toBe(700n);
     expect(await unattributedBalance(db.prisma, w.vaultId, w.assetId)).toBe(700n);
@@ -63,7 +71,7 @@ describe.skipIf(!shouldRunDatabaseTests)("postPayment", { tags: ["integration"] 
 
   it("books the journal under the payment id", async () => {
     const w = await world();
-    const input = confirmed(w, 5n);
+    const input = await confirmed(w, 5n);
     const { journalId } = await post(input);
     expect(await db.prisma.journal.findUniqueOrThrow({ where: { id: journalId } })).toMatchObject({
       kind: "payment",
@@ -74,7 +82,7 @@ describe.skipIf(!shouldRunDatabaseTests)("postPayment", { tags: ["integration"] 
 
   it("inserts nothing the second time for the same payment", async () => {
     const w = await world();
-    const input = confirmed(w, 100n);
+    const input = await confirmed(w, 100n);
     const first = await post(input);
     const second = await post(input);
 
@@ -86,7 +94,7 @@ describe.skipIf(!shouldRunDatabaseTests)("postPayment", { tags: ["integration"] 
 
   it("books one journal when the same payment is posted by many callers at once", async () => {
     const w = await world();
-    const input = confirmed(w, 40n);
+    const input = await confirmed(w, 40n);
     const results = await Promise.all(Array.from({ length: 10 }, () => post(input)));
 
     expect(results.filter((r) => r.created)).toHaveLength(1);
@@ -96,7 +104,7 @@ describe.skipIf(!shouldRunDatabaseTests)("postPayment", { tags: ["integration"] 
 
   it("handles amounts up to i128::MAX exactly", async () => {
     const w = await world();
-    await post(confirmed(w, MAX_I128));
+    await post(await confirmed(w, MAX_I128));
 
     expect(await vaultHoldings(db.prisma, w.vaultId, w.assetId)).toBe(MAX_I128);
     expect(await customerBalance(db.prisma, w.tenantId, w.customerId, w.assetId)).toBe(MAX_I128);
@@ -104,19 +112,19 @@ describe.skipIf(!shouldRunDatabaseTests)("postPayment", { tags: ["integration"] 
 
   it("sums the payments of a customer", async () => {
     const w = await world();
-    for (const amount of [10n, 20n, 30n]) await post(confirmed(w, amount));
+    for (const amount of [10n, 20n, 30n]) await post(await confirmed(w, amount));
     expect(await customerBalance(db.prisma, w.tenantId, w.customerId, w.assetId)).toBe(60n);
   });
 
   it("rejects amounts that cannot come from a chain event, before touching the database", async () => {
     const w = await world();
-    for (const amount of [0n, -5n, MAX_I128 + 1n]) await expect(post(confirmed(w, amount))).rejects.toThrow(RangeError);
+    for (const amount of [0n, -5n, MAX_I128 + 1n]) await expect(post(await confirmed(w, amount))).rejects.toThrow(RangeError);
     expect(await db.prisma.journal.count({ where: { tenantId: w.tenantId } })).toBe(0);
   });
 
   it("leaves nothing behind when the caller's transaction rolls back", async () => {
     const w = await world();
-    const input = confirmed(w, 90n);
+    const input = await confirmed(w, 90n);
     await expect(
       db.prisma.$transaction(async (tx) => {
         await postPayment(tx, input);
@@ -130,17 +138,17 @@ describe.skipIf(!shouldRunDatabaseTests)("postPayment", { tags: ["integration"] 
 
   it("refuses a customer of another tenant", async () => {
     const [mine, other] = [await world(), await world()];
-    await expect(post({ ...confirmed(mine, 10n), customerId: other.customerId })).rejects.toThrow();
+    await expect(post({ ...(await confirmed(mine, 10n)), customerId: other.customerId })).rejects.toThrow();
     expect(await db.prisma.journal.count({ where: { tenantId: mine.tenantId } })).toBe(0);
   });
 
   it("keeps the balances of different assets apart, and never reads another tenant's", async () => {
     const w = await world();
     const eur = (await db.prisma.asset.create({ data: { network: "testnet", sacContractId: fakeStrkey("C", ++seed + 9000), code: "MUXEUR", decimals: 7 } })).id;
-    await post(confirmed(w, 10n));
-    await post(unattributed(w, 3n));
-    await post({ ...confirmed(w, 7n), assetId: eur });
-    await post({ ...unattributed(w, 4n), assetId: eur });
+    await post(await confirmed(w, 10n));
+    await post(await unattributed(w, 3n));
+    await post(await confirmed({ ...w, assetId: eur }, 7n));
+    await post(await unattributed({ ...w, assetId: eur }, 4n));
 
     expect(await vaultHoldings(db.prisma, w.vaultId, w.assetId)).toBe(13n);
     expect(await vaultHoldings(db.prisma, w.vaultId, eur)).toBe(11n);

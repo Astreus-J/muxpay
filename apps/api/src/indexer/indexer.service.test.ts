@@ -11,7 +11,7 @@ import { PrismaService } from "../database/prisma.service.js";
 import type { EventPage, EventSource, PageSink } from "./indexer-loop.js";
 import { IndexerService } from "./indexer.service.js";
 import { StreamLockLostError } from "./stream-errors.js";
-import { NoopNewEventsHandler } from "./new-events-handler.js";
+import { PaymentMatcher } from "./payment-matcher.js";
 import { PostgresPageSink } from "./postgres-page-sink.js";
 import { EVENT_SOURCE, NEW_EVENTS_HANDLER, PAGE_SINK } from "./tokens.js";
 
@@ -141,7 +141,7 @@ describe("indexer entry point", () => {
     expect(order).toEqual(["page started", "page finished", "database closed"]);
   });
 
-  it("builds the real sink for the configured network, with the matcher hook, and connects to nothing until it is asked to", async () => {
+  it("builds the real sink for the configured network, with the payment matcher as its handler, and connects to nothing until it is asked to", async () => {
     vi.stubEnv("STELLAR_NETWORK", "mainnet");
     vi.stubEnv("STELLAR_RPC_URLS", "https://rpc.example.test");
     const app = await Test.createTestingModule({ imports: [IndexerAppModule] })
@@ -157,9 +157,9 @@ describe("indexer entry point", () => {
 
     expect(sink).toBeInstanceOf(PostgresPageSink);
     expect(sink.streamKey).toBe("stellar:mainnet:sac-events");
-    expect(app.get<NoopNewEventsHandler>(NEW_EVENTS_HANDLER)).toBeInstanceOf(NoopNewEventsHandler);
+    expect(app.get<PaymentMatcher>(NEW_EVENTS_HANDLER)).toBeInstanceOf(PaymentMatcher);
     expect((sink as unknown as { options: { handler: unknown; databaseUrl: string; network: string } }).options).toMatchObject({
-      handler: app.get<NoopNewEventsHandler>(NEW_EVENTS_HANDLER),
+      handler: app.get<PaymentMatcher>(NEW_EVENTS_HANDLER),
       databaseUrl: TEST_ENV["DATABASE_URL"],
       network: "mainnet",
     });

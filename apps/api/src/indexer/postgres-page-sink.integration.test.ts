@@ -525,7 +525,7 @@ describe.skipIf(!shouldRunDatabaseTests)("PostgresPageSink", { tags: ["integrati
 
       expect((await failure(db.pool.query(`UPDATE raw_events SET value = 'x' WHERE event_id = $1`, [e.id])))?.code).toBe("23000");
       expect((await failure(db.pool.query(`DELETE FROM raw_events WHERE event_id = $1`, [e.id])))?.code).toBe("23000");
-      expect((await failure(db.pool.query(`TRUNCATE raw_events`)))?.code).toBe("23000");
+      expect((await failure(db.pool.query(`TRUNCATE raw_events CASCADE`)))?.code).toBe("23000");
       expect(await eventsOf([e.id])).toBe(1);
     });
 

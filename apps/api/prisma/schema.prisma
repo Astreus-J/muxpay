@@ -1,5 +1,5 @@
-// Registry and tenancy tables (B-02), the subledger (P-01) and the indexer's raw events and cursors (I-02).
-// Payments and webhooks arrive with I-03 and W-02. Constraints Prisma cannot express
+// Registry and tenancy tables (B-02), the subledger (P-01), the indexer's raw events and cursors (I-02) and
+// payments (I-03). Webhooks arrive with W-02. Constraints Prisma cannot express
 // (CHECKs, triggers, the allocation function) live in the hand-written part of
 // the migration; see prisma/migrations/*_registry/migration.sql.
 
@@ -42,6 +42,14 @@ enum AccountType {
   @@map("account_type")
 }
 
+enum PaymentStatus {
+  confirmed
+  unattributed
+  reversed
+
+  @@map("payment_status")
+}
+
 enum JournalKind {
   payment
   reversal
@@ -58,6 +66,7 @@ model Tenant {
 
   apiKeys      ApiKey[]
   customers    Customer[]
+  payments     Payment[]
   vaults       Vault[]
   destinations Destination[]
   accounts     Account[]
@@ -96,6 +105,7 @@ model Customer {
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   destinations Destination[]
   accounts     Account[]
+  payments     Payment[]
 
   // NULL external ids never collide (NULLs are distinct), so this is the
   // "unique where external_id is not null" rule of database-design.md.
@@ -136,11 +146,15 @@ model Vault {
   muxCounter   VaultMuxCounter?
   destinations Destination[]
   accounts     Account[]
+  payments     Payment[]        @relation("PaymentVault")
+  paymentsOnNetwork Payment[]   @relation("PaymentVaultNetwork")
 
   // One vault belongs to exactly one tenant.
   @@unique([network, contractId])
-  // Target of the composite foreign key from destinations.
+  // Target of the composite foreign key from destinations and payments.
   @@unique([tenantId, id])
+  // Target of the foreign key that keeps a payment on its vault's network.
+  @@unique([id, network])
   @@index([tenantId])
   @@map("vaults")
 }
@@ -150,8 +164,9 @@ model VaultAsset {
   assetId String  @map("asset_id") @db.Uuid
   enabled Boolean @default(true)
 
-  vault Vault @relation(fields: [vaultId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  asset Asset @relation(fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  vault    Vault     @relation(fields: [vaultId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  asset    Asset     @relation(fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  payments Payment[]
 
   @@id([vaultId, assetId])
   @@map("vault_assets")
@@ -182,8 +197,12 @@ model Destination {
   // Composite foreign keys: the customer and the vault must belong to the same tenant.
   customer Customer @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   vault    Vault    @relation(fields: [tenantId, vaultId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  payments Payment[]
 
   @@unique([vaultId, muxId])
+  // Target of the composite foreign key from payments: a payment names a destination only together with its own
+  // tenant, vault and customer.
+  @@unique([id, tenantId, vaultId, customerId])
   @@index([tenantId, customerId])
   @@map("destinations")
 }
@@ -218,11 +237,13 @@ model Journal {
   id        String      @id @default(uuid(7)) @db.Uuid
   tenantId  String      @map("tenant_id") @db.Uuid
   kind      JournalKind
-  /// The payment this journal books. No foreign key until the payments table exists (I-03).
+  /// The payment this journal books. NULL for a journal that books no payment; then the foreign key does not apply.
   paymentId String?     @map("payment_id") @db.Uuid
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  // A journal and the payment it books belong to the same tenant.
+  payment  Payment?  @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   postings Posting[]
 
   @@unique([kind, paymentId])
@@ -284,7 +305,52 @@ model RawEvent {
   value      String
   ingestedAt DateTime @default(now()) @map("ingested_at") @db.Timestamptz(3)
 
+  payment Payment?
+
   @@id([network, eventId])
   @@index([network, ledger])
   @@map("raw_events")
+}
+
+/// A transfer into a registered vault, as the matcher decided it (I-03). One row per raw event, and it is the only
+/// row the event can produce. Which columns are set depends on the status, see the CHECKs in the migration.
+model Payment {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  tenantId      String        @map("tenant_id") @db.Uuid
+  network       Network
+  eventId       String        @map("event_id")
+  vaultId       String        @map("vault_id") @db.Uuid
+  /// The destination the money was sent to; NULL when the transfer named no (known) destination.
+  destinationId String?       @map("destination_id") @db.Uuid
+  /// NULL for an unattributed payment. Always the owner of the destination, and of the same tenant as the vault.
+  customerId    String?       @map("customer_id") @db.Uuid
+  assetId       String        @map("asset_id") @db.Uuid
+  /// Base units as numeric(39,0): an i128 has up to 39 digits. Read it with BigInt(amount.toFixed(0)).
+  amount        Decimal       @db.Decimal(39, 0)
+  /// The sender, `G...` or `C...`; NULL for a mint, which has none.
+  fromAddress   String?       @map("from_address")
+  txHash        String        @map("tx_hash")
+  ledger        Int
+  occurredAt    DateTime      @map("occurred_at") @db.Timestamptz(3)
+  status        PaymentStatus
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  vault        Vault        @relation("PaymentVault", fields: [tenantId, vaultId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  // The vault is on the payment's network.
+  vaultNetwork Vault        @relation("PaymentVaultNetwork", fields: [vaultId, network], references: [id, network], onDelete: Restrict, onUpdate: Restrict)
+  // The asset is one the vault holds.
+  vaultAsset   VaultAsset   @relation(fields: [vaultId, assetId], references: [vaultId, assetId], onDelete: Restrict, onUpdate: Restrict)
+  customer     Customer?    @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  destination  Destination? @relation(fields: [destinationId, tenantId, vaultId, customerId], references: [id, tenantId, vaultId, customerId], onDelete: Restrict, onUpdate: Restrict)
+  rawEvent     RawEvent     @relation(fields: [network, eventId], references: [network, eventId], onDelete: Restrict, onUpdate: Restrict)
+  journals     Journal[]
+
+  // The idempotency key of the payment layer: an event is a payment at most once.
+  @@unique([network, eventId])
+  // Target of the composite foreign key from journals.
+  @@unique([tenantId, id])
+  @@index([vaultId, status])
+  @@index([tenantId, customerId])
+  @@map("payments")
 }
