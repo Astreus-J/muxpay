@@ -5,6 +5,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- `@muxpay/stellar`: typed RPC client with per-call timeout, bounded retries with jitter, ordered failover and typed errors for gaps, limits and bad requests; real testnet responses as fixtures (S-01).
 - `@muxpay/stellar`: SAC `transfer` and `mint` event parser with real testnet fixtures; unknown shapes are reported, never guessed (S-03).
 - `@muxpay/stellar`: `W...` muxed contract address codec with SEP-23 vectors (S-02).
 - Audit of the planning deliverables and B-03 (`docs/security/audit-2026-12-18.md`) and a timing measurement tool.

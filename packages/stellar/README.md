@@ -1,8 +1,46 @@
 # @muxpay/stellar
 
-Status: **Partly implemented**. Implemented: `W...` address codec (S-02), SAC event parser (S-03). Planned: RPC client (S-01), network and asset helpers (S-04), vault verification (S-05).
+Status: **Partly implemented**. Implemented: RPC client (S-01), `W...` address codec (S-02), SAC event parser (S-03). Planned: network and asset helpers (S-04), vault verification (S-05).
 
 Stellar integration with no framework dependencies. Real captured events and test vectors live in `fixtures/`.
+
+## RPC client (S-01)
+
+A typed client for Stellar RPC that the indexer can use without knowing about retries, timeouts or failover. No Nest imports; logging goes through an injected interface.
+
+```ts
+import { RpcClient, RpcOutOfRangeError, RpcLimitError } from "@muxpay/stellar";
+
+const rpc = new RpcClient({
+  endpoints: ["https://primary.example/", "https://fallback.example/"], // ordered by preference
+  headers: { "x-api-key": process.env.RPC_KEY ?? "" },                  // optional, never logged
+  logger,                                                                // optional: { debug, info, warn, error }(message, fields?)
+});
+
+const page = await rpc.getEvents({ startLedger, endLedger, filters: [{ type: "contract", contractIds }], limit: 1000 });
+// page.events are the raw RPC entries, ready for parseSacEvent. Store page.cursor after every page, even an empty one.
+```
+
+Methods: `getEvents`, `getHealth`, `getLatestLedger`, `getVersionInfo`, `getLedgerEntries(keys)`, plus `endpointStatus()` for metrics. Every call takes `{ signal }` to cancel.
+
+| Error (`kind`) | Meaning | Retried | What the caller does |
+|---|---|---|---|
+| `RpcUnavailableError` (`unavailable`) | every attempt failed: timeout, network, HTTP 408/429/5xx, JSON-RPC internal error, or a body that is not what the method promises | yes, up to `maxAttempts` | try again later; `reason` and `endpointsTried` say why and where |
+| `RpcOutOfRangeError` (`out_of_range`) | `startLedger` or cursor outside the node's window, with its `oldestLedger` and `latestLedger` | no | this is the gap signal (VF-29); decide where to resume |
+| `RpcLimitError` (`limit`) | the node refused the request as too heavy (`-32001`) | no | shrink the ledger span and ask again |
+| `RpcRequestError` (`request`) | bad parameters, unknown method, HTTP 4xx, a redirect, or a request the client refuses before sending (cursor together with a ledger range, `limit` above 10000, more than 5 filters or contract ids) | no | fix the caller; it will not succeed on retry |
+| `RpcAbortedError` (`aborted`) | the caller's signal fired | no | stop |
+
+Behavior worth knowing:
+
+- **Defaults:** 10 s per attempt, 4 attempts per call, an endpoint leaves rotation after 3 consecutive failures for 30 s. Retry delay is exponential from 200 ms to 5 s, between half and the whole of each step (so retries never fire back to back), and at least `Retry-After` (capped) on 429 and 5xx.
+- **Failover is ordered.** Each attempt goes to the first endpoint that is in rotation. After the cooldown the preferred endpoint is tried again; if it fails it goes straight back out after one failure, and a success resets it. Only failures of the node count (network, timeout, 5xx, 429, a bad body, internal error). An answer such as out-of-range, limit or a rejected request means the node is up and never counts.
+- **An out-of-range answer is not sent to another endpoint.** Endpoints may sit at different tips or windows; the caller gets the typed error with that node's range.
+- **Nothing sensitive is logged or put in an error.** Endpoints appear as `<index>:<origin>` only (a provider key often lives in the path), and request parameters and headers never appear. Text that came from the node is stripped of control characters and truncated.
+- **No redirects.** A redirect would carry the headers to another origin; it is reported as a request error.
+- **https only**, except loopback or `allowInsecureHttp`.
+- **Not in the client:** comparing `latestLedger` across endpoints to catch a stale or hostile node (T-04) belongs with the health check, and I-07 decides what the loop does with each error.
+- **Why `fetch` and not the SDK's `rpc.Server`:** see VF-48.
 
 ## W addresses (S-02)
 
