@@ -16,8 +16,14 @@ export interface Clock {
 export const LAST_USED_INTERVAL_MS = 60_000;
 
 const UNAUTHORIZED_DETAIL = "Invalid or missing API key.";
-/** Compared against when no row matched, so an unknown prefix does the same work as a wrong secret. */
+/**
+ * What an unknown or malformed key is checked against, so every request runs the same two queries
+ * (api_keys by prefix, tenants by id) and one HMAC compare, whether or not a row exists. Measured
+ * before this change: an unknown prefix answered about 0.7 ms faster than a known prefix with a wrong secret.
+ */
 const NO_HASH = Buffer.alloc(32);
+const NO_PREFIX = "000000000000";
+const NO_TENANT_ID = "00000000-0000-0000-0000-000000000000";
 
 const isScope = (value: string): value is Scope => (SCOPES as readonly string[]).includes(value);
 
@@ -35,20 +41,25 @@ export class ApiKeyService {
   /**
    * Resolves `Authorization: Bearer mpk_...` to a TenantContext. A missing header, a malformed key,
    * an unknown prefix, a wrong secret, a revoked key and an expired key all produce the same 401
-   * (same body, same status, same headers) and all pay for one HMAC and one constant-time compare.
-   * This is the only place that reads api_keys without a tenant: it has to, to find the tenant.
+   * (same body, same status, same headers) and all pay for one HMAC, two queries and one constant-time
+   * compare. Whether the timing is actually indistinguishable is measured, not assumed: see
+   * infrastructure/scripts/auth-timing.py. This is the only place that reads api_keys without a tenant:
+   * it has to, to find the tenant.
    */
   async authenticate(header: string | undefined): Promise<TenantContext> {
     const parsed = parseBearerKey(header);
     const presented = hashApiKey(this.config.API_KEY_PEPPER, parsed?.key ?? header ?? "");
-    const row = parsed === undefined ? null : await this.prisma.apiKey.findUnique({ where: { prefix: parsed.prefix }, include: { tenant: { select: { status: true } } } });
+    // Always query, even for input that cannot be a key; the result is discarded in that case.
+    const found = await this.prisma.apiKey.findUnique({ where: { prefix: parsed?.prefix ?? NO_PREFIX } });
+    const row = parsed === undefined ? null : found;
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: row?.tenantId ?? NO_TENANT_ID }, select: { status: true } });
 
     const matches = hashesEqual(presented, row === null ? NO_HASH : Buffer.from(row.keyHash));
     const now = this.clock.now();
-    if (row === null || !matches || row.revokedAt !== null || (row.expiresAt !== null && row.expiresAt <= now)) {
+    if (row === null || tenant === null || !matches || row.revokedAt !== null || (row.expiresAt !== null && row.expiresAt <= now)) {
       throw new AppException(401, ErrorCode.Unauthorized, UNAUTHORIZED_DETAIL);
     }
-    if (row.tenant.status !== "active") {
+    if (tenant.status !== "active") {
       throw new AppException(403, ErrorCode.Forbidden, "The tenant is not active.");
     }
 

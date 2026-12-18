@@ -9,6 +9,7 @@ import { configureApp } from "../bootstrap.js";
 import type { AppConfig } from "../common/config.js";
 import { createLogger } from "../common/logging.js";
 import { APP_CONFIG, LOGGER, PG_POOL, REDIS_CLIENT } from "../common/tokens.js";
+import { PrismaService } from "../database/prisma.service.js";
 import { TenantDbService } from "../database/tenant-db.js";
 import { createTestDatabase, shouldRunDatabaseTests, type TestDatabase } from "../database/test-database.js";
 import { generateApiKey } from "./api-key.js";
@@ -161,6 +162,38 @@ describe.skipIf(!shouldRunDatabaseTests)("authentication", () => {
     expect(first?.body).toMatchObject({ code: "unauthorized", detail: "Invalid or missing API key." });
     for (const [name, observed] of seen) expect(observed, name).toEqual(first);
     now = new Date("2026-12-18T12:00:00Z");
+  });
+
+  it("runs the same two queries for every credential, so no path is cheaper than another", async () => {
+    const prisma = app.get(PrismaService);
+    const keyLookup = vi.spyOn(prisma.apiKey, "findUnique");
+    const tenantLookup = vi.spyOn(prisma.tenant, "findUnique");
+    now = new Date("2026-12-20T12:00:00Z");
+    const credentials: [string, string | undefined][] = [
+      ["missing header", undefined],
+      ["malformed key", "Bearer not-a-key"],
+      ["unknown prefix", `Bearer ${generateApiKey(PEPPER).key}`],
+      ["wrong secret", `Bearer mpk_${keys["a"]?.prefix}_${"0".repeat(64)}`],
+      ["revoked", `Bearer ${key("aRevoked")}`],
+      ["expired", `Bearer ${key("aExpired")}`],
+      ["valid", `Bearer ${key("a")}`],
+    ];
+    for (const [name, header] of credentials) {
+      keyLookup.mockClear();
+      tenantLookup.mockClear();
+      await fetch(`${base}/v1/test-auth/whoami`, header === undefined ? {} : { headers: { authorization: header } });
+      expect(keyLookup, `${name}: api_keys lookups`).toHaveBeenCalledTimes(1);
+      expect(tenantLookup, `${name}: tenants lookups`).toHaveBeenCalledTimes(1);
+    }
+    vi.restoreAllMocks();
+    now = new Date("2026-12-18T12:00:00Z");
+  });
+
+  it("accepts the Bearer scheme in any letter case", async () => {
+    for (const scheme of ["bearer", "BEARER"]) {
+      const res = await call("/v1/test-auth/whoami", { headers: { authorization: `${scheme} ${key("a")}` } });
+      expect(res.status, scheme).toBe(200);
+    }
   });
 
   it("accepts a valid key and derives the tenant from it alone", async () => {
