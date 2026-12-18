@@ -74,3 +74,30 @@ jobs:
         run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
         working-directory: apps/api
       - run: npm test
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Defaults come from .env.example (placeholders only)
+        run: cp .env.example .env
+      - name: Postgres and Redis reach healthy
+        run: docker compose up -d --wait postgres redis
+      - name: The application image builds and the stack runs
+        run: docker compose --profile app up -d --build
+      - name: api answers /health/ready
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/health/ready; then exit 0; fi
+            sleep 2
+          done
+          docker compose --profile app logs --no-color
+          exit 1
+      - name: All three services run as an unprivileged user
+        run: |
+          for s in api indexer worker; do
+            test "$(docker compose --profile app exec -T "$s" id -u)" != "0"
+          done
+      - if: always()
+        run: docker compose --profile app down -v
