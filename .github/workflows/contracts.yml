@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: ["contracts/**", "scripts/vault-wasm-hash.sh", ".github/workflows/contracts.yml"]
   push:
-    branches: [main]
+    branches: [main, develop]
     paths: ["contracts/**", "scripts/vault-wasm-hash.sh", ".github/workflows/contracts.yml"]
 
 permissions:
