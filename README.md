@@ -75,13 +75,21 @@ Compatibility of the full stack is an open spike ([R-05](docs/planning/issue-ind
 
 ## Getting started
 
-There is nothing to run yet. What you can do today:
+The backend skeleton runs (health, errors, logging, database schema); there are no product endpoints yet. Needs Docker with Compose, Node 24 (`.nvmrc`) and Python 3.
 
 ```bash
 git clone <repository-url> && cd muxpay
+cp .env.example .env                                  # placeholders; edit POSTGRES_PASSWORD (URL-safe) and the matching DATABASE_URL
+docker compose up -d postgres redis                   # Postgres 17 and Redis 7, both reach "healthy"
+npm ci && npm test                                    # database tests run when DATABASE_URL points at that Postgres
+docker compose --profile app up -d --build            # optional: migrate + api, indexer, worker from one image
+curl localhost:3000/health/ready                      # {"status":"ok","checks":{"postgres":"ok","redis":"ok"}}
+
 python3 scripts/check_docs.py                         # docs, links, issue ids, secret patterns
 python3 scripts/planning/github_planning.py stats     # plan size, critical path
 ```
+
+Details, ports and what the image contains: [infrastructure/docker/README.md](infrastructure/docker/README.md).
 
 Start reading at [docs/README.md](docs/README.md). The hackathon scenario is in the [demo plan](docs/demo/demo-plan.md).
 
@@ -95,7 +103,7 @@ packages/shared     Zod schemas, types, error codes            (planned)
 packages/sdk        TypeScript SDK                             (planned)
 packages/config     TS / lint presets                          (planned)
 contracts/vault     Soroban vault (Rust)                       (planned)
-infrastructure/     Docker, scripts                            (planned)
+infrastructure/     Dockerfile, scripts                        (docker-compose.yml at the root)
 tests/              integration, e2e, fixtures                 (planned)
 docs/               research, product, architecture, security, operations, demo, planning
 planning/           machine-readable issue, label and milestone manifests
