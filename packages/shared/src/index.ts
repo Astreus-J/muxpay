@@ -1,6 +1,7 @@
 export { API_ERROR_CODES, isApiErrorCode } from "./errors.js";
 export type { ApiErrorCode, ProblemDetails, ProblemFieldError } from "./errors.js";
 export {
+  computeWebhookSignature,
   parseWebhookEvent,
   PaymentConfirmedDataSchema,
   PaymentConfirmedEventSchema,
@@ -9,10 +10,16 @@ export {
   ReconciliationMismatchCauseSchema,
   ReconciliationMismatchDataSchema,
   ReconciliationMismatchEventSchema,
+  signWebhook,
+  verifyWebhook,
+  verifyWebhookSignature,
   WEBHOOK_API_VERSION,
   WEBHOOK_EVENT_TYPES,
+  WEBHOOK_SIGNATURE_HEADER,
+  WEBHOOK_SIGNATURE_TOLERANCE_SECONDS,
   WebhookEventParseError,
   WebhookEventSchema,
+  WebhookSignatureError,
 } from "./webhooks/index.js";
 export type {
   PaymentConfirmedData,
@@ -22,6 +29,9 @@ export type {
   ReconciliationMismatchCause,
   ReconciliationMismatchData,
   ReconciliationMismatchEvent,
+  RawWebhookBody,
+  VerifyWebhookOptions,
   WebhookEvent,
   WebhookEventType,
+  WebhookSignatureErrorCode,
 } from "./webhooks/index.js";

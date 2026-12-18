@@ -1,5 +1,15 @@
 export { parseWebhookEvent, WebhookEventParseError } from "./parse.js";
 export {
+  computeWebhookSignature,
+  signWebhook,
+  verifyWebhook,
+  verifyWebhookSignature,
+  WEBHOOK_SIGNATURE_HEADER,
+  WEBHOOK_SIGNATURE_TOLERANCE_SECONDS,
+  WebhookSignatureError,
+} from "./signature.js";
+export type { RawWebhookBody, VerifyWebhookOptions, WebhookSignatureErrorCode } from "./signature.js";
+export {
   PaymentConfirmedDataSchema,
   PaymentConfirmedEventSchema,
   PaymentUnattributedDataSchema,
