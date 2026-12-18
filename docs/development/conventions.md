@@ -72,12 +72,25 @@ ESLint (flat config in `packages/config/eslint.mjs`) with type-aware rules, Pret
 
 ## Git
 
-- Conventional Commits: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `perf`, `build`; optional scope matching an area (`indexer`, `api`, `sdk`, `contract`, `dashboard`, `db`, `ops`). Breaking change: `!` or `BREAKING CHANGE:` footer.
+- Conventional Commits: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `perf`, `build`; optional scope naming the area (`api`, `indexer`, `sdk`, `shared`, `stellar`, `contract`, `db`, `config`, `ops`, …). Breaking change: `!` or `BREAKING CHANGE:` footer.
 - Gitflow (ADR-0014): `main` holds tagged releases, `develop` is the integration and default branch.
 - Work branches: `feature/<issue>-<slug>`, `fix/…`, `docs/…`, `refactor/…`, `chore/…` off `develop`; `release/X.Y.Z` off `develop`; `hotfix/X.Y.Z` off `main`.
 - Commit messages and PR titles are in English.
 - PRs into `develop`: small, linked to an issue (`Closes #n`), squash-merged with a conventional title. `release/*` and `hotfix/*` PRs into `main` are merge commits, then merged back into `develop`.
 - Versions: SemVer, annotated tags `vX.Y.Z` on `main`, CHANGELOG updated in the release branch.
+
+## Pull request titles
+
+Work branches are squash-merged, so the PR title becomes the commit message on `develop`. The `pr-title` check (`.github/workflows/pr-title.yml`) runs `packages/config/pr-title.mjs` when a PR is opened, edited or updated, and fails on any of these:
+
+- **Shape:** `type(scope)!: description`; scope and `!` are optional.
+- **Type:** one of the Conventional Commits types above, lowercase.
+- **Scope:** lowercase letters, digits and single hyphens, like `(api)` or `(shared-ui)`; one scope per title.
+- **Spacing:** exactly one space after the colon; no leading or trailing whitespace.
+- **Description:** not empty and not ending with a period.
+- **Length:** at most 100 characters, commitlint's default. Every title merged before the check fits.
+
+Check a title locally with `PR_TITLE="feat(api): add customers" node packages/config/pr-title.mjs`. A failing check is fixed by editing the title; the check reruns on its own. To revert, title the PR with the type of the change it undoes (GitHub's `Revert "…"` title fails).
 
 ## Definition of Ready (issue)
 
