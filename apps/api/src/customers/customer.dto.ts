@@ -1,0 +1,33 @@
+import { createZodDto } from "nestjs-zod";
+import { z } from "zod";
+import { pageOf } from "../common/pagination.js";
+
+const externalId = z.string().min(1).max(255).describe("The customer's id in the tenant's own system. Unique per tenant.");
+const name = z.string().min(1).max(255);
+const metadata = z.record(z.string(), z.json()).describe("Free-form JSON object kept for the tenant.");
+
+export const customerSchema = z.object({
+  id: z.uuid(),
+  externalId: externalId.nullable(),
+  name: name.nullable(),
+  metadata,
+  createdAt: z.iso.datetime(),
+});
+
+export const createCustomerSchema = z.object({ externalId: externalId.optional(), name: name.optional(), metadata: metadata.optional() });
+
+/** PATCH replaces the fields it names; `null` clears externalId or name, and metadata is replaced as a whole. */
+export const updateCustomerSchema = z
+  .object({ externalId: externalId.nullable(), name: name.nullable(), metadata })
+  .partial()
+  .refine((fields) => Object.values(fields).some((value) => value !== undefined), { message: "At least one field is required." });
+
+export type CustomerView = z.infer<typeof customerSchema>;
+export type CreateCustomerInput = z.infer<typeof createCustomerSchema>;
+export type UpdateCustomerInput = z.infer<typeof updateCustomerSchema>;
+
+export class CustomerDto extends createZodDto(customerSchema) {}
+export class CustomerPageDto extends createZodDto(pageOf(customerSchema)) {}
+export class CreateCustomerDto extends createZodDto(createCustomerSchema) {}
+export class UpdateCustomerDto extends createZodDto(updateCustomerSchema) {}
+export class CustomerIdParams extends createZodDto(z.object({ id: z.uuid() })) {}

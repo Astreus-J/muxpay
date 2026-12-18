@@ -1,6 +1,6 @@
 # API Reference (draft)
 
-Status: **design draft**, not implemented. The authoritative contract will be the generated OpenAPI document at `/v1/openapi.json`.
+Status: **design draft**. Implemented so far: customers (B-04, `POST`, `GET`, `PATCH`, list). The authoritative contract will be the generated OpenAPI document at `/v1/openapi.json`.
 
 Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids that exceed 53 bits are **strings**. Errors are `application/problem+json`.
 
@@ -63,4 +63,4 @@ Envelope: `{ "id": "evt_…", "type": "payment.confirmed", "api_version": "v1", 
 
 ## Conventions
 
-Pagination: `?limit=` (≤100) and `?cursor=`; response `{ data: [], nextCursor: string | null }`. Idempotency: `Idempotency-Key` header. Request id: `X-Request-Id`. Errors: `{ type, title, status, detail, code, requestId }` with codes such as `validation_failed`, `not_found`, `unauthorized`, `rate_limited`, `idempotency_key_reuse`, `vault_not_verified`, `asset_not_supported`.
+Pagination: `?limit=` (1 to 100, default 20) and `?cursor=`; response `{ data: [], nextCursor: string | null }`. Lists are ordered by id, which is creation order (UUIDv7); the cursor is opaque. A repeated `externalId` answers 409 `conflict`; another tenant's id answers 404 `not_found`; `PATCH` takes `null` to clear `externalId` or `name` and replaces `metadata` as a whole. Idempotency: `Idempotency-Key` header. Request id: `X-Request-Id`. Errors: `{ type, title, status, detail, code, requestId }` with codes such as `validation_failed`, `not_found`, `unauthorized`, `rate_limited`, `idempotency_key_reuse`, `vault_not_verified`, `asset_not_supported`.

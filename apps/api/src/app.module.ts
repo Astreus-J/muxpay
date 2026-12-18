@@ -1,13 +1,14 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "./auth/auth.module.js";
 import { CommonModule } from "./common/common.module.js";
+import { CustomersModule } from "./customers/customers.module.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { IndexerModule } from "./indexer/indexer.module.js";
 import { InfrastructureModule } from "./infrastructure/infrastructure.module.js";
 
 /** HTTP API entry point (`main.ts`). Feature modules are added here as they land. */
-@Module({ imports: [CommonModule, InfrastructureModule, DatabaseModule, AuthModule, HealthModule] })
+@Module({ imports: [CommonModule, InfrastructureModule, DatabaseModule, AuthModule, HealthModule, CustomersModule] })
 export class AppModule {}
 
 /** Indexer entry point (`indexer.ts`): no HTTP, the polling loop (I-01). */
