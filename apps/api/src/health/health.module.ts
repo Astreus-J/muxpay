@@ -6,6 +6,7 @@ import type { Pool } from "pg";
 import type { Logger } from "pino";
 import { Public } from "../auth/decorators.js";
 import { HEALTH_PROBES, LOGGER, PG_POOL, REDIS_CLIENT } from "../common/tokens.js";
+import { SkipIpRateLimit } from "../rate-limit/rate-limit.js";
 
 export type HealthProbes = Record<string, () => Promise<unknown>>;
 
@@ -20,6 +21,7 @@ function withTimeout<T>(work: Promise<T>): Promise<T> {
 }
 
 @Public()
+@SkipIpRateLimit()
 @ApiExcludeController()
 @Controller("health")
 export class HealthController implements OnModuleInit {

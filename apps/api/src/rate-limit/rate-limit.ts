@@ -3,10 +3,14 @@ import type { AppConfig } from "../common/config.js";
 
 export const RATE_LIMIT_STORE = Symbol("RATE_LIMIT_STORE");
 export const STRICT_RATE_LIMIT = "muxpay:strict-rate-limit";
+export const SKIP_IP_RATE_LIMIT = "muxpay:skip-ip-rate-limit";
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 
 /** Key and endpoint management: a stricter per-key limit, and requests are refused when Redis is down. */
 export const StrictRateLimit = (): CustomDecorator => SetMetadata(STRICT_RATE_LIMIT, true);
+
+/** Orchestrator and load balancer probes often share an address with real traffic: they are never charged to the IP limit. */
+export const SkipIpRateLimit = (): CustomDecorator => SetMetadata(SKIP_IP_RATE_LIMIT, true);
 
 /** Which counter a request is charged to and what happens when the store cannot be reached. */
 export interface RateLimitPolicy {

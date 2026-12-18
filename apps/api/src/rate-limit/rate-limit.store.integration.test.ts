@@ -41,6 +41,16 @@ describe.skipIf(!shouldRunRedisTests)("RedisRateLimitStore against Redis", { tag
     expect((await store.hit(name, 50)).count).toBe(1);
   });
 
+  it("does not extend the window on later hits", async () => {
+    const name = bucket();
+    await store.hit(name, 400);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect((await store.hit(name, 400)).count).toBe(2);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    // 500 ms after the first hit: its window is over, even though the second hit came 250 ms ago.
+    expect((await store.hit(name, 400)).count).toBe(1);
+  });
+
   it("gives a key that lost its expiry a new one", async () => {
     const name = bucket();
     await test.redis.set(`muxpay:rl:${name}`, "7");

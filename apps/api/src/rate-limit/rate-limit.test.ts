@@ -182,6 +182,11 @@ describe("per-IP limit", () => {
     expect((await call("/normal", "bad key")).status).toBe(429);
   });
 
+  it("does not charge health probes, which often share an address with real traffic", async () => {
+    expect(await statuses(30, () => fetch(`${base}/health/live`))).toEqual(Array<number>(30).fill(200));
+    expect([...store.buckets.keys()]).toEqual([]);
+  });
+
   it("charges the client's socket address", async () => {
     await call("/public");
     expect([...store.buckets.keys()]).toEqual(["ip:127.0.0.1"]);

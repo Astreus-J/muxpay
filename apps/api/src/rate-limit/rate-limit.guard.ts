@@ -6,7 +6,16 @@ import type { AuthenticatedRequest } from "../auth/decorators.js";
 import type { AppConfig } from "../common/config.js";
 import { AppException, ErrorCode } from "../common/errors.js";
 import { APP_CONFIG, LOGGER } from "../common/tokens.js";
-import { ipPolicy, keyPolicies, RATE_LIMIT_STORE, RATE_LIMIT_WINDOW_MS, retryAfterSeconds, STRICT_RATE_LIMIT, type RateLimitPolicy } from "./rate-limit.js";
+import {
+  ipPolicy,
+  keyPolicies,
+  RATE_LIMIT_STORE,
+  RATE_LIMIT_WINDOW_MS,
+  retryAfterSeconds,
+  SKIP_IP_RATE_LIMIT,
+  STRICT_RATE_LIMIT,
+  type RateLimitPolicy,
+} from "./rate-limit.js";
 import type { RateLimitStore } from "./rate-limit.store.js";
 
 const UNKNOWN_IP = "unknown";
@@ -46,12 +55,18 @@ abstract class RateLimitGuardBase implements CanActivate {
 /** Runs before authentication, so unauthenticated and bad-key traffic is bounded too. */
 @Injectable()
 export class IpRateLimitGuard extends RateLimitGuardBase {
-  constructor(@Inject(RATE_LIMIT_STORE) store: RateLimitStore, @Inject(APP_CONFIG) config: AppConfig, @Inject(LOGGER) logger: Logger) {
+  constructor(
+    @Inject(RATE_LIMIT_STORE) store: RateLimitStore,
+    @Inject(APP_CONFIG) config: AppConfig,
+    @Inject(LOGGER) logger: Logger,
+    @Inject(Reflector) private readonly reflector: Reflector,
+  ) {
     super(store, config, logger);
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     if (context.getType() !== "http") return true;
+    if (this.reflector.getAllAndOverride<boolean | undefined>(SKIP_IP_RATE_LIMIT, [context.getHandler(), context.getClass()]) === true) return true;
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     await this.enforce(context, [ipPolicy(this.config, request.socket.remoteAddress ?? UNKNOWN_IP)]);
     return true;
