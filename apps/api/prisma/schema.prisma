@@ -1,5 +1,5 @@
-// Registry and tenancy tables (B-02). Chain data, payments, the subledger and
-// webhooks arrive with I-02, P-01 and W-02. Constraints Prisma cannot express
+// Registry and tenancy tables (B-02) and the subledger (P-01). Chain data, payments
+// and webhooks arrive with I-02, I-03 and W-02. Constraints Prisma cannot express
 // (CHECKs, triggers, the allocation function) live in the hand-written part of
 // the migration; see prisma/migrations/*_registry/migration.sql.
 
@@ -34,6 +34,22 @@ enum VaultStatus {
   @@map("vault_status")
 }
 
+enum AccountType {
+  vault_holdings
+  customer
+  unattributed
+
+  @@map("account_type")
+}
+
+enum JournalKind {
+  payment
+  reversal
+  adjustment
+
+  @@map("journal_kind")
+}
+
 model Tenant {
   id        String       @id @default(uuid(7)) @db.Uuid
   name      String
@@ -44,6 +60,9 @@ model Tenant {
   customers    Customer[]
   vaults       Vault[]
   destinations Destination[]
+  accounts     Account[]
+  journals     Journal[]
+  postings     Posting[]
 
   @@map("tenants")
 }
@@ -76,6 +95,7 @@ model Customer {
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   destinations Destination[]
+  accounts     Account[]
 
   // NULL external ids never collide (NULLs are distinct), so this is the
   // "unique where external_id is not null" rule of database-design.md.
@@ -94,6 +114,8 @@ model Asset {
   decimals      Int
 
   vaultAssets VaultAsset[]
+  accounts    Account[]
+  postings    Posting[]
 
   @@unique([network, sacContractId])
   @@map("assets")
@@ -113,6 +135,7 @@ model Vault {
   assets       VaultAsset[]
   muxCounter   VaultMuxCounter?
   destinations Destination[]
+  accounts     Account[]
 
   // One vault belongs to exactly one tenant.
   @@unique([network, contractId])
@@ -163,4 +186,69 @@ model Destination {
   @@unique([vaultId, muxId])
   @@index([tenantId, customerId])
   @@map("destinations")
+}
+
+/// A ledger account (ADR-0015). Which columns are set depends on the type, see the CHECK in the migration:
+/// vault_holdings and unattributed belong to a vault, customer belongs to a customer.
+model Account {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  tenantId   String      @map("tenant_id") @db.Uuid
+  type       AccountType
+  vaultId    String?     @map("vault_id") @db.Uuid
+  customerId String?     @map("customer_id") @db.Uuid
+  assetId    String      @map("asset_id") @db.Uuid
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  vault    Vault?    @relation(fields: [tenantId, vaultId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  customer Customer? @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  asset    Asset     @relation(fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  postings Posting[]
+
+  // The migration rewrites this index as NULLS NOT DISTINCT: Prisma cannot express that,
+  // and without it two accounts for the same (type, vault, asset) could coexist.
+  @@unique([type, vaultId, customerId, assetId])
+  // Target of the composite foreign key from postings.
+  @@unique([tenantId, id, assetId])
+  @@map("accounts")
+}
+
+/// One balanced set of postings. Append-only: the database rejects UPDATE and DELETE.
+model Journal {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  tenantId  String      @map("tenant_id") @db.Uuid
+  kind      JournalKind
+  /// The payment this journal books. No foreign key until the payments table exists (I-03).
+  paymentId String?     @map("payment_id") @db.Uuid
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  postings Posting[]
+
+  @@unique([kind, paymentId])
+  // Target of the composite foreign key from postings.
+  @@unique([tenantId, id])
+  @@map("journals")
+}
+
+/// A signed amount on one account: debit positive, credit negative (ADR-0015).
+/// Per journal and asset the amounts sum to zero; the database enforces it at commit.
+model Posting {
+  id        BigInt  @id @default(autoincrement())
+  tenantId  String  @map("tenant_id") @db.Uuid
+  journalId String  @map("journal_id") @db.Uuid
+  accountId String  @map("account_id") @db.Uuid
+  assetId   String  @map("asset_id") @db.Uuid
+  /// Base units as numeric(39,0): an i128 has up to 39 digits. Read it with BigInt(amount.toFixed(0)).
+  amount    Decimal @db.Decimal(39, 0)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  journal Journal @relation(fields: [tenantId, journalId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  // The account must belong to the same tenant and hold the same asset as the posting.
+  account Account @relation(fields: [tenantId, accountId, assetId], references: [tenantId, id, assetId], onDelete: Restrict, onUpdate: Restrict)
+  asset   Asset   @relation(fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([journalId])
+  @@index([accountId])
+  @@map("postings")
 }

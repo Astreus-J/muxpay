@@ -17,8 +17,8 @@ jobs:
     name: docs-and-structure
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - name: Validate planning manifests
@@ -34,8 +34,8 @@ jobs:
     name: typecheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -46,8 +46,9 @@ jobs:
     name: test
     runs-on: ubuntu-latest
     services:
+      # Same images and digests as docker-compose.yml, so CI runs against what developers run locally.
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17.12-alpine3.25@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
         env:
           POSTGRES_PASSWORD: ci-only
         ports:
@@ -57,12 +58,22 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        image: redis:7.4.12-alpine3.22@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
-      # Throwaway service container; database tests create and drop their own databases here.
+      # Throwaway service containers; database tests create and drop their own databases here.
       DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/postgres
+      REDIS_URL: redis://localhost:6379
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -78,11 +89,36 @@ jobs:
       - name: Unit and integration tests with coverage (reported, not a merge gate)
         run: npm run test:coverage
 
+  audit:
+    # Reported, not a merge gate (deployment architecture): findings are triaged per the security
+    # architecture. The job stays green; the step summary lists what npm audit found.
+    name: audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: npm audit (reported only)
+        run: |
+          set +e
+          npm audit --audit-level=low > audit.txt 2>&1
+          status=$?
+          {
+            echo "## npm audit (exit code $status, not a merge gate)"
+            echo '```'
+            tail -n 40 audit.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat audit.txt
+          exit 0
+
   docker:
     name: docker
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Defaults come from .env.example (placeholders only)
         run: cp .env.example .env
       - name: Postgres and Redis reach healthy
