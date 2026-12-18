@@ -10,17 +10,18 @@ The indexer is the critical component. Its job: turn chain events into exactly-o
 
 ## Event source
 
-Per network, one **stream**. The stream subscribes to the union of SAC contract ids of enabled `vault_assets`.
+Per network, one **stream**. The stream subscribes to the union of SAC contract ids of enabled `vault_assets` of `verified` vaults on that network, read from Postgres on every cycle.
 
 ```
-filters (per request, up to 5 filters × 5 contract ids):
-  { type: "contract", contractIds: [sac1..sac5], topics: [["transfer","*","*","**"]] }
-  { type: "contract", contractIds: [sac1..sac5], topics: [["mint","*","**"]] }
+filters (per request, up to 5 filters x 5 contract ids = 25 SACs):
+  { type: "contract", contractIds: [sac1..sac5], topics: [["transfer","*","*","**"], ["mint","*","**"]] }
+  { type: "contract", contractIds: [sac6..sac10], topics: [same two patterns] }
+  ...
 ```
 
-(Topic segments are base64 `ScVal`s; `*` matches one segment, `**` matches zero or more.) The filter cannot enumerate tenants' vaults because of the 5-contract limit; the **match on `to` is done in process** against an in-memory set of registered vault ids refreshed from Postgres. Event volume per asset is unmeasured (H-02).
+(Topic segments are base64 `ScVal`s; `*` matches one segment, `**` matches zero or more. A filter with several patterns matches an event that fits any of them, measured in VF-49.) The filter cannot enumerate tenants' vaults because of the 5-contract limit; the **match on `to` is done in process** against an in-memory set of registered vault ids refreshed from Postgres. Event volume per asset is unmeasured (H-02).
 
-With more than 25 SACs, the poller issues several requests per cycle. Not an MVP concern (one demo asset).
+More than 25 registered SACs do not fit one request, and one cursor cannot serve several requests with different filters. The indexer therefore **refuses to start with more than 25** (`SacFilterError`, exit code 1) instead of following some and ignoring others. Splitting the registry across streams is post-MVP (one demo asset in the MVP). A SAC registered after the cursor passed its first events is followed only from the cursor on; the vault's `registered_from_ledger` is how a later backfill finds the gap (I-06).
 
 ## Loop
 
@@ -46,7 +47,7 @@ loop:
 
 Measured facts behind this (VF-27 to VF-29): the cursor is the end of the scanned span even for an empty page, one call scans at most about 10,000 ledgers, a cursor cannot be combined with `startLedger`/`endLedger`, and `endLedger` is exclusive. So "advance to `latestLedger`" is not something the indexer does itself: it stores the returned cursor and keeps going until the cursor reaches the tip.
 
-Poll interval default 2 s (A-02). A full page triggers an immediate next request.
+Poll interval default 2 s (A-02), stretched by up to 20% as jitter. A full page, or a short page that stopped before the tip, triggers an immediate next request.
 
 ## Idempotency (layers)
 
@@ -101,3 +102,15 @@ Gauges: `indexer_last_ledger`, `network_latest_ledger`, `indexer_lag_ledgers`, `
 ## Out of scope for the MVP
 
 Multiple networks per process, parallel streams, non-SAC tokens, classic memo/`M…` events (H-04), data-lake backfill.
+
+## Implementation status (I-01)
+
+`apps/api/src/indexer/` holds the loop (`IndexerLoop`), the registry read (`PrismaAssetRegistry`), the Nest wiring (`IndexerService`, started when the application starts and stopped before the database connection closes) and a placeholder processing step (`MemoryPageSink`). The loop talks to three small interfaces (`EventSource`, `AssetRegistry`, `PageSink`), so the node, the registry and the processing step are replaced independently.
+
+- **Processing step**: until I-02, `MemoryPageSink` counts the events and keeps the cursor in memory. A restart starts again at `INDEXER_START_LEDGER` or at the node's latest ledger, so events between two runs are not seen. I-02 replaces it with the transaction that stores raw events and moves the cursor together; the loop does not change.
+- **The cursor moves only after the processing step accepted the page.** A failure in the node call, the registry read or the processing step leaves it where it was and the same page is read again.
+- **Waits**: poll interval with up to 20% jitter when caught up; after a failure, 1 s doubling to 30 s with the second half random, reset by the first success.
+- **Errors**: every error is retried except a registry that does not fit one request (`SacFilterError`), which ends the loop and the process with exit code 1. A cursor that comes back behind the one sent is refused (`CursorRegressionError`). `-32600` out of range sets state `gap`: the cursor does not move and the loop keeps asking at the backoff pace until the node serves the ledger or an operator acts (I-06 adds the stored-cursor check against `getHealth`, the persisted status and `accept-gap`). `-32001` is retried unchanged; I-07 shrinks the span.
+- **Shutdown**: `stop()` aborts a request that is still on its way (nothing was applied, so nothing is lost) and waits for a page the processing step already holds, including its cursor. `IndexerService.onModuleDestroy` calls it, and Nest runs that hook before `PrismaService` disconnects (tested).
+- **State** (`IndexerLoop.status()`): `starting`, `catching_up`, `caught_up`, `no_assets`, `backing_off`, `gap`, `stopped`, `failed`, plus the cursor, the node's tip and the count of consecutive failures. I-08 exposes it.
+
