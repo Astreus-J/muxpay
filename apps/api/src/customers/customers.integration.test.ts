@@ -228,6 +228,6 @@ describe.skipIf(!shouldRunDatabaseTests)("customers API", { tags: ["integration"
       Object.keys(doc["paths"])
         .filter((path) => path.startsWith("/v1/customers"))
         .sort(),
-    ).toEqual(["/v1/customers", "/v1/customers/{id}"]);
+    ).toEqual(["/v1/customers", "/v1/customers/{id}", "/v1/customers/{id}/balances"]);
   });
 });
