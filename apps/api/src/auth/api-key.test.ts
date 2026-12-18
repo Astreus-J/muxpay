@@ -16,6 +16,18 @@ describe("API key format", () => {
     expect(new Set(keys.map((k) => k.key)).size).toBe(2000);
   });
 
+  it.each(["Bearer", "bearer", "BEARER", "BeArEr"])("accepts the scheme spelled %s (RFC 7235: case-insensitive)", (scheme) => {
+    const { key, prefix } = generateApiKey(PEPPER);
+    expect(parseBearerKey(`${scheme} ${key}`)).toEqual({ key, prefix });
+  });
+
+  it("still rejects a key whose hex is in the wrong case, and other schemes", () => {
+    const { key } = generateApiKey(PEPPER);
+    expect(parseBearerKey(`Bearer ${key.toUpperCase()}`)).toBeUndefined();
+    expect(parseBearerKey(`Token ${key}`)).toBeUndefined();
+    expect(parseBearerKey(`Bearerx ${key}`)).toBeUndefined();
+  });
+
   it.each([
     ["no header", undefined],
     ["empty", ""],

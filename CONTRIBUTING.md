@@ -28,7 +28,13 @@ python3 scripts/check_docs.py          # docs, links, issue ids, secret patterns
 python3 scripts/planning/github_planning.py validate
 ```
 
-Application checks (lint, typecheck, tests) arrive with the foundation issues (F-02 to F-07).
+```bash
+npm run typecheck                      # every workspace
+npm test                               # unit tests
+npm run test:integration               # needs DATABASE_URL (a Postgres server)
+```
+
+Test tags, coverage and the other test commands: [engineering conventions](docs/development/conventions.md#running-tests). Lint arrives with F-04.
 
 ## Dependency policy
 

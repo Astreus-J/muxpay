@@ -26,6 +26,7 @@
     "@muxpay/config": "*",
     "@nestjs/testing": "12.7.3",
     "@types/pg": "8.23.1",
+    "effect": "3.22.6",
     "prisma": "7.10.1",
     "vite": "8.4.4",
     "vitest": "5.1.2"
@@ -36,8 +37,6 @@
     "build": "tsc -p tsconfig.build.json",
     "pretypecheck": "npm run prisma:generate",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "pretest": "npm run prisma:generate",
-    "test": "vitest run",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "start:api": "node dist/main.js",

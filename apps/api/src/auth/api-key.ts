@@ -25,10 +25,13 @@ export function generateApiKey(pepper: string): GeneratedApiKey {
   return { key, prefix, hash: hashApiKey(pepper, key) };
 }
 
-/** Extracts the prefix from `Authorization: Bearer <key>`, or undefined for anything malformed. */
+/**
+ * Extracts the prefix from `Authorization: Bearer <key>`, or undefined for anything malformed.
+ * The scheme is matched case-insensitively (RFC 7235, section 2.1); the key itself is not.
+ */
 export function parseBearerKey(header: string | undefined): { key: string; prefix: string } | undefined {
   if (header === undefined) return undefined;
-  const match = /^Bearer ([^\s]+)$/.exec(header);
+  const match = /^bearer +(\S+)$/i.exec(header);
   const key = match?.[1];
   if (key === undefined) return undefined;
   const parts = KEY_PATTERN.exec(key);
