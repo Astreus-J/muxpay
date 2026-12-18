@@ -39,12 +39,12 @@ Each method: typed input and output from `@muxpay/shared` Zod types; `list` retu
 MuxPayError
 ├── MuxPayApiError        status, code, requestId, problem (RFC 9457 body)
 │   ├── AuthenticationError (401)   PermissionError (403)   NotFoundError (404)
-│   ├── ValidationError (422)       RateLimitError (429, retryAfter)    ConflictError (409)
+│   ├── ValidationError (code validation_failed, sent as 400)   RateLimitError (429, retryAfter)    ConflictError (409)
 ├── MuxPayConnectionError network failure or timeout
 └── MuxPaySignatureError  webhook verification failure
 ```
 
-`code` values are the same stable strings as the API (`packages/shared`).
+`code` values are the same stable strings as the API (`API_ERROR_CODES` in `packages/shared`; a test in `apps/api` keeps the API's list equal to it). `apiErrorFor` picks the class from the status, except that `validation_failed` is always a `ValidationError`.
 
 ## Retry and idempotency
 
