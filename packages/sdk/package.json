@@ -1,0 +1,10 @@
+{
+  "name": "@muxpay/sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TypeScript SDK for the MuxPay API. Zero runtime dependencies by design (ADR-0009).",
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "@muxpay/config": "*"
+  }
+}

@@ -4,9 +4,18 @@
   "version": "0.0.0",
   "description": "Developer-first payment identification, indexing, and reconciliation infrastructure for Stellar.",
   "license": "Apache-2.0",
-  "engines": { "node": ">=24.11.0" },
-  "workspaces": ["apps/*", "packages/*"],
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
     "check:docs": "python3 -I scripts/check_docs.py",
     "plan:validate": "python3 -I scripts/planning/github_planning.py validate",
     "plan:stats": "python3 -I scripts/planning/github_planning.py stats",
