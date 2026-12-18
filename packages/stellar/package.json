@@ -1,0 +1,13 @@
+{
+  "name": "@muxpay/stellar",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Stellar integration: RPC client, W address codec, SAC event parser.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@muxpay/shared": "*"
+  },
+  "devDependencies": {
+    "@muxpay/config": "*"
+  }
+}
