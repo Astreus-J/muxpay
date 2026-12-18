@@ -30,6 +30,9 @@ Verification method: primary sources read on 2026-12-17 (stellar-protocol, stell
 | VF-18 | Horizon `contract_credited` effects carry optional `contract_muxed` and `contract_muxed_id` (decimal string) for SAC transfers to a `W…` address. | js-stellar-sdk CHANGELOG 17.3.0 |
 | VF-19 | The CAP-84 document itself lists **Test Cases: TBD** and **Implementation: TBD**. The behavior above is therefore corroborated by the docs and SDKs, not by CAP-provided test vectors. | `core/cap-0084.md` |
 | VF-20 | Package versions on 2026-12-17: NestJS core 12.7.2, Prisma client 7.10.1 (Prisma 8.0 is release-candidate), BullMQ 6.7.15, Zod 4.6.7, nestjs-zod 5.6.0, Vitest 5.1.2, React 19.3.1, Tailwind 4.3.5, TypeScript 7.1.2. Prisma requires Node `^22.18 || ^24.11 || >=26`. | `npm view` |
+| VF-21 | **E-01 passed on testnet (2026-12-18).** A SAC `transfer` of 25 `MUXUSD` from a G account to the muxed address `WD2ZKRSC…SDNKAAAAAAAAAAD5F55Y` (vault `CD2ZKRSC…L7DG`, mux id 1001) succeeded in ledger 6314334, tx `fec62b23008aac910249fffeb8be145995d1ceaef80e55f3c8a7d8b82fbed08c`, `MEMO_NONE`, one `invoke_host_function` operation. The vault's SAC balance went to 250000000 stroops and the payer's to 750000000. Confirmed through RPC, Horizon and SAC `balance`. | Experiment R-01, script `scripts/spikes/r01-cap84-transfer.mjs` |
+| VF-22 | The transfer event read through RPC `getEvents` has **4 topics**: `"transfer"`, `from` (`G…`), `to` (the vault's plain `C…`, not the `W…`), and the asset string `MUXUSD:G…`. The value is a map `{ amount: i128, to_muxed_id: u64 }`: `{"amount":"250000000","to_muxed_id":"1001"}`. Event id `0027119858026061824-0000000000`. The destination `W…` never appears in the event; only its id does. | Fixture `packages/stellar/fixtures/cap84-sac-transfer-event.json` |
+| VF-23 | js-stellar-sdk 17.5.0 does the whole sender side: `encodeMuxedContractAddress(C…, id)` builds the `W…` and `TransactionBuilder.addSacTransferOperation(W…, asset, amount)` produces a signable transaction with no manual simulation. Filter `{ type: "contract", contractIds: [SAC], topics: [["transfer", "**"]] }` returned the event. | Same script |
 
 ## 2. Assumptions (believed true, not verified here)
 
@@ -56,7 +59,7 @@ Verification method: primary sources read on 2026-12-17 (stellar-protocol, stell
 
 | ID | Question | Pass criterion | Issue |
 |---|---|---|---|
-| E-01 | Does SAC `transfer` to a `W…` of a deployed vault succeed and emit `to_muxed_id` readable via `getEvents`? | Event decoded: `to` = vault `C…`, `to_muxed_id` = chosen id, `amount` correct. | R-01 |
+| E-01 | Does SAC `transfer` to a `W…` of a deployed vault succeed and emit `to_muxed_id` readable via `getEvents`? | Event decoded: `to` = vault `C…`, `to_muxed_id` = chosen id, `amount` correct. | R-01 (**passed**, VF-21 to VF-23) |
 | E-02 | Behavior at the edges: id `0`, id `2^64-1`, undeployed contract, `AUTH_REQUIRED` asset, issuer as sender (`mint`), transfer of `i128` above `i64::MAX`. | Each case documented as success or specific error code. | R-02 |
 | E-03 | Event ordering, id stability, resume via cursor, behavior outside retention, `getHealth` window on the public testnet RPC. | Documented values; resume test with forced restart loses nothing. | R-03 |
 | E-04 | Which senders can target `W…` today (js-stellar-sdk, stellar-cli, Freighter)? | Matrix filled. | R-04 |
@@ -79,3 +82,10 @@ Verification method: primary sources read on 2026-12-17 (stellar-protocol, stell
 ## 6. Open questions
 
 Tracked in [`docs/planning/open-questions.md`](../planning/open-questions.md).
+
+## 7. What E-01 does not prove
+
+- One transfer, one asset (`MUXUSD`, no auth flags), testnet, one payer. Edge cases are E-02 (R-02); event ordering, retention and cursor resume are E-03 (R-03).
+- Finality (A-01) is still an assumption: a single successful read says nothing about reorgs.
+- The vault was the C-02 scaffold (`init` and getters only). It received funds and, as designed, cannot move them yet: `withdraw` and `sweep` arrive in C-03. **Those 25 `MUXUSD` are stuck in a testnet-only vault by design of the spike.**
+- Wallet support for `W…` (H-01) is untouched.
