@@ -26,6 +26,7 @@
   "description": "TypeScript SDK for the MuxPay API. Zero runtime dependencies by design (ADR-0009).",
   "license": "Apache-2.0",
   "scripts": {
+    "prebuild": "npm run build -w @muxpay/shared",
     "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.build.cjs.json && node scripts/mark-cjs.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
