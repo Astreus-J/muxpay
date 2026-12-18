@@ -29,7 +29,7 @@ docker compose --profile app run --rm --no-deps api node dist/cli/seed-tenant.js
 
 Database: Prisma 7 with raw SQL appended to migrations (`prisma/`). `npm run db:migrate -w @muxpay/api` applies them; `npm run test:integration` runs the database tests, tagged `integration`, when `DATABASE_URL` points at a Postgres server (they create and drop their own databases, and are skipped locally without it, never in CI); `npm test` leaves them out. `prisma generate` runs before build, typecheck and every test command; the client is not committed.
 
-Required environment today: `DATABASE_URL`, `REDIS_URL`, `API_KEY_PEPPER` (32+ characters). Optional: `PORT`, `LOG_LEVEL`, `NODE_ENV`. F-08 adds the full configuration module and `.env.example`.
+Configuration: `src/common/config.ts` validates the environment at start; every variable, its default and its rule are in the [deployment architecture](../../docs/architecture/deployment-architecture.md#environment-variables-names-stable-values-never-committed). Required: `DATABASE_URL`, `REDIS_URL`, `API_KEY_PEPPER`, `APP_ENCRYPTION_KEY`. Tests build an `AppConfig` with `testConfig()` from `src/common/test-config.ts`.
 
 ## What the bootstrap guarantees
 

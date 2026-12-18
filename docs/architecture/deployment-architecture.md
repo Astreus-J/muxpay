@@ -24,24 +24,29 @@ flowchart TB
 
 `api`, `indexer`, `worker` are one image started with different commands. Image versions above are examples; pin exact tags when the compose file is written (issue F-06).
 
-## Environment variables (planned, names stable, values never committed)
+## Environment variables (names stable, values never committed)
 
-| Variable | Purpose |
-|---|---|
-| `NODE_ENV` | environment |
-| `DATABASE_URL`, `REDIS_URL` | connections |
-| `STELLAR_NETWORK` | `testnet` / `mainnet` |
-| `STELLAR_RPC_URLS` | comma-separated, first is primary |
-| `STELLAR_NETWORK_PASSPHRASE` | derived default per network |
-| `INDEXER_START_LEDGER`, `INDEXER_POLL_INTERVAL_MS`, `INDEXER_PAGE_LIMIT` | indexer |
-| `MUXPAY_VAULT_WASM_HASHES` | allow-list for vault registration |
-| `ALLOW_UNVERIFIED_VAULTS` | dev only |
-| `API_KEY_PEPPER` | key hashing secret |
-| `APP_ENCRYPTION_KEY` | encrypts webhook secrets |
-| `WEBHOOK_ALLOW_PRIVATE_TARGETS` | dev only, default `false` |
-| `LOG_LEVEL` | logging |
+Every process validates its environment at start with `apps/api/src/common/config.ts` and stops on the first invalid or missing variable. The error names the variables, never their values. An empty variable counts as unset.
 
-`.env.example` documents all of them with placeholders. Demo account keys live in an untracked `.env.demo`.
+| Variable | Required | Default | Rule |
+|---|---|---|---|
+| `NODE_ENV` | no | `development` | `development`, `test` or `production` |
+| `PORT` | no | `3000` | HTTP port of the api process |
+| `LOG_LEVEL` | no | `info` | pino level |
+| `DATABASE_URL`, `REDIS_URL` | yes | | connections |
+| `API_KEY_PEPPER` | yes | | key hashing secret, 32+ characters; the placeholder is refused in production |
+| `APP_ENCRYPTION_KEY` | yes | | encrypts webhook secrets; 32 bytes in base64; the placeholder is refused in production |
+| `STELLAR_NETWORK` | no | `testnet` | `testnet` or `mainnet` |
+| `STELLAR_RPC_URLS` | on mainnet | public testnet RPC on testnet | comma-separated http(s) URLs, first is primary |
+| `STELLAR_NETWORK_PASSPHRASE` | no | derived from the network | a value that does not match the network is refused |
+| `INDEXER_START_LEDGER` | no | | positive integer |
+| `INDEXER_POLL_INTERVAL_MS` | no | `2000` | at least 100 |
+| `INDEXER_PAGE_LIMIT` | no | `1000` | 1 to 10,000, the RPC `getEvents` limit (VF-15) |
+| `MUXPAY_VAULT_WASM_HASHES` | no | empty | comma-separated 64-character lowercase hex hashes, allow-list for vault registration |
+| `ALLOW_UNVERIFIED_VAULTS` | no | `false` | `true`/`false`; development only, refused in production |
+| `WEBHOOK_ALLOW_PRIVATE_TARGETS` | no | `false` | `true`/`false`; development only, refused in production |
+
+`.env.example` lists all of them with placeholders; a test checks that it is a valid development configuration and that production refuses its secrets. Compose passes them to the app containers. Demo account keys live in an untracked `.env.demo`.
 
 ## Environments
 
