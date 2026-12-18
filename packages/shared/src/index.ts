@@ -1,3 +1,5 @@
+export { API_ERROR_CODES, isApiErrorCode } from "./errors.js";
+export type { ApiErrorCode, ProblemDetails, ProblemFieldError } from "./errors.js";
 export {
   parseWebhookEvent,
   PaymentConfirmedDataSchema,
