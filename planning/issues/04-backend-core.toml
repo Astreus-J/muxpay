@@ -1,0 +1,203 @@
+[[issue]]
+id = "B-01"
+title = "NestJS bootstrap: config, logging, error filter, health, /v1 prefix, three entry points"
+milestone = 2
+priority = "P0"
+type = "feature"
+areas = ["backend"]
+est = 1.0
+reqs = ["FR-11", "NFR-03", "NFR-06"]
+deps = ["F-03", "R-05"]
+description = "apps/api with main (HTTP), indexer and worker entry points, global Zod validation, problem+json error filter, request id, pino logging with redaction, health endpoints."
+context = "Backend architecture and ADR-0002."
+objective = "The three entry points start from one codebase; /health/ready reflects Postgres and Redis."
+scope = ["Modules skeleton per backend-architecture.", "Exception filter with stable codes.", "Redaction config.", "Health module."]
+acceptance = ["Error responses follow RFC 9457 and never leak stacks.", "Logs contain request ids and no authorization header."]
+technical = "Use createApplicationContext for indexer and worker."
+
+[[issue]]
+id = "B-02"
+title = "Prisma schema and migrations for tenancy, registry and destinations (with SQL constraints)"
+milestone = 3
+priority = "P0"
+type = "feature"
+areas = ["backend", "database"]
+est = 1.0
+reqs = ["FR-01", "FR-02", "FR-03", "FR-04", "FR-05"]
+deps = ["B-01", "F-06"]
+description = "Tables tenants, api_keys, customers, assets, vaults, vault_assets, vault_mux_counters, destinations, plus composite FKs and unique constraints from database-design.md."
+context = "ADR-0003: raw SQL migrations for what Prisma cannot express."
+objective = "Migrations apply to a clean database in CI."
+scope = ["Prisma schema.", "Hand-written SQL for partial indexes and composite FKs.", "Allocation function or query for mux ids."]
+acceptance = ["UNIQUE(vault_id, mux_id) and UNIQUE(network, contract_id) enforced by tests.", "Composite FKs prevent cross-tenant references."]
+technical = "NUMERIC(20,0) for u64 ids; map to bigint in code."
+
+[[issue]]
+id = "B-03"
+title = "API key authentication, tenant context and tenant seed script"
+milestone = 6
+priority = "P0"
+type = "security"
+areas = ["backend"]
+est = 1.0
+reqs = ["FR-01", "NFR-01"]
+deps = ["B-02"]
+description = "ApiKeyGuard resolving a tenant context; keyed-hash verification with constant-time comparison; scopes; a seed command that creates a tenant and prints a key once."
+context = "Security architecture and api-security.md. T-05, T-07."
+objective = "All /v1 routes require a valid key and run with a TenantContext."
+scope = ["Key format mpk_<prefix>_<secret>.", "Pepper from env.", "Revocation and expiry checks.", "Seed command.", "last_used_at throttled updates."]
+acceptance = ["Revoked or unknown keys get identical 401 responses.", "Tests prove no query runs without a TenantContext.", "Key secret never stored or logged."]
+technical = "HMAC-SHA256 with pepper; timingSafeEqual."
+
+[[issue]]
+id = "B-04"
+title = "Customers API (create, read, update, list with cursor pagination)"
+milestone = 6
+priority = "P0"
+type = "feature"
+areas = ["backend"]
+est = 0.5
+reqs = ["FR-02"]
+deps = ["B-03"]
+description = "CRUD endpoints with externalId uniqueness per tenant."
+context = "API draft."
+objective = "Customers manageable via API and SDK."
+scope = ["POST, GET, PATCH, GET list.", "Cursor pagination helper reusable by other resources."]
+acceptance = ["externalId conflict returns 409 with a stable code.", "Another tenant's id returns 404."]
+technical = "Opaque cursors; limit <= 100."
+
+[[issue]]
+id = "B-05"
+title = "Asset and vault registration endpoints with on-chain verification"
+milestone = 6
+priority = "P0"
+type = "feature"
+areas = ["backend", "stellar"]
+est = 0.5
+reqs = ["FR-03", "FR-04"]
+deps = ["B-03", "S-01"]
+description = "Endpoints to register an asset and a vault and enable assets on a vault; vault wasm hash verification when S-05 is available."
+context = "FR-03 and FR-04."
+objective = "A tenant can register the demo vault and asset."
+scope = ["POST /assets, /vaults, /vaults/{id}/assets.", "Reject non-SAC assets.", "Record registered_from_ledger."]
+acceptance = ["Foreign vault registration returns a conflict.", "Unverified vault rejected unless dev flag is set."]
+technical = "Network must match the process configuration."
+
+[[issue]]
+id = "B-06"
+title = "Destination allocation and W address derivation endpoint"
+milestone = 6
+priority = "P0"
+type = "feature"
+areas = ["backend", "database"]
+est = 0.75
+reqs = ["FR-05", "FR-14"]
+deps = ["B-04", "B-05", "S-02"]
+description = "POST /destinations allocates the next mux id atomically and derives the W address; supports Idempotency-Key."
+context = "ADR-0008."
+objective = "Concurrent creations never produce a duplicate id."
+scope = ["Atomic counter increment.", "Derivation using packages/stellar.", "Response with muxId as string."]
+acceptance = ["100 concurrent requests yield 100 distinct ids (integration test).", "Same Idempotency-Key returns the same destination."]
+technical = "UPDATE ... RETURNING inside the transaction."
+
+[[issue]]
+id = "B-07"
+title = "Payments and balances read API"
+milestone = 6
+priority = "P0"
+type = "feature"
+areas = ["backend"]
+est = 0.75
+reqs = ["FR-10", "FR-11"]
+deps = ["P-02", "B-03"]
+description = "GET /payments with filters and cursor pagination, GET /payments/{id} with chain evidence, GET /customers/{id}/balances."
+context = "Core of the value proposition: retrieve payment information through the API."
+objective = "Payment history per customer through the API."
+scope = ["Filters: customerId, status, assetId, vaultId, date range.", "Evidence fields: txHash, ledger, eventId.", "Balances from the journal."]
+acceptance = ["Foreign tenant gets 404.", "Amounts are strings.", "Balances equal the sum of confirmed payments in tests."]
+technical = "Balances read from postings, not recomputed from payments."
+
+[[issue]]
+id = "B-08"
+title = "Idempotency-Key handling for mutating requests"
+milestone = 6
+priority = "P1"
+type = "feature"
+areas = ["backend"]
+est = 0.5
+reqs = ["FR-14"]
+deps = ["B-03"]
+description = "Store and replay responses by (tenant, key); reject reuse with a different body."
+context = "api-security.md."
+objective = "Safe client retries."
+scope = ["Middleware or interceptor.", "24 h retention."]
+acceptance = ["Replay returns the stored response.", "Different body returns 422 idempotency_key_reuse.", "Concurrent same-key requests execute once."]
+technical = "Insert-first pattern with unique constraint."
+
+[[issue]]
+id = "B-09"
+title = "OpenAPI generation and published spec"
+milestone = 6
+priority = "P1"
+type = "documentation"
+areas = ["backend"]
+est = 0.5
+reqs = ["FR-11", "NFR-05"]
+deps = ["B-04"]
+description = "Generate OpenAPI 3 from Zod schemas, serve at /v1/openapi.json, commit a snapshot for review and SDK contract tests."
+context = "API-first principle."
+objective = "Every public endpoint documented."
+scope = ["Schema registration.", "Snapshot test that fails on unintended contract changes."]
+acceptance = ["Spec validates with an OpenAPI linter.", "Docs UI available outside production only."]
+technical = "Depends on the R-05 result for nestjs-zod."
+
+[[issue]]
+id = "B-10"
+title = "Rate limiting per key and per IP"
+milestone = 6
+priority = "P1"
+type = "security"
+areas = ["backend"]
+est = 0.5
+reqs = ["NFR-01"]
+deps = ["B-03"]
+description = "Redis-backed throttling with stricter limits on management routes and Retry-After headers."
+context = "T-13."
+objective = "Abuse is bounded."
+scope = ["Default and strict profiles.", "429 problem response."]
+acceptance = ["Test exceeds limit and receives 429 with Retry-After."]
+technical = "Fail open or closed on Redis failure: decide and document (default closed for management routes)."
+
+[[issue]]
+id = "B-11"
+title = "Audit log for security-relevant actions"
+milestone = 6
+priority = "P1"
+type = "security"
+areas = ["backend", "database"]
+est = 0.5
+reqs = ["FR-17"]
+deps = ["B-03"]
+description = "Append-only audit_log written for key, vault, endpoint and manual actions."
+context = "Security architecture."
+objective = "Traceable administrative changes."
+scope = ["Table with immutability trigger.", "Service API used by controllers."]
+acceptance = ["Update and delete on audit rows are rejected.", "Key creation and revocation are logged."]
+technical = "No secrets in details."
+
+[[issue]]
+id = "B-12"
+title = "Postgres row-level security for tenant isolation"
+milestone = 8
+priority = "P2"
+type = "security"
+areas = ["database", "backend"]
+est = 1.0
+reqs = ["FR-22"]
+deps = ["B-07"]
+description = "Add RLS policies and set the tenant id per transaction as a second isolation layer."
+context = "Post-MVP hardening."
+objective = "A missing WHERE tenant_id cannot leak rows."
+scope = ["Policies on tenant tables.", "Per-transaction setting.", "Indexer system role."]
+acceptance = ["Deliberately unscoped query returns zero foreign rows in a test."]
+technical = "Prisma interactive transactions with SET LOCAL."

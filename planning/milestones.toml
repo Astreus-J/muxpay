@@ -1,0 +1,55 @@
+# Dates are proposals within the hackathon window (deadline 2026-12-29 20:00 UTC, stated by the owner).
+
+[[milestone]]
+number = 1
+title = "M1 Product Discovery & Technical Validation"
+due_on = "2026-12-20T23:59:00Z"
+description = "Answer the CAP-84 experiments (E-01..E-03), stack compatibility spike, confirm hackathon rules. Exit: technical-validation.md updated with results."
+
+[[milestone]]
+number = 2
+title = "M2 Project Foundation"
+due_on = "2026-12-20T23:59:00Z"
+description = "Monorepo, TypeScript, lint, tests, Docker, CI. Exit: CI green, docker compose up starts Postgres and Redis."
+
+[[milestone]]
+number = 3
+title = "M3 Stellar Integration & Vault Contract"
+due_on = "2026-12-21T23:59:00Z"
+description = "Vault contract, deploy scripts, stellar library (W addresses, RPC client, event parser). Exit: script sends a W transfer on testnet and the parser decodes the event."
+
+[[milestone]]
+number = 4
+title = "M4 Payment Indexer"
+due_on = "2026-12-23T23:59:00Z"
+description = "Polling indexer with atomic checkpointing, matching, unattributed capture, replay and crash tests. Exit: restart and replay produce zero duplicates."
+
+[[milestone]]
+number = 5
+title = "M5 Payment Processing & Subledger"
+due_on = "2026-12-24T23:59:00Z"
+description = "Append-only journal, payment status model, balances, reconciliation. Exit: customer history and balances correct under replay. Dashboard go/no-go gate."
+
+[[milestone]]
+number = 6
+title = "M6 API, Webhooks & SDK"
+due_on = "2026-12-26T23:59:00Z"
+description = "REST /v1, OpenAPI, signed webhooks with retries, TypeScript SDK. Exit: quickstart works through the SDK."
+
+[[milestone]]
+number = 7
+title = "M7 Demo & Dashboard"
+due_on = "2026-12-27T23:59:00Z"
+description = "Scripted demo scenario, evidence capture, optional read-only dashboard. Exit: scenario runs from a clean state."
+
+[[milestone]]
+number = 8
+title = "M8 Security, Testing & Documentation"
+due_on = "2026-12-28T12:00:00Z"
+description = "Threat-model checks, integration and testnet tests, docs review. Feature freeze at the end of this milestone."
+
+[[milestone]]
+number = 9
+title = "M9 Hackathon Release"
+due_on = "2026-12-29T12:00:00Z"
+description = "Submission package, rehearsal, tag. Submit before the 20:00 UTC deadline with margin."

@@ -1,0 +1,220 @@
+[[issue]]
+id = "C-01"
+title = "Finalize vault specification (roles, TTL policy, owner transfer decision)"
+milestone = 3
+priority = "P0"
+type = "documentation"
+areas = ["smart-contracts"]
+est = 0.25
+reqs = ["FR-03"]
+deps = []
+description = "Close the open points of the vault interface: whether the MVP vault has owner transfer, how instance TTL is extended, and event names."
+context = "Q-06. The vault is non-upgradeable (ADR-0006), so omissions cost a redeploy."
+objective = "smart-contract-architecture.md final for the MVP."
+scope = ["Decide owner transfer in or out of the MVP.", "Define TTL extension on each call and owner guidance.", "Confirm event names and fields."]
+acceptance = ["Interface table has no TBD.", "Decision recorded in ADR-0006 or the architecture doc."]
+technical = "Check Soroban TTL APIs in soroban-sdk 30.0.0."
+
+[[issue]]
+id = "C-02"
+title = "Scaffold Soroban workspace (soroban-sdk 30, wasm32v1-none)"
+milestone = 1
+priority = "P0"
+type = "infrastructure"
+areas = ["smart-contracts"]
+est = 0.5
+reqs = ["FR-03"]
+deps = []
+description = "Cargo workspace under contracts/vault with a compiling contract skeleton and a CI job for fmt, clippy, test and wasm build."
+context = "Rust 1.100.1 and the wasm32v1-none target are installed. Stellar CLI is not required for compilation."
+objective = "cargo build --target wasm32v1-none --release produces a wasm and cargo test runs."
+scope = ["Cargo.toml pinned to soroban-sdk 30.0.0.", "Skeleton contract with init and getters.", "Release profile for small wasm.", "CI job (path-filtered)."]
+acceptance = ["Build and test pass locally and in CI.", "Wasm hash printed by a script for later allow-listing."]
+technical = "Use stable soroban-sdk 30.0.0, not the release candidate."
+
+[[issue]]
+id = "C-03"
+title = "Implement MuxPayVault: init, roles, withdraw, sweep, rotation"
+milestone = 3
+priority = "P0"
+type = "feature"
+areas = ["smart-contracts"]
+est = 1.0
+reqs = ["FR-03"]
+deps = ["C-01", "C-02"]
+description = "Implement the interface in smart-contract-architecture.md."
+context = "Minimal custody contract with controlled exit (ADR-0006). SAC runs no receiver code so a withdraw path is mandatory (VF-09)."
+objective = "Contract compiles with all functions and events."
+scope = ["init once.", "withdraw by owner.", "sweep by operator to fixed treasury.", "set_operator, set_treasury by owner.", "Getters and version.", "Events.", "Reject amount <= 0."]
+acceptance = ["Each privileged function requires the right auth.", "No muxed value is used as a storage key.", "clippy clean with -D warnings."]
+technical = "Authorize first, then transfer. Store addresses as values."
+
+[[issue]]
+id = "C-04"
+title = "Vault unit tests (auth, constraints, resource budget)"
+milestone = 3
+priority = "P0"
+type = "feature"
+areas = ["smart-contracts"]
+est = 0.5
+reqs = ["FR-03", "NFR-07"]
+deps = ["C-03"]
+description = "Tests with soroban-sdk testutils covering every function and failure path; record the resource budget of sweep and withdraw."
+context = "Contract tests are a required level in the test strategy."
+objective = "Tests fail if any authorization or destination rule is removed."
+scope = ["Auth required per function (mock_auths negative cases).", "init twice fails.", "sweep only reaches treasury.", "Amount validation.", "Role rotation.", "A test that a W address transfer credits the vault in the test environment."]
+acceptance = ["Mutation check: removing a require_auth makes a test fail.", "Budget numbers recorded in the architecture doc."]
+technical = "Use testutils MuxedAddress helpers shown in the v30 migration notes."
+
+[[issue]]
+id = "C-05"
+title = "Testnet deploy scripts with wasm hash verification"
+milestone = 3
+priority = "P0"
+type = "infrastructure"
+areas = ["smart-contracts", "devops"]
+est = 0.5
+reqs = ["FR-03"]
+deps = ["C-03"]
+description = "Script that uploads the wasm, deploys, initializes with roles from environment, and prints contract id and wasm hash."
+context = "MuxPay verifies the wasm hash at vault registration (S-05)."
+objective = "One command deploys a vault on testnet using keys from an untracked env file."
+scope = ["Script using the JS SDK (CLI optional).", "Hash comparison with the build output.", "Outputs written to an untracked file."]
+acceptance = ["Deployed vault readable via getLedgerEntries.", "Hash equals local build hash.", "No keys in the repository or in logs."]
+technical = "Deployer is the tenant side; the script is an example of tenant-side tooling."
+
+[[issue]]
+id = "C-06"
+title = "Testnet setup script: demo asset, SAC, funded accounts"
+milestone = 1
+priority = "P0"
+type = "infrastructure"
+areas = ["smart-contracts", "devops"]
+est = 0.5
+reqs = ["FR-04"]
+deps = ["F-02"]
+description = "Script that generates demo keypairs, funds them with Friendbot, issues the demo asset, creates trustlines, funds payers, and deploys the asset's SAC."
+context = "Demo plan lists the accounts and assets."
+objective = "Repeatable creation of a clean testnet demo environment."
+scope = ["Keypair generation into an untracked .env.demo.", "Friendbot funding with retry.", "Issue asset and trustlines.", "Deploy SAC."]
+acceptance = ["Running twice does not break existing state or leak keys.", "Printed contract ids and addresses only, never secrets.", ".env.demo is in .gitignore."]
+technical = "Testnet only; refuse to run if the passphrase is not testnet."
+
+[[issue]]
+id = "C-07"
+title = "Optional deposit entry point accepting MuxedAddress for non-SAC tokens"
+milestone = 3
+priority = "P3"
+type = "feature"
+areas = ["smart-contracts"]
+est = 1.0
+reqs = []
+deps = ["C-04"]
+description = "Future: let non-SAC SEP-41 tokens signal attribution through a vault entry point that emits the id."
+context = "TR-05: the MVP supports SAC only."
+objective = "Design note and prototype after the MVP."
+scope = ["Spec only for now."]
+acceptance = ["Not scheduled for the hackathon."]
+technical = "Muxed ids cannot be stored as keys."
+
+[[issue]]
+id = "C-08"
+title = "Vault property and invariant tests"
+milestone = 3
+priority = "P2"
+type = "feature"
+areas = ["smart-contracts"]
+est = 0.5
+reqs = ["NFR-07"]
+deps = ["C-04"]
+description = "Randomized sequences of operations checking that total outflows never exceed inflows and sweep destination is fixed."
+context = "Contracts guarding value should have invariant tests."
+objective = "Invariants hold over thousands of random sequences."
+scope = ["Proptest or testutils-based generator."]
+acceptance = ["Invariant tests run in CI under a time cap."]
+technical = "Keep runtime short."
+
+[[issue]]
+id = "S-01"
+title = "packages/stellar: RPC client wrapper with timeouts, retries and failover"
+milestone = 3
+priority = "P0"
+type = "feature"
+areas = ["stellar"]
+est = 0.5
+reqs = ["FR-06", "NFR-02"]
+deps = ["F-03"]
+description = "Thin typed wrapper over the SDK RPC server: getEvents, getHealth, getLatestLedger, getLedgerEntries, getVersionInfo with per-call timeout, bounded retries with jitter, and ordered endpoint failover."
+context = "RPC failures must not corrupt ingestion (T-04)."
+objective = "A client the indexer can use without knowing about retries."
+scope = ["Endpoint list.", "Error classification (retryable, out-of-range, fatal).", "Unit tests with a fake server."]
+acceptance = ["Failover after N consecutive failures tested.", "Out-of-range startLedger mapped to a typed error used by gap detection."]
+technical = "No Nest imports. Log through an injected logger interface."
+
+[[issue]]
+id = "S-02"
+title = "packages/stellar: W address encode, decode and validation"
+milestone = 3
+priority = "P0"
+type = "feature"
+areas = ["stellar"]
+est = 0.5
+reqs = ["FR-05"]
+deps = ["F-03"]
+description = "Functions to derive and validate muxed contract addresses using SDK 17.3.0+ helpers, handling ids as bigint, with SEP-23 test vectors."
+context = "Destination generation is an offline pure function (ADR-0008)."
+objective = "Round-trip and invalid-input tests including id 0 and 2^64-1."
+scope = ["encodeWAddress(contractId, id).", "decodeWAddress(w).", "isValidWAddress.", "Vector tests from SEP-23."]
+acceptance = ["Round-trip property test passes.", "Invalid checksum and length rejected.", "Ids above 2^53 preserved exactly."]
+technical = "Pin @stellar/stellar-sdk >= 17.3.0 (VF-11)."
+
+[[issue]]
+id = "S-03"
+title = "packages/stellar: SAC event parser with recorded fixtures"
+milestone = 3
+priority = "P0"
+type = "feature"
+areas = ["stellar", "indexer"]
+est = 0.75
+reqs = ["FR-06", "FR-07"]
+deps = ["R-01", "S-02"]
+description = "Parse transfer and mint events into NormalizedTransfer (to, from, amount bigint, muxedId bigint or null), handling both the plain (i128) and muxed (map) value shapes."
+context = "Parser errors cause misattribution (T-01)."
+objective = "Deterministic parser tested against real captured events."
+scope = ["Topic and value decoding.", "Unknown shape returns an explicit Unrecognized result, never a guess.", "Fixtures from R-01 and R-02."]
+acceptance = ["Plain and muxed fixtures parse correctly.", "Amounts above i64::MAX parse exactly.", "Malformed XDR does not throw unhandled errors."]
+technical = "Return a discriminated union; do not use number for amounts."
+
+[[issue]]
+id = "S-04"
+title = "packages/stellar: network configuration and SAC asset helpers"
+milestone = 3
+priority = "P1"
+type = "feature"
+areas = ["stellar"]
+est = 0.5
+reqs = ["FR-04"]
+deps = ["S-01"]
+description = "Network presets (passphrase, default RPC), derive a SAC contract id from code and issuer, validate that a contract id is a SAC for the claimed asset."
+context = "Asset registration rejects non-SAC tokens (TR-05)."
+objective = "registerable-asset check usable by the API."
+scope = ["Testnet and mainnet presets.", "SAC id derivation.", "Validation via ledger entries."]
+acceptance = ["Derived id matches a deployed SAC in a testnet test.", "Non-SAC contract is rejected."]
+technical = "Use SDK Asset.contractId(passphrase)."
+
+[[issue]]
+id = "S-05"
+title = "packages/stellar: vault verification via ledger entry (wasm hash allow-list)"
+milestone = 3
+priority = "P1"
+type = "feature"
+areas = ["stellar", "smart-contracts"]
+est = 0.5
+reqs = ["FR-03"]
+deps = ["S-01", "C-05"]
+description = "Read a contract instance ledger entry, extract the wasm hash, compare with an allow-list."
+context = "Threat T-15."
+objective = "Registration refuses unknown code unless explicitly allowed in dev."
+scope = ["Hash extraction.", "Allow-list parsing.", "Tests with the deployed testnet vault."]
+acceptance = ["Known hash accepted, unknown rejected.", "Dev override logs a warning."]
+technical = "Hashes come from the reproducible build output."

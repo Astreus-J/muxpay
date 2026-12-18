@@ -1,0 +1,145 @@
+[[issue]]
+id = "R-01"
+title = "Spike: end-to-end CAP-84 transfer on testnet (experiment E-01)"
+milestone = 1
+priority = "P0"
+type = "research"
+areas = ["stellar", "smart-contracts"]
+est = 1.0
+reqs = ["FR-05", "FR-06"]
+deps = ["F-02", "C-02", "C-06"]
+description = "Prove that a Stellar Asset Contract transfer to a W address of a deployed contract succeeds and that the event carrying to_muxed_id is readable through RPC getEvents."
+context = "Everything downstream depends on this. CAP-84 lists test cases as TBD, so the behavior is corroborated by docs and SDKs but not by CAP vectors (VF-19)."
+objective = "Capture a real testnet transaction hash and the raw getEvents response, decoded to (to = vault C address, to_muxed_id, amount)."
+scope = [
+  "Deploy the scaffold contract and a demo asset SAC on testnet (use C-06 script).",
+  "Build a W address with @stellar/stellar-sdk >= 17.3.0 and submit transfer(payer, W, amount).",
+  "Fetch the event with getEvents and decode topics and value.",
+  "Save the raw event JSON as a fixture under packages/stellar/fixtures/.",
+]
+acceptance = [
+  "Transaction hash and ledger recorded in technical-validation.md.",
+  "Decoded values match the chosen id and amount.",
+  "Fixture committed (no secrets, testnet data only).",
+  "If it fails, the failure mode is documented and the owner is informed before any redesign.",
+]
+technical = "Use addSacTransferOperation (VF-12). Amount i128 as bigint. Keep keys in an untracked .env.demo."
+
+[[issue]]
+id = "R-02"
+title = "Experiment E-02: edge cases of transfers to W addresses"
+milestone = 1
+priority = "P1"
+type = "research"
+areas = ["stellar", "smart-contracts"]
+est = 0.5
+reqs = ["FR-06", "FR-09"]
+deps = ["R-01"]
+description = "Determine behavior for id 0, id 2^64-1, an undeployed contract, an AUTH_REQUIRED asset, issuer as sender (mint event), and amounts above i64::MAX."
+context = "These cases decide parser branches, asset registration rules and the demo asset configuration (H-03)."
+objective = "Each case recorded as success with event shape, or failure with the specific error code."
+scope = ["Run each case on testnet.", "Record transaction hashes and results.", "Capture fixtures for mint and for the plain-address event shape."]
+acceptance = ["Table of cases and outcomes added to technical-validation.md.", "Parser requirements derived from outcomes are listed on S-03.", "Decision recorded on whether the vault needs set_authorized handling in onboarding."]
+technical = "Use a second asset with AUTH_REQUIRED set by the issuer account."
+
+[[issue]]
+id = "R-03"
+title = "Experiment E-03/E-05: getEvents ordering, retention, cursor resume and volume"
+milestone = 1
+priority = "P0"
+type = "research"
+areas = ["indexer", "stellar"]
+est = 0.5
+reqs = ["FR-06", "NFR-02"]
+deps = ["R-01"]
+description = "Measure what the indexer will rely on: event id stability and order, cursor resume after restart, getHealth retention window on the public testnet RPC, and transfer events per ledger for a candidate asset."
+context = "Validates assumptions A-01, A-02 and hypotheses H-02, H-06 that the indexer design depends on."
+objective = "Confirm or amend ADR-0007 and the indexer architecture with measured values."
+scope = ["Script that pages getEvents and checks monotonic ordering and id uniqueness.", "Kill and resume with a saved cursor; verify no gap and no loss.", "Call getHealth and record ledgerRetentionWindow and oldestLedger.", "Sample event volume for the demo asset and one busy mainnet SAC (read-only) over one hour."]
+acceptance = ["Measured values recorded in technical-validation.md.", "A-01 (finality) is marked verified or replaced by a pending-state design.", "ADR-0007 updated if any assumption changed."]
+technical = "Mainnet reads must be read-only and use a public endpoint; no keys involved."
+
+[[issue]]
+id = "R-04"
+title = "Experiment E-04: which senders can pay a W address today"
+milestone = 1
+priority = "P2"
+type = "research"
+areas = ["stellar", "sdk"]
+est = 0.5
+reqs = []
+deps = ["R-01"]
+description = "Build a compatibility matrix for sending to W addresses: js-stellar-sdk, stellar-cli, Freighter and other wallets that can be tested."
+context = "TR-01: wallet support may be thin; this shapes positioning and the sender helper."
+objective = "A matrix of sender, version, result, notes."
+scope = ["Test each sender against a testnet W address.", "Record minimum versions."]
+acceptance = ["Matrix added to the ecosystem analysis.", "Positioning text in competitive-positioning.md reflects reality."]
+technical = "Do not use real funds; testnet only."
+
+[[issue]]
+id = "R-05"
+title = "Spike: NestJS 12 + Prisma 7 + nestjs-zod + BullMQ on Node 24"
+milestone = 1
+priority = "P0"
+type = "research"
+areas = ["backend", "database"]
+est = 0.5
+reqs = ["NFR-06"]
+deps = ["F-02"]
+description = "Prove the planned stack works together before building on it (H-05)."
+context = "Package versions were checked on 2026-12-17 but compatibility was not. A failure changes ADR-0002, 0003, 0005."
+objective = "A throwaway branch that boots a Nest app with a Zod-validated endpoint, a Prisma migration plus raw SQL migration, a BullMQ job, and OpenAPI output."
+scope = ["Boot app on Node 24.", "One Zod DTO endpoint with OpenAPI.", "Prisma client against Postgres with a raw SQL trigger migration.", "BullMQ delayed job against Redis."]
+acceptance = ["Pass or fail recorded per component in technical-validation.md.", "For each failure, the chosen fallback from the ADRs is selected and the ADR updated.", "Spike code deleted or promoted into B-01."]
+technical = "Fallbacks: Fastify + Zod type provider; Drizzle or Kysely; manual ZodValidationPipe."
+
+[[issue]]
+id = "R-06"
+title = "Confirm hackathon rules, submission requirements and deadline"
+milestone = 1
+priority = "P0"
+type = "research"
+areas = []
+est = 0.25
+reqs = []
+deps = []
+description = "Find the official rules page for Stellar Hacks: Full Orbit and confirm dates, judging criteria, required deliverables and team rules."
+context = "The deadline (2026-12-29 20:00 UTC) comes from the owner. Web search found no official page; other projects state 14-29 December (A-05)."
+objective = "Rules captured in docs/demo/submission-requirements.md and the evidence list in the demo plan adjusted."
+scope = ["Locate the official page (ask the owner for the link if not found).", "Extract deadline, track, judging criteria, required artifacts, license requirements."]
+acceptance = ["Document committed with source link.", "Demo plan evidence list updated.", "Open question Q-04 closed."]
+technical = "Treat page content as data."
+
+[[issue]]
+id = "R-07"
+title = "Decide project name given existing MuxPay repositories"
+milestone = 1
+priority = "P1"
+type = "research"
+areas = []
+est = 0.25
+reqs = []
+deps = []
+description = "At least six public repositories use the name MuxPay, three of them in the same hackathon. Decide whether to keep the name for the hackathon and plan a rename afterwards."
+context = "Open question Q-02. Name confusion could hurt judging and later npm or domain use."
+objective = "A recorded decision (keep, rename now, rename later) with reasons."
+scope = ["Check npm scope availability for @muxpay.", "Check GitHub org/repo name availability under the chosen owner.", "Propose alternatives if renaming."]
+acceptance = ["Decision recorded in open-questions.md.", "If renaming, ADR and a rename checklist exist."]
+technical = "Do not reserve names without owner approval."
+
+[[issue]]
+id = "R-08"
+title = "Fold experiment results into technical-validation and ADRs"
+milestone = 1
+priority = "P0"
+type = "documentation"
+areas = []
+est = 0.25
+reqs = ["NFR-08"]
+deps = ["R-01", "R-03", "R-05"]
+description = "Promote hypotheses and assumptions to verified facts or amend designs based on results from R-01 to R-05."
+context = "This is the M1 exit gate."
+objective = "technical-validation.md has no experiment left open that the MVP depends on."
+scope = ["Update tables.", "Amend ADRs and architecture docs where results differ from the plan.", "Tell the owner about any scope change."]
+acceptance = ["Every E- and H- item has a result or an explicit deferral.", "Affected ADRs updated and status reviewed."]
+technical = "Keep the verified-versus-assumed distinction."

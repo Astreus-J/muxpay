@@ -1,0 +1,254 @@
+[[issue]]
+id = "W-01"
+title = "Webhook event catalog and payload schemas"
+milestone = 6
+priority = "P0"
+type = "feature"
+areas = ["webhooks", "backend"]
+est = 0.5
+reqs = ["FR-13"]
+deps = ["B-01"]
+description = "Zod schemas for payment.confirmed, payment.unattributed, reconciliation.mismatch and the envelope with api_version."
+context = "ADR-0012."
+objective = "One schema shared by API, worker and SDK."
+scope = ["Schemas in packages/shared.", "Fixtures."]
+acceptance = ["Round-trip parse tests.", "Unknown event types are rejected by the SDK helper with a clear error."]
+technical = "New fields must be additive."
+
+[[issue]]
+id = "W-02"
+title = "Webhook endpoint registration API and secret generation"
+milestone = 6
+priority = "P0"
+type = "feature"
+areas = ["webhooks", "backend"]
+est = 0.5
+reqs = ["FR-13", "NFR-01"]
+deps = ["B-03", "W-01"]
+description = "Create, list and disable endpoints; generate whsec_ secret shown once; store it encrypted with the application key."
+context = "webhook-security.md."
+objective = "Tenants manage endpoints through the API."
+scope = ["Endpoints.", "AES-256-GCM with key id.", "URL validation (https)."]
+acceptance = ["Secret returned only on creation.", "Plain secret never in logs or database."]
+technical = "Encrypt with versioned keys so rotation is possible."
+
+[[issue]]
+id = "W-03"
+title = "Outbox and fan-out inside the payment transaction"
+milestone = 6
+priority = "P0"
+type = "feature"
+areas = ["webhooks", "indexer", "database"]
+est = 0.75
+reqs = ["FR-13", "FR-14"]
+deps = ["W-02", "I-03"]
+description = "Insert webhook_events with a dedupe key and one webhook_deliveries row per subscribed endpoint in the same transaction as the payment."
+context = "Transactional outbox (ADR-0004)."
+objective = "A payment committed implies its notification is queued, and replays do not duplicate events."
+scope = ["Dedupe key payment.confirmed:{payment_id}.", "Fan-out query."]
+acceptance = ["Replay creates no extra events or deliveries.", "Crash before commit creates none."]
+technical = "Endpoints created later do not receive past events."
+
+[[issue]]
+id = "W-04"
+title = "Webhook signing and verification with shared test vectors"
+milestone = 6
+priority = "P0"
+type = "security"
+areas = ["webhooks", "sdk"]
+est = 0.5
+reqs = ["FR-13", "NFR-01"]
+deps = ["W-01"]
+description = "HMAC-SHA256 signer and verifier (timestamp tolerance, constant-time compare, multiple v1 values) with published test vectors used by both API and SDK tests."
+context = "T-06."
+objective = "One implementation of the algorithm, many consumers."
+scope = ["Signer in packages/shared.", "Verifier used by the SDK.", "Vectors file."]
+acceptance = ["Tampered body, wrong secret and old timestamp are rejected.", "Vectors pass in both signer and verifier tests."]
+technical = "Raw body bytes only."
+
+[[issue]]
+id = "W-05"
+title = "Delivery worker: BullMQ scheduling, retry schedule, SSRF guard"
+milestone = 6
+priority = "P0"
+type = "feature"
+areas = ["webhooks", "backend"]
+est = 1.0
+reqs = ["FR-13"]
+deps = ["W-03", "W-04", "F-06"]
+description = "Worker claims due deliveries, performs signed POSTs with timeouts, records attempts, schedules the next retry per ADR-0012, and re-enqueues due deliveries from Postgres on startup."
+context = "ADR-0004 and ADR-0012; threat T-11."
+objective = "Reliable at-least-once delivery that survives Redis loss."
+scope = ["Schedule and jitter.", "Private-address blocking at delivery time.", "410 disables endpoint.", "Reconciler."]
+acceptance = ["Fake clock test covers the full schedule.", "Requests to private and loopback addresses are refused.", "Killing Redis then restarting delivers pending items."]
+technical = "No redirects; 10 s timeout; response capped."
+
+[[issue]]
+id = "W-06"
+title = "Delivery log API"
+milestone = 6
+priority = "P1"
+type = "feature"
+areas = ["webhooks", "backend"]
+est = 0.5
+reqs = ["FR-13"]
+deps = ["W-05"]
+description = "GET /webhook-deliveries with attempts, filterable by endpoint and status."
+context = "Tenants debug failed deliveries."
+objective = "Visibility into delivery state."
+scope = ["Endpoint and pagination."]
+acceptance = ["Foreign tenants cannot read deliveries.", "Attempts listed with status and duration."]
+technical = "Hide response bodies."
+
+[[issue]]
+id = "W-07"
+title = "Manual redelivery of an event"
+milestone = 8
+priority = "P2"
+type = "feature"
+areas = ["webhooks"]
+est = 0.5
+reqs = []
+deps = ["W-06"]
+description = "Endpoint to queue a new delivery attempt for a failed or past event."
+context = "Post-MVP."
+objective = "Recover from receiver outages."
+scope = ["Endpoint."]
+acceptance = ["Redelivery keeps the same event id."]
+technical = "Rate limit."
+
+[[issue]]
+id = "W-08"
+title = "Webhook secret rotation with dual signing window"
+milestone = 8
+priority = "P2"
+type = "security"
+areas = ["webhooks"]
+est = 0.5
+reqs = []
+deps = ["W-05"]
+description = "Rotate endpoint secrets and send two v1 signatures during the overlap."
+context = "webhook-security.md."
+objective = "Rotation without downtime."
+scope = ["API and signer support."]
+acceptance = ["Both old and new secrets verify during the window."]
+technical = "Overlap length configurable."
+
+[[issue]]
+id = "K-01"
+title = "SDK package scaffold, build output and typed errors"
+milestone = 6
+priority = "P0"
+type = "feature"
+areas = ["sdk"]
+est = 0.5
+reqs = ["FR-12"]
+deps = ["F-03", "W-01"]
+description = "packages/sdk with ESM and CJS builds, exports map, error hierarchy and shared types."
+context = "ADR-0009, sdk-architecture.md."
+objective = "A consumable package from the workspace."
+scope = ["Build config.", "MuxPayError classes.", "Type re-exports."]
+acceptance = ["A sample ESM and a sample CJS script import the package.", "No runtime dependencies."]
+technical = "Native fetch only."
+
+[[issue]]
+id = "K-02"
+title = "SDK client core: auth, retries, timeouts, idempotency keys"
+milestone = 6
+priority = "P0"
+type = "feature"
+areas = ["sdk"]
+est = 0.5
+reqs = ["FR-12", "FR-14"]
+deps = ["K-01"]
+description = "HTTP layer with bearer auth, request ids, retry with backoff and Retry-After, generated Idempotency-Key reused across retries."
+context = "sdk-architecture.md."
+objective = "Safe by default client."
+scope = ["Retry policy.", "Error mapping from problem+json.", "Browser warning."]
+acceptance = ["Retries reuse the same idempotency key (test).", "4xx other than 429 are not retried."]
+technical = "Injectable fetch for tests."
+
+[[issue]]
+id = "K-03"
+title = "SDK resources: customers, vaults, assets, destinations, webhook endpoints"
+milestone = 6
+priority = "P0"
+type = "feature"
+areas = ["sdk"]
+est = 0.5
+reqs = ["FR-12"]
+deps = ["K-02", "B-06"]
+description = "Typed resource clients for the P0 endpoints."
+context = "API draft."
+objective = "Create customers and destinations from code."
+scope = ["Resource classes.", "Types from shared schemas."]
+acceptance = ["Each method has a mocked-fetch test.", "destinations.create returns wAddress."]
+technical = "Amounts and ids are strings."
+
+[[issue]]
+id = "K-04"
+title = "SDK payments and balances with async-iterator pagination"
+milestone = 6
+priority = "P0"
+type = "feature"
+areas = ["sdk"]
+est = 0.5
+reqs = ["FR-12"]
+deps = ["K-02", "B-07"]
+description = "payments.list as an async iterable with page(), payments.get and customers.balances."
+context = "Core demo step: query history through the SDK."
+objective = "Retrieve a customer's payment history in three lines."
+scope = ["Iterator.", "Filter types."]
+acceptance = ["Iterator stops when nextCursor is null.", "Filters map to query parameters (tests)."]
+technical = "Keep memory bounded."
+
+[[issue]]
+id = "K-05"
+title = "SDK contract tests against a running API"
+milestone = 6
+priority = "P1"
+type = "feature"
+areas = ["sdk", "backend"]
+est = 0.5
+reqs = ["NFR-07"]
+deps = ["K-04", "B-09"]
+description = "CI job that starts the API and runs the SDK against it; OpenAPI snapshot test guards drift."
+context = "Prevents SDK and API divergence."
+objective = "SDK breaks CI when the API contract changes unexpectedly."
+scope = ["Test harness.", "CI job."]
+acceptance = ["Changing a response field name fails the job."]
+technical = "Use the integration harness from QA-02."
+
+[[issue]]
+id = "K-06"
+title = "SDK documentation, quickstart and examples"
+milestone = 6
+priority = "P1"
+type = "documentation"
+areas = ["sdk"]
+est = 0.5
+reqs = ["NFR-05"]
+deps = ["K-04", "W-04"]
+description = "README quickstart (15 minutes), per-resource examples, webhook receiver example."
+context = "Developer-first positioning."
+objective = "A newcomer reproduces the quickstart."
+scope = ["Docs and runnable examples."]
+acceptance = ["A fresh checkout follows the quickstart without undocumented steps (verified once by someone who did not write it)."]
+technical = "No real keys in examples."
+
+[[issue]]
+id = "K-07"
+title = "Sender helper: build an unsigned SAC transfer to a W address"
+milestone = 6
+priority = "P1"
+type = "feature"
+areas = ["sdk", "stellar"]
+est = 0.5
+reqs = ["FR-12"]
+deps = ["K-01", "S-02"]
+description = "@muxpay/sdk/stellar subpath wrapping addSacTransferOperation to produce unsigned XDR."
+context = "TR-01: makes it easy for programmatic payers to pay."
+objective = "Payers can send with a few lines and their own signing."
+scope = ["Helper and example."]
+acceptance = ["Produces a valid transaction on testnet when signed by the caller (testnet test).", "The helper never accepts or stores secret keys."]
+technical = "Peer dependency @stellar/stellar-sdk >= 17.3.0."

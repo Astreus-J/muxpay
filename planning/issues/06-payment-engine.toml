@@ -1,0 +1,135 @@
+[[issue]]
+id = "P-01"
+title = "Subledger schema: accounts, journals, postings with immutability and balance constraints"
+milestone = 4
+priority = "P0"
+type = "feature"
+areas = ["database", "backend"]
+est = 1.0
+reqs = ["FR-10"]
+deps = ["B-02"]
+description = "Tables and SQL triggers from database-design.md: SUM(amount)=0 per journal via a deferred constraint, append-only triggers on journals and postings."
+context = "ADR-0015, T-08."
+objective = "The database itself rejects unbalanced or mutated ledger rows."
+scope = ["Migration with triggers.", "Account bootstrap per customer, vault and asset."]
+acceptance = ["Unbalanced journal fails at commit.", "UPDATE and DELETE on postings fail.", "Accounts unique per type, vault, customer, asset."]
+technical = "NULLS NOT DISTINCT uniqueness; Prisma cannot model this, keep SQL."
+
+[[issue]]
+id = "P-02"
+title = "Journal posting service: balanced, idempotent payment postings"
+milestone = 4
+priority = "P0"
+type = "feature"
+areas = ["backend", "database"]
+est = 0.75
+reqs = ["FR-10", "FR-14"]
+deps = ["P-01"]
+description = "Service that posts the journal for a payment (VAULT_HOLDINGS debit, CUSTOMER or UNATTRIBUTED credit) inside the caller's transaction, with UNIQUE(kind, payment_id)."
+context = "Called by the matcher inside the page transaction."
+objective = "Exactly one journal per payment under any replay."
+scope = ["Post for confirmed and unattributed.", "Account get-or-create.", "Balance query helpers."]
+acceptance = ["Posting twice for the same payment inserts nothing the second time.", "Amounts up to i128::MAX are handled exactly."]
+technical = "Use the same transaction handle as the indexer."
+
+[[issue]]
+id = "P-03"
+title = "Payment status model and transitions"
+milestone = 5
+priority = "P1"
+type = "feature"
+areas = ["backend"]
+est = 0.5
+reqs = ["FR-09"]
+deps = ["I-03"]
+description = "Implement confirmed, unattributed, reversed with a guarded transition function and DB check constraints."
+context = "ADR-0015 and database-design."
+objective = "Illegal states are unrepresentable."
+scope = ["Transition rules.", "CHECK constraints for customer presence."]
+acceptance = ["Invalid transitions rejected in tests.", "confirmed without customer fails at the database."]
+technical = "Only unattributed to confirmed (P3 manual assignment) and any to reversed (P2) are allowed later."
+
+[[issue]]
+id = "P-04"
+title = "Reconciliation service: vault on-chain balance versus subledger"
+milestone = 5
+priority = "P1"
+type = "feature"
+areas = ["backend", "stellar"]
+est = 0.75
+reqs = ["FR-15"]
+deps = ["P-02", "S-01", "I-09"]
+description = "Read the vault's balance of an asset on chain, compare with VAULT_HOLDINGS, include the indexed ledger, and return matched or a delta with candidate causes."
+context = "UC-06; threat T-03 and T-08."
+objective = "A tenant can prove or disprove that the books match the chain."
+scope = ["Balance read via ledger entry or simulated balance call (TR-07).", "Lag-aware comparison.", "POST /reconciliations and webhook reconciliation.mismatch."]
+acceptance = ["Matched case and three mismatch causes (unindexed ledger, unattributed, clawback) tested.", "Result includes the indexed ledger and chain ledger used."]
+technical = "Compare at a consistent ledger when possible; document tolerance for in-flight ledgers."
+
+[[issue]]
+id = "P-05"
+title = "Manual reversal and adjustment journals"
+milestone = 8
+priority = "P2"
+type = "feature"
+areas = ["backend", "database"]
+est = 0.5
+reqs = ["FR-19"]
+deps = ["P-03"]
+description = "Compensating journals for manual corrections with an audit entry and payment.reversed webhook."
+context = "Post-MVP."
+objective = "Corrections without editing history."
+scope = ["Admin endpoint.", "Journal kinds reversal and adjustment."]
+acceptance = ["History stays intact; balances change by the compensating amount."]
+technical = "Requires audit log (B-11)."
+
+[[issue]]
+id = "P-06"
+title = "Payment requests with expected amounts (paid, partial, overpaid)"
+milestone = 8
+priority = "P2"
+type = "feature"
+areas = ["backend"]
+est = 1.0
+reqs = ["FR-18"]
+deps = ["P-03"]
+description = "Optional expected amount on a destination or request and derived settlement state."
+context = "UC-07."
+objective = "Design after the MVP."
+scope = ["Spec only."]
+acceptance = ["Not scheduled for the hackathon."]
+technical = "Competing projects offer this; decide if it is worth copying."
+
+[[issue]]
+id = "P-07"
+title = "Manual assignment of an unattributed payment"
+milestone = 8
+priority = "P3"
+type = "feature"
+areas = ["backend"]
+est = 0.5
+reqs = []
+deps = ["P-05"]
+description = "Assign an unattributed payment to a customer with a compensating journal."
+context = "Future."
+objective = "Resolve unknown ids."
+scope = ["Spec only."]
+acceptance = ["Not scheduled for the hackathon."]
+technical = "Needs reason and audit."
+
+[[issue]]
+id = "P-08"
+title = "Classic M address and memo deposits through the same pipeline (experiment E-06)"
+milestone = 8
+priority = "P3"
+type = "research"
+areas = ["indexer", "stellar"]
+est = 1.0
+reqs = ["FR-20"]
+deps = ["I-03"]
+description = "Verify the event shape for classic payments to M addresses and memos (CAP-67) and extend the matcher."
+context = "H-04."
+objective = "Second wave after the MVP."
+scope = ["Capture sample events; design change."]
+acceptance = ["Not scheduled for the hackathon."]
+technical = "Event value carries the memo or muxed id in to_muxed_id."

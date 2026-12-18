@@ -1,0 +1,186 @@
+[[issue]]
+id = "DM-01"
+title = "Demo scenario scripts: setup and run (three customers, three payments)"
+milestone = 7
+priority = "P0"
+type = "feature"
+areas = ["devops", "sdk"]
+est = 1.0
+reqs = ["NFR-05"]
+deps = ["C-05", "C-06", "B-06", "B-07", "K-04", "I-05"]
+description = "Scripts that seed the demo tenant, register vault and asset, create customers and destinations through the SDK, send three testnet transfers, and print the resulting records."
+context = "docs/demo/demo-plan.md."
+objective = "The scenario runs end to end from a clean checkout following the runbook."
+scope = ["scripts/demo/setup and scripts/demo/run.", "Printed evidence summary.", "Uses only testnet keys from .env.demo."]
+acceptance = ["Run from clean state produces three confirmed payments attributed to the right customers.", "Re-running does not duplicate records."]
+technical = "Payer signs with its own testnet key inside the script; the SDK sender helper builds the transaction."
+
+[[issue]]
+id = "DM-02"
+title = "Local webhook receiver for the demo with signature verification"
+milestone = 7
+priority = "P0"
+type = "feature"
+areas = ["webhooks", "sdk"]
+est = 0.5
+reqs = ["FR-13"]
+deps = ["W-05", "W-04"]
+description = "Small HTTP server that verifies signatures with the SDK helper and prints accepted and rejected events."
+context = "Demo step 10."
+objective = "Visible proof of signed delivery and rejection of tampering."
+scope = ["Receiver.", "Tamper switch for the demo."]
+acceptance = ["Valid deliveries accepted, tampered ones rejected in the printed output."]
+technical = "Binds to localhost; demo-only flag allows private target in the worker."
+
+[[issue]]
+id = "DM-03"
+title = "Resilience beats: kill and restart indexer, replay a range, second tenant isolation"
+milestone = 7
+priority = "P0"
+type = "feature"
+areas = ["devops", "indexer"]
+est = 0.5
+reqs = ["FR-14", "NFR-02"]
+deps = ["DM-01", "I-05"]
+description = "Scripts that demonstrate zero duplicates after restart and replay, unattributed transfers, and cross-tenant 404."
+context = "Differentiation against vault-only projects."
+objective = "Evidence of the reliability claims."
+scope = ["Row count snapshots before and after.", "Unattributed sends to plain C and unissued id.", "Second tenant request."]
+acceptance = ["Counts identical before and after replay.", "Two unattributed payments recorded.", "Second tenant receives 404."]
+technical = "Use database count queries in the script output."
+
+[[issue]]
+id = "DM-04"
+title = "Evidence capture: recording, screenshots, explorer links, test report"
+milestone = 7
+priority = "P0"
+type = "documentation"
+areas = []
+est = 0.5
+reqs = []
+deps = ["DM-03", "QA-03"]
+description = "Collect the evidence list from the demo plan in docs/demo/evidence/."
+context = "Submission requirements (R-06)."
+objective = "A complete evidence package."
+scope = ["Terminal recording.", "Explorer links.", "Screenshots.", "Test output."]
+acceptance = ["Every item in the demo plan evidence list exists and contains no secrets."]
+technical = "Review recordings for leaked keys before publishing."
+
+[[issue]]
+id = "DM-05"
+title = "Terminal live feed (fallback if the dashboard is cut)"
+milestone = 7
+priority = "P1"
+type = "feature"
+areas = ["sdk", "devops"]
+est = 0.25
+reqs = ["FR-16"]
+deps = ["K-04"]
+description = "CLI that tails payments through the SDK and prints them as they arrive."
+context = "Cheaper alternative to the dashboard."
+objective = "Live visuals for the recording without a UI."
+scope = ["CLI script."]
+acceptance = ["New payments appear within seconds of indexing."]
+technical = "Polling the payments API."
+
+[[issue]]
+id = "D-01"
+title = "Dashboard scaffold (React, TypeScript, Tailwind, Vite)"
+milestone = 7
+priority = "P1"
+type = "feature"
+areas = ["dashboard"]
+est = 0.5
+reqs = ["FR-16"]
+deps = ["B-09"]
+description = "apps/dashboard with routing, API client generated from the SDK types, base layout."
+context = "Gate decision on 2026-12-24 (mvp-scope)."
+objective = "Empty but running dashboard."
+scope = ["Vite app.", "Tailwind.", "Uses the SDK for data access."]
+acceptance = ["Builds in CI.", "No secret keys bundled; user pastes a read-scoped key."]
+technical = "Only start if the P0 API is done at the gate."
+
+[[issue]]
+id = "D-02"
+title = "Dashboard authentication with a pasted read-only API key"
+milestone = 7
+priority = "P1"
+type = "feature"
+areas = ["dashboard"]
+est = 0.25
+reqs = ["FR-16"]
+deps = ["D-01"]
+description = "Key entry screen storing the key in memory (not localStorage) and attaching it to requests."
+context = "MVP has no user login."
+objective = "Access without server-side sessions."
+scope = ["Key input.", "Logout clears memory."]
+acceptance = ["Refreshing the page requires re-entering the key.", "A write-scoped key triggers a warning."]
+technical = "Document that this is demo-grade."
+
+[[issue]]
+id = "D-03"
+title = "Dashboard overview and live payment feed"
+milestone = 7
+priority = "P1"
+type = "feature"
+areas = ["dashboard"]
+est = 0.75
+reqs = ["FR-16"]
+deps = ["D-02", "B-07"]
+description = "Overview cards (payments, unattributed, indexer lag) and a polling feed of incoming payments."
+context = "Most visible element in the recording."
+objective = "Payments appear live during the demo."
+scope = ["Feed with status badges and explorer links.", "Lag indicator."]
+acceptance = ["A new payment appears without manual refresh within the poll interval."]
+technical = "Poll every 2 to 3 seconds; back off when hidden."
+
+[[issue]]
+id = "D-04"
+title = "Dashboard customers list and detail"
+milestone = 8
+priority = "P2"
+type = "feature"
+areas = ["dashboard"]
+est = 0.5
+reqs = ["FR-16"]
+deps = ["D-03"]
+description = "Customers with destinations, balances and payment history."
+context = "Post-gate scope."
+objective = "Customer-centric view."
+scope = ["List and detail pages."]
+acceptance = ["Shows balances equal to the API."]
+technical = "Reuse SDK."
+
+[[issue]]
+id = "D-05"
+title = "Dashboard payment detail with chain evidence"
+milestone = 8
+priority = "P2"
+type = "feature"
+areas = ["dashboard"]
+est = 0.5
+reqs = ["FR-16"]
+deps = ["D-03"]
+description = "Payment page showing tx hash, ledger, event id, journal postings and explorer link."
+context = "Auditability."
+objective = "One click from payment to proof."
+scope = ["Detail page."]
+acceptance = ["All evidence fields visible."]
+technical = "Needs a postings read endpoint (small addition to B-07)."
+
+[[issue]]
+id = "D-06"
+title = "Dashboard integration settings (webhooks and API keys)"
+milestone = 8
+priority = "P2"
+type = "feature"
+areas = ["dashboard"]
+est = 0.5
+reqs = ["FR-16"]
+deps = ["D-03", "B-11"]
+description = "Manage webhook endpoints and API keys from the UI."
+context = "Post-MVP."
+objective = "Self-service integration."
+scope = ["Settings pages."]
+acceptance = ["Secrets displayed once only."]
+technical = "Requires admin scope."

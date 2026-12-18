@@ -1,0 +1,103 @@
+# Label set for the MuxPay repository. Applied by scripts/planning/github_planning.py (needs authorization).
+# Priority labels map: P0 = critical, P1 = high, P2 = medium, P3 = low.
+
+[[label]]
+name = "type: feature"
+color = "1d76db"
+description = "New capability"
+[[label]]
+name = "type: bug"
+color = "d73a4a"
+description = "Something is broken"
+[[label]]
+name = "type: documentation"
+color = "0075ca"
+description = "Docs only"
+[[label]]
+name = "type: research"
+color = "5319e7"
+description = "Investigation or experiment"
+[[label]]
+name = "type: infrastructure"
+color = "bfd4f2"
+description = "Tooling, CI, environment"
+[[label]]
+name = "type: security"
+color = "b60205"
+description = "Security work"
+
+[[label]]
+name = "area: backend"
+color = "c2e0c6"
+description = "API, services, business logic"
+[[label]]
+name = "area: sdk"
+color = "c2e0c6"
+description = "TypeScript SDK"
+[[label]]
+name = "area: smart-contracts"
+color = "c2e0c6"
+description = "Soroban / Rust"
+[[label]]
+name = "area: indexer"
+color = "c2e0c6"
+description = "Event ingestion"
+[[label]]
+name = "area: dashboard"
+color = "c2e0c6"
+description = "React dashboard"
+[[label]]
+name = "area: database"
+color = "c2e0c6"
+description = "Schema, migrations, ledger"
+[[label]]
+name = "area: devops"
+color = "c2e0c6"
+description = "CI/CD, Docker, deployment"
+[[label]]
+name = "area: stellar"
+color = "c2e0c6"
+description = "Stellar integration library"
+[[label]]
+name = "area: webhooks"
+color = "c2e0c6"
+description = "Webhook pipeline"
+
+[[label]]
+name = "priority: critical"
+color = "b60205"
+description = "P0 essential for the MVP"
+[[label]]
+name = "priority: high"
+color = "d93f0b"
+description = "P1 important for the MVP"
+[[label]]
+name = "priority: medium"
+color = "fbca04"
+description = "P2 post-MVP"
+[[label]]
+name = "priority: low"
+color = "0e8a16"
+description = "P3 future"
+
+[[label]]
+name = "status: blocked"
+color = "000000"
+description = "Waiting on something"
+[[label]]
+name = "status: needs-review"
+color = "ededed"
+description = "Ready for review"
+
+[[label]]
+name = "good first issue"
+color = "7057ff"
+description = "Good for newcomers"
+[[label]]
+name = "hackathon-mvp"
+color = "ff7619"
+description = "Part of the hackathon MVP"
+[[label]]
+name = "breaking-change"
+color = "e11d21"
+description = "Changes a public contract"

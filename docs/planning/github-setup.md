@@ -1,0 +1,70 @@
+# GitHub Setup
+
+Status: **prepared locally; nothing has been created on GitHub.** The authenticated account, available organizations, and name conflicts were inspected on 2026-12-17; the owner has not chosen where the repository goes (Q-01).
+
+## What was verified
+
+| Check | Result |
+|---|---|
+| `gh` authentication | Logged in as a **user account** (the login differs from the local git identity), with scopes `repo`, `workflow`, `read:org`, `gist` |
+| `project` scope | **Absent**: creating a Projects board requires `gh auth refresh -s project` by the owner |
+| Organizations (admin role) | Several, including one used by a sibling project in the same working tree |
+| Repository named `muxpay` under the user account | Does not exist |
+| Repository named `muxpay` under the sibling project's organization | Does not exist |
+| Public repositories named `muxpay` elsewhere | At least six (see ecosystem analysis, Q-02) |
+
+## Decisions the owner must make before publishing
+
+1. **Owner**: personal account or organization (Q-01). Local `git` identity and the GitHub login differ; commits will carry the local identity.
+2. **Visibility**: public (as suggested) or private until the hackathon submission.
+3. **Name**: keep `muxpay` or rename (Q-02).
+4. **Branch model**: `main` only (ADR-0014) or `main` + `develop`.
+
+## Publish procedure (after approval)
+
+```bash
+# 1. create (owner and visibility confirmed by the owner)
+gh repo create <OWNER>/muxpay --public --description "Developer-first payment identification, indexing, and reconciliation infrastructure for Stellar." --source . --remote origin --push
+# 2. dry run, then apply labels, milestones and issues
+python3 scripts/planning/github_planning.py apply --repo <OWNER>/muxpay --dry-run
+python3 scripts/planning/github_planning.py apply --repo <OWNER>/muxpay --yes
+```
+
+The apply step is idempotent (issues matched by `[ID]` title prefix) and **reads back** labels, milestones and issue counts to verify. Verify the output; do not assume success.
+
+## Labels
+
+24 labels in `planning/labels.toml`: six `type:`, nine `area:` (the brief's seven plus `stellar` and `webhooks`, which fit no existing area), four `priority:` (P0 critical, P1 high, P2 medium, P3 low), two `status:`, plus `good first issue`, `hackathon-mvp`, `breaking-change`.
+
+## Milestones
+
+Nine, from `planning/milestones.toml`, with due dates inside the hackathon window (proposals, not commitments). They follow the brief's list with Webhooks folded into "API, Webhooks & SDK".
+
+## Issues
+
+101 issues, each with description, context, objective, scope checklist, acceptance criteria, technical considerations, dependencies (and downstream), priority, milestone, labels and Definition of Done. Dependencies are rendered as issue references after creation. GitHub's native "blocked by" relationship is **not** used automatically: its API was not verified in this environment, so references live in the issue body.
+
+## Project board (needs the `project` scope)
+
+Columns: Backlog, Ready, In progress, In review, Done. Fields: Priority, Milestone, Estimate, Track (A/B/C). Views: by milestone, by priority, blocked. Issue F-11 tracks this.
+
+## Branch protection recommendations (for `main`)
+
+- Require pull request before merging; at least 1 approval when there are two or more contributors (a solo maintainer may rely on required checks).
+- Require status checks: `docs-and-structure`, then `lint`, `typecheck`, `test`, `contracts` as they appear.
+- Require branches to be up to date; require conversation resolution.
+- Squash merge only; linear history.
+- Block force pushes and deletions; restrict who can push to `main`.
+- Require signed commits only if all contributors can sign.
+
+## Branching
+
+`main` plus short-lived `feature/*`, `fix/*`, `docs/*`, `refactor/*`, `chore/*` (ADR-0014). A `develop` branch is **not** recommended for a 12-day, one-to-two-builder effort: it adds a promotion step with no release train to justify it.
+
+## Conventional commits
+
+`type(scope): summary` as in [conventions](../development/conventions.md). PR titles are validated (F-09) because squash merges use the title.
+
+## Templates
+
+Pull request template, bug report, feature request and task templates are in `.github/`.

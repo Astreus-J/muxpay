@@ -1,0 +1,203 @@
+[[issue]]
+id = "QA-01"
+title = "Unit test suite for domain core (parser, matcher, journal, signing)"
+milestone = 8
+priority = "P0"
+type = "feature"
+areas = ["backend", "stellar"]
+est = 0.5
+reqs = ["NFR-07"]
+deps = ["S-03", "I-03", "P-02", "W-04"]
+description = "Close gaps in unit tests so each invariant in the architecture docs has a test that fails when it is broken."
+context = "Conventions define coverage by invariants."
+objective = "Invariant checklist complete."
+scope = ["Checklist file mapping invariants to tests.", "Missing tests added."]
+acceptance = ["Every invariant row links to a test file and name."]
+technical = "Review mutation-style: remove a constraint and see a test fail."
+
+[[issue]]
+id = "QA-02"
+title = "Integration test harness with Postgres and Redis containers"
+milestone = 4
+priority = "P0"
+type = "infrastructure"
+areas = ["devops", "backend"]
+est = 0.75
+reqs = ["NFR-07"]
+deps = ["F-05", "F-06", "B-02"]
+description = "Test harness that starts containers or uses CI services, runs migrations, resets state per test, and provides a fake RPC."
+context = "Needed by I-05 and tenant isolation tests."
+objective = "Fast, reliable integration tests locally and in CI."
+scope = ["Harness utilities.", "CI wiring."]
+acceptance = ["Integration suite runs in under a few minutes locally and in CI."]
+technical = "Prefer one container per run with per-test schemas or truncation."
+
+[[issue]]
+id = "QA-03"
+title = "Testnet integration test of the CAP-84 flow"
+milestone = 7
+priority = "P0"
+type = "feature"
+areas = ["stellar", "indexer"]
+est = 0.5
+reqs = ["NFR-07"]
+deps = ["I-03", "C-06", "S-03"]
+description = "Opt-in @testnet test: send a W transfer, run the indexer once, assert payment attribution."
+context = "Proves the real flow, not mocks."
+objective = "Repeatable evidence for the submission."
+scope = ["Test and manual workflow with secrets from GitHub environment."]
+acceptance = ["Passes against Stellar testnet.", "Skipped by default in CI."]
+technical = "Use unique ids per run to avoid collisions."
+
+[[issue]]
+id = "QA-04"
+title = "End-to-end automation of the demo scenario"
+milestone = 8
+priority = "P1"
+type = "feature"
+areas = ["devops"]
+est = 0.5
+reqs = ["NFR-07"]
+deps = ["DM-03"]
+description = "Automate the demo as an E2E test using compose and testnet."
+context = "Regression safety before the freeze."
+objective = "One command verifies the scenario."
+scope = ["Test wrapper."]
+acceptance = ["Passes twice in a row on a clean database."]
+technical = "Testnet flakiness: retry only at the network call level."
+
+[[issue]]
+id = "QA-05"
+title = "Threat model review and mitigation checklist"
+milestone = 8
+priority = "P1"
+type = "security"
+areas = []
+est = 0.5
+reqs = ["NFR-01"]
+deps = ["B-03", "W-05", "I-05"]
+description = "Walk every threat in threat-model.md; mark implemented, partial or accepted with evidence."
+context = "Security deliverable."
+objective = "Honest status per threat."
+scope = ["Update the table.", "Open issues for gaps."]
+acceptance = ["No threat left with unknown status; gaps have issues or an explicit acceptance."]
+technical = "Review code, not just docs."
+
+[[issue]]
+id = "QA-06"
+title = "Secret scanning in CI and pre-commit guidance"
+milestone = 2
+priority = "P1"
+type = "security"
+areas = ["devops"]
+est = 0.25
+reqs = ["NFR-01"]
+deps = ["F-07"]
+description = "Gitleaks (or equivalent) job on PRs and a documented local pre-commit option."
+context = "T-12."
+objective = "A committed key fails CI."
+scope = ["Workflow.", "Allow-list for test fixtures if needed."]
+acceptance = ["A planted fake key triggers a failure in a test PR."]
+technical = "Pin the action or run the binary from a verified release."
+
+[[issue]]
+id = "QA-07"
+title = "Indexer volume test with synthetic events"
+milestone = 8
+priority = "P2"
+type = "research"
+areas = ["indexer"]
+est = 0.5
+reqs = ["NFR-04"]
+deps = ["I-05"]
+description = "Feed thousands of events per ledger to the matcher and measure throughput and memory."
+context = "H-02."
+objective = "Know the limit of in-process matching."
+scope = ["Synthetic generator and report."]
+acceptance = ["Report with events per second and DB time."]
+technical = "Do not publish unmeasured claims."
+
+[[issue]]
+id = "QA-08"
+title = "Documentation review and link check"
+milestone = 8
+priority = "P1"
+type = "documentation"
+areas = []
+est = 0.5
+reqs = ["NFR-08"]
+deps = ["R-08"]
+description = "Review every document for accuracy against what was built; run scripts/check-docs.sh; fix status labels."
+context = "Do not advertise unfinished features as completed."
+objective = "Docs match reality at the freeze."
+scope = ["Status table in README.", "Link check."]
+acceptance = ["Check script passes.", "README status table verified feature by feature."]
+technical = "Have someone other than the author read the quickstart."
+
+[[issue]]
+id = "QA-09"
+title = "Security review of API key auth, tenant isolation and webhook code"
+milestone = 8
+priority = "P1"
+type = "security"
+areas = ["backend", "webhooks"]
+est = 0.5
+reqs = ["NFR-01"]
+deps = ["B-07", "W-05"]
+description = "Focused review with negative tests: cross-tenant on every resource, key timing behavior, SSRF cases, signature edge cases."
+context = "T-05, T-06, T-07, T-11."
+objective = "No known high-severity gaps at the freeze."
+scope = ["Checklist run.", "Fixes or issues."]
+acceptance = ["Findings listed with status; none high-severity open."]
+technical = "Use the code-review tooling available plus manual checks."
+
+[[issue]]
+id = "RL-01"
+title = "Submission package: README, video, links, evidence"
+milestone = 9
+priority = "P0"
+type = "documentation"
+areas = []
+est = 0.5
+reqs = []
+deps = ["DM-04", "R-06"]
+description = "Assemble everything the hackathon requires according to the rules found in R-06."
+context = "Deadline 2026-12-29 20:00 UTC; target submission before 12:00 UTC."
+objective = "Submission complete with margin."
+scope = ["Repo README final with a verified status table.", "Demo video.", "Submission form content."]
+acceptance = ["All required fields filled.", "Links work in a private window."]
+technical = "Submission is an outward-facing action: the owner submits."
+
+[[issue]]
+id = "RL-02"
+title = "Tag v0.1.0 and write the CHANGELOG entry"
+milestone = 9
+priority = "P1"
+type = "infrastructure"
+areas = ["devops"]
+est = 0.25
+reqs = []
+deps = ["RL-03"]
+description = "Annotated tag and changelog describing what works and what does not."
+context = "Honest status."
+objective = "A reproducible reference for the submission."
+scope = ["Changelog.", "Tag."]
+acceptance = ["Changelog lists limitations."]
+technical = "Tagging is a push: needs owner approval."
+
+[[issue]]
+id = "RL-03"
+title = "Feature freeze, full rehearsal from a clean checkout"
+milestone = 9
+priority = "P0"
+type = "research"
+areas = ["devops"]
+est = 0.5
+reqs = []
+deps = ["DM-04", "QA-03"]
+description = "At freeze, someone clones fresh and follows the runbook to completion, fixing only blockers."
+context = "Most demos fail on the last day."
+objective = "The documented path works."
+scope = ["Clean clone.", "Runbook.", "Bug-only fixes after the freeze."]
+acceptance = ["Scenario completes without undocumented steps.", "Freeze commit recorded."]
+technical = "Use a fresh Docker volume and fresh testnet accounts."

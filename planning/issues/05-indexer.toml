@@ -1,0 +1,169 @@
+[[issue]]
+id = "I-01"
+title = "Indexer poll loop with getEvents pagination"
+milestone = 4
+priority = "P0"
+type = "feature"
+areas = ["indexer"]
+est = 1.0
+reqs = ["FR-06"]
+deps = ["S-01", "S-03", "B-01"]
+description = "Long-running loop that requests events for registered SAC ids with transfer and mint topic filters, follows pagination, and sleeps with jitter when caught up."
+context = "Indexer architecture, ADR-0007."
+objective = "Events for registered assets flow into the processing step page by page."
+scope = ["Filter construction respecting the 5x5 limits.", "Cursor-based paging.", "Graceful shutdown.", "Config for interval, page limit and start ledger."]
+acceptance = ["Against a fake RPC the loop pages through a multi-page result in order.", "Shutdown finishes the current page before exiting."]
+technical = "Use limit 1000 pages. Refresh the vault set from the database each cycle."
+
+[[issue]]
+id = "I-02"
+title = "Raw event persistence, atomic cursor checkpoint and single-writer lock"
+milestone = 4
+priority = "P0"
+type = "feature"
+areas = ["indexer", "database"]
+est = 0.75
+reqs = ["FR-06", "FR-14", "NFR-02"]
+deps = ["I-01", "B-02"]
+description = "Persist raw_events with ON CONFLICT DO NOTHING, update chain_cursors in the same transaction as downstream effects, and take a Postgres advisory lock per stream."
+context = "The central idempotency mechanism (T-02)."
+objective = "A page is applied entirely or not at all; two indexers never run the same stream."
+scope = ["raw_events and chain_cursors tables and access code.", "Transaction boundary for a page.", "Advisory lock acquire and release."]
+acceptance = ["Aborting the transaction leaves cursor and tables unchanged.", "A second instance waits and does not process.", "Only newly inserted events proceed to matching."]
+technical = "Use pg_advisory_lock on a hash of the stream key; hold for the process lifetime."
+
+[[issue]]
+id = "I-03"
+title = "Matcher: identify (vault, mux id) and create payments"
+milestone = 4
+priority = "P0"
+type = "feature"
+areas = ["indexer", "backend"]
+est = 0.75
+reqs = ["FR-07", "FR-09"]
+deps = ["I-02", "B-02"]
+description = "For each new normalized transfer, decide ignore, confirmed or unattributed, and create the payment row with customer when found."
+context = "Matching rules in the indexer architecture."
+objective = "Correct customer attribution for muxed transfers into registered vaults."
+scope = ["Vault set lookup.", "Destination lookup by (vault, id).", "Payment creation with unique (network, event_id)."]
+acceptance = ["Table-driven tests cover ignore, plain, known id, unknown id, wrong asset, wrong vault.", "A payment never references a customer of another tenant."]
+technical = "Ids as bigint; the destination query uses NUMERIC comparison."
+
+[[issue]]
+id = "I-04"
+title = "Unattributed payment handling and event"
+milestone = 4
+priority = "P0"
+type = "feature"
+areas = ["indexer", "backend"]
+est = 0.5
+reqs = ["FR-08"]
+deps = ["I-03"]
+description = "Record transfers that cannot be attributed with status unattributed, post them to the UNATTRIBUTED account and emit payment.unattributed."
+context = "UC-05. Money must never be silently dropped."
+objective = "Every transfer into a registered vault is visible in the API."
+scope = ["Plain transfers.", "Unknown ids.", "Query filter status=unattributed."]
+acceptance = ["Both cases appear with the right status and no customer.", "Totals per vault include unattributed amounts."]
+technical = "Keep raw event link for later manual assignment (P3)."
+
+[[issue]]
+id = "I-05"
+title = "Idempotency and crash-recovery test suite for the indexer"
+milestone = 4
+priority = "P0"
+type = "feature"
+areas = ["indexer", "database"]
+est = 1.0
+reqs = ["FR-14", "NFR-02", "NFR-07"]
+deps = ["I-03", "P-02"]
+description = "Integration tests with real Postgres: duplicate page, overlapping pages, crash between insert and cursor update, two concurrent indexers, restart mid-stream, full replay."
+context = "This is the evidence the demo will show. T-02."
+objective = "Replaying any range yields zero new rows; crash injection never produces a partial effect."
+scope = ["Fault injection hooks in the transaction layer.", "Row-count assertions across raw_events, payments, journals, postings, outbox.", "Replay of recorded fixtures."]
+acceptance = ["All scenarios pass in CI.", "Removing any unique constraint makes at least one test fail (mutation check documented)."]
+technical = "Use the fake RPC from I-01 with scripted pages."
+
+[[issue]]
+id = "I-06"
+title = "Start ledger configuration and gap detection against RPC retention"
+milestone = 4
+priority = "P1"
+type = "feature"
+areas = ["indexer"]
+est = 0.5
+reqs = ["NFR-02"]
+deps = ["I-02", "S-01"]
+description = "Use getHealth to detect a cursor older than the retained window; mark the stream gap, stop advancing, expose status; add an explicit accept-gap command that records an audit row."
+context = "T-03: never skip silently."
+objective = "A simulated retention gap halts the stream and is visible in health."
+scope = ["Gap check each cycle.", "Status field.", "accept-gap CLI."]
+acceptance = ["Simulated gap sets status gap and no events are skipped.", "accept-gap requires an explicit ledger and records who ran it."]
+technical = "Out-of-range errors from getEvents also map to gap."
+
+[[issue]]
+id = "I-07"
+title = "RPC failure handling: backoff, failover, error classification in the loop"
+milestone = 4
+priority = "P1"
+type = "feature"
+areas = ["indexer"]
+est = 0.5
+reqs = ["NFR-02"]
+deps = ["I-01", "S-01"]
+description = "Exponential backoff with jitter, failover across endpoints, no cursor movement on error, circuit state in health."
+context = "T-04."
+objective = "Temporary RPC outages never lose or duplicate data."
+scope = ["Backoff policy.", "Health integration."]
+acceptance = ["Fault injection: failures then recovery results in the complete event set."]
+technical = "Cap at 30 s."
+
+[[issue]]
+id = "I-08"
+title = "Indexer lag metrics and readiness"
+milestone = 4
+priority = "P1"
+type = "feature"
+areas = ["indexer", "devops"]
+est = 0.25
+reqs = ["NFR-03"]
+deps = ["I-02"]
+description = "Expose last indexed ledger, network latest ledger, lag, outbox backlog and stream status on an internal metrics endpoint and in readiness."
+context = "monitoring.md."
+objective = "Lag is a number an operator can alert on."
+scope = ["Metrics registry.", "Status script for the demo."]
+acceptance = ["Lag value changes as events are processed in a test."]
+technical = "Bind the metrics endpoint to a non-public port."
+
+[[issue]]
+id = "I-09"
+title = "Vault movements: record outflows, clawbacks and burns"
+milestone = 4
+priority = "P1"
+type = "feature"
+areas = ["indexer", "database"]
+est = 0.75
+reqs = ["FR-19", "FR-15"]
+deps = ["I-03", "P-02"]
+description = "Record events where the vault is the sender or a clawback applies, as vault movements that reconciliation uses."
+context = "T-17 and VF-10. Clawback is an issuer action that changes the vault balance with no customer attribution."
+objective = "Reconciliation can explain differences caused by outflows."
+scope = ["Parser branches for clawback and outbound transfer.", "vault_movements table and posting to VAULT_HOLDINGS.", "Tests with a clawback-enabled asset."]
+acceptance = ["Sweep and withdraw events reduce VAULT_HOLDINGS.", "Clawback is recorded and flagged."]
+technical = "Event shapes verified in R-02."
+
+[[issue]]
+id = "I-10"
+title = "Historical backfill beyond RPC retention (Galexie or data lake)"
+milestone = 8
+priority = "P3"
+type = "feature"
+areas = ["indexer", "devops"]
+est = 3.0
+reqs = []
+deps = ["I-06"]
+description = "Backfill events older than the RPC window from a ledger data lake."
+context = "Phase 2. TR-02."
+objective = "Design and prototype after the hackathon."
+scope = ["Evaluate Galexie versus provider options."]
+acceptance = ["Not scheduled for the hackathon."]
+technical = "Event source interface keeps the matcher unchanged."

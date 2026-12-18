@@ -1,0 +1,203 @@
+[[issue]]
+id = "F-01"
+title = "Publish the repository on GitHub under the confirmed owner"
+milestone = 2
+priority = "P0"
+type = "infrastructure"
+areas = ["devops"]
+est = 0.25
+reqs = []
+deps = []
+description = "Create the public repository, push main, and apply labels, milestones and issues from the planning manifests."
+context = "Owner is undecided: the authenticated account (a user) and several organizations are available, and local git identity differs from the GitHub login (Q-01). Nothing is published without confirmation."
+objective = "Repository exists with the agreed owner, description and topics; planning data applied."
+scope = ["Owner confirms account or organization and visibility.", "gh repo create, push main.", "Run scripts/planning/github_planning.py apply with --yes after dry run.", "Enable branch protection per docs/planning/github-setup.md."]
+acceptance = ["Repository URL recorded in README.", "Labels, milestones and issues visible and counts match the manifest.", "Branch protection active."]
+technical = "Verify each gh result by reading it back; never assume success."
+
+[[issue]]
+id = "F-02"
+title = "Monorepo skeleton with npm workspaces"
+milestone = 2
+priority = "P0"
+type = "infrastructure"
+areas = ["devops"]
+est = 0.5
+reqs = ["NFR-06"]
+deps = []
+description = "Root package.json with workspaces for apps/* and packages/*, .nvmrc/engines for Node 24, root scripts for build, lint, test."
+context = "ADR-0010. Planned layout is in the README."
+objective = "npm ci and npm run build succeed on an empty skeleton."
+scope = ["Root package.json, .nvmrc, .gitignore verified.", "Empty packages with package.json: shared, stellar, sdk, config; app: api.", "Root scripts delegating to workspaces."]
+acceptance = ["npm ci works from a clean clone.", "Workspace packages resolve each other by name.", "No dependency hoisting surprises (extraneous-dependency lint planned in F-04)."]
+technical = "Scope @muxpay/*. Mark packages private: true until publishing is decided."
+
+[[issue]]
+id = "F-03"
+title = "Shared strict TypeScript configuration (packages/config)"
+milestone = 2
+priority = "P0"
+type = "infrastructure"
+areas = ["devops"]
+est = 0.25
+reqs = []
+deps = ["F-02"]
+description = "Base tsconfig with strict options and per-package extensions."
+context = "Conventions require strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes, verbatimModuleSyntax."
+objective = "All packages extend one base; tsc --noEmit passes workspace-wide."
+scope = ["tsconfig.base.json in packages/config.", "Extensions for node library, nest app, react app."]
+acceptance = ["Introducing an any-typed implicit parameter fails typecheck.", "Each package typechecks in CI."]
+technical = "Check TypeScript version compatibility with Nest and Prisma during R-05 (TypeScript 7.x is current)."
+
+[[issue]]
+id = "F-04"
+title = "ESLint, Prettier and EditorConfig"
+milestone = 2
+priority = "P1"
+type = "infrastructure"
+areas = ["devops"]
+est = 0.25
+reqs = []
+deps = ["F-03"]
+description = "Flat ESLint config with type-aware rules, no-explicit-any as error, Prettier, EditorConfig."
+context = "docs/development/conventions.md."
+objective = "npm run lint and npm run format:check pass and run in CI."
+scope = ["ESLint flat config in packages/config.", "Rule for extraneous dependencies.", "Prettier config."]
+acceptance = ["any usage fails lint.", "Format check enforced in CI."]
+technical = "Keep rules few and meaningful; avoid style bikeshedding."
+
+[[issue]]
+id = "F-05"
+title = "Vitest setup and test conventions"
+milestone = 2
+priority = "P0"
+type = "infrastructure"
+areas = ["devops"]
+est = 0.25
+reqs = ["NFR-07"]
+deps = ["F-03"]
+description = "Vitest at the root with per-package configs, test tags (@integration, @testnet), coverage reporting without a merge gate."
+context = "Conventions define coverage as reported, with invariants tested explicitly."
+objective = "npm test runs unit tests; tagged suites are opt-in."
+scope = ["Vitest config.", "Tag filtering scripts.", "Example test per package."]
+acceptance = ["npm test passes in CI.", "@testnet tests are skipped unless explicitly requested."]
+technical = "Use Vitest 5.x (verified current)."
+
+[[issue]]
+id = "F-06"
+title = "Docker Compose (Postgres, Redis) and application Dockerfile"
+milestone = 2
+priority = "P0"
+type = "infrastructure"
+areas = ["devops"]
+est = 0.5
+reqs = ["NFR-06"]
+deps = ["F-02"]
+description = "docker-compose.yml with pinned Postgres and Redis images and health checks; multi-stage Dockerfile that builds the api image used by api, indexer and worker."
+context = "Deployment architecture: one image, three commands."
+objective = "docker compose up -d postgres redis reaches healthy; the app image builds."
+scope = ["Compose file with volumes and health checks.", "Dockerfile multi-stage, non-root user.", "README section."]
+acceptance = ["Both services report healthy.", "Image builds in CI.", "No credentials committed; defaults come from .env.example."]
+technical = "Pin exact image tags when writing the file."
+
+[[issue]]
+id = "F-07"
+title = "CI workflows: lint, typecheck, tests, audit, docs check"
+milestone = 2
+priority = "P0"
+type = "infrastructure"
+areas = ["devops"]
+est = 0.5
+reqs = ["NFR-07"]
+deps = ["F-02", "F-05"]
+description = "GitHub Actions for pull requests and main: install, lint, typecheck, unit tests, integration tests with service containers, npm audit (reported), docs and structure check."
+context = "A minimal foundation workflow (docs check) already exists; this issue extends it."
+objective = "Every PR gets a green or red check that matches local results."
+scope = ["Node setup with cache.", "Postgres and Redis service containers.", "Separate job for contracts when contracts/vault has code.", "Manual testnet workflow stub."]
+acceptance = ["Required checks documented for branch protection.", "A deliberately failing test turns the check red."]
+technical = "Pin third-party actions to full commit SHAs where practical; least-privilege permissions."
+
+[[issue]]
+id = "F-08"
+title = "Environment configuration module and .env.example"
+milestone = 2
+priority = "P0"
+type = "infrastructure"
+areas = ["backend"]
+est = 0.25
+reqs = ["NFR-01", "NFR-06"]
+deps = ["B-01"]
+description = "Zod-validated environment schema; process fails fast on invalid configuration; .env.example lists every variable with placeholders."
+context = "Deployment architecture lists variables. No secrets in git."
+objective = "Starting with a missing or malformed variable fails with a clear message."
+scope = ["Env schema in packages/shared or apps/api.", ".env.example.", "Test for validation."]
+acceptance = ["Invalid config test fails the app start.", ".env.example contains only placeholders."]
+technical = "Never print secret values in error messages."
+
+[[issue]]
+id = "F-09"
+title = "Conventional commit enforcement on PR titles"
+milestone = 2
+priority = "P2"
+type = "infrastructure"
+areas = ["devops"]
+est = 0.25
+reqs = []
+deps = ["F-07"]
+description = "Workflow that validates PR titles against Conventional Commits (squash merge uses the title)."
+context = "ADR-0014 uses squash merges."
+objective = "Non-conforming titles fail the check."
+scope = ["Workflow with a maintained action or a small script."]
+acceptance = ["Valid titles pass, invalid fail."]
+technical = "Prefer a small local script over a third-party action to limit supply-chain surface."
+
+[[issue]]
+id = "F-10"
+title = "Dependabot and dependency audit policy"
+milestone = 2
+priority = "P2"
+type = "security"
+areas = ["devops"]
+est = 0.25
+reqs = ["NFR-01"]
+deps = ["F-07"]
+description = "Dependabot for npm, cargo, docker and GitHub Actions; documented triage policy for audit findings."
+context = "Threat T-14 supply chain."
+objective = "Weekly update PRs and a documented policy."
+scope = [".github/dependabot.yml.", "Policy paragraph in CONTRIBUTING."]
+acceptance = ["Dependabot opens PRs on a test run.", "Policy states severity and response time."]
+technical = "Group minor and patch updates to limit noise."
+
+[[issue]]
+id = "F-11"
+title = "GitHub project board and issue-to-board automation"
+milestone = 2
+priority = "P1"
+type = "infrastructure"
+areas = ["devops"]
+est = 0.25
+reqs = []
+deps = ["F-01"]
+description = "Create the GitHub Project with columns Backlog, Ready, In progress, In review, Done and fields Priority, Milestone, Estimate; add all issues."
+context = "The current gh token has no project scope; creating a project needs the owner to run gh auth refresh -s project (Q-13)."
+objective = "Board exists and lists all issues with fields populated."
+scope = ["Owner refreshes token scope.", "Create project and add issues via gh project commands.", "Set views: by milestone, by priority."]
+acceptance = ["Board URL recorded in README.", "Issue count on the board equals the manifest."]
+technical = "Verify by reading the project items back."
+
+[[issue]]
+id = "F-12"
+title = "Install Stellar CLI v30.x and verify toolchain"
+milestone = 2
+priority = "P1"
+type = "infrastructure"
+areas = ["devops", "smart-contracts"]
+est = 0.25
+reqs = []
+deps = []
+description = "Install stellar-cli 30.1.0 (or newer) and confirm contract build, key generation and testnet invocation work."
+context = "Not installed on the development machine. Downloading a binary requires the owner's approval (Q-08). The JS SDK can deploy as a fallback."
+objective = "stellar --version reports 30.x; a sample contract builds and invokes on testnet."
+scope = ["Owner approves download and source (official release asset).", "Verify checksum if published.", "Document version in docs/operations/deployment.md."]
+acceptance = ["Version output recorded.", "wasm32v1-none build works with the installed toolchain."]
+technical = "Official release: github.com/stellar/stellar-cli. Do not run unverified install scripts."
