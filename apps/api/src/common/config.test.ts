@@ -8,6 +8,7 @@ const ENV_EXAMPLE = new URL("../../../../.env.example", import.meta.url);
 const PLACEHOLDER_KEY = Buffer.from("change-me-change-me-change-me-12").toString("base64");
 const HASH = "a".repeat(64);
 
+/** Returns a thunk, so a test can either call it for the config or pass it to `expect(...).toThrow`. */
 const load = (overrides: Record<string, string | undefined>) => () => loadConfig({ ...TEST_ENV, ...overrides });
 
 describe("loadConfig", () => {
@@ -52,10 +53,21 @@ describe("loadConfig", () => {
   });
 
   it("reads comma-separated lists, trimmed", () => {
-    const config = loadConfig({ ...TEST_ENV, STELLAR_RPC_URLS: "https://a.example , https://b.example", MUXPAY_VAULT_WASM_HASHES: `${HASH}, ${"b".repeat(64)}` });
+    const config = loadConfig({
+      ...TEST_ENV,
+      STELLAR_RPC_URLS: "https://a.example , https://b.example",
+      MUXPAY_VAULT_WASM_HASHES: `${HASH}, ${"b".repeat(64)}`,
+    });
     expect(config.STELLAR_RPC_URLS).toEqual(["https://a.example", "https://b.example"]);
     expect(config.MUXPAY_VAULT_WASM_HASHES).toEqual([HASH, "b".repeat(64)]);
     expect(load({ MUXPAY_VAULT_WASM_HASHES: "not-a-hash" })).toThrow(/MUXPAY_VAULT_WASM_HASHES/);
+  });
+
+  it("ignores empty items in a list, but refuses a list with none", () => {
+    expect(load({ STELLAR_RPC_URLS: "https://a.example," })().STELLAR_RPC_URLS).toEqual(["https://a.example"]);
+    expect(load({ STELLAR_RPC_URLS: ",https://a.example,, " })().STELLAR_RPC_URLS).toEqual(["https://a.example"]);
+    expect(load({ MUXPAY_VAULT_WASM_HASHES: `${HASH},` })().MUXPAY_VAULT_WASM_HASHES).toEqual([HASH]);
+    expect(load({ STELLAR_RPC_URLS: ",," })).toThrow(/STELLAR_RPC_URLS/);
   });
 
   it("keeps indexer numbers inside what the RPC accepts", () => {
@@ -87,6 +99,24 @@ describe("loadConfig", () => {
     expect(load({ API_KEY_PEPPER: "short" })).toThrow(/API_KEY_PEPPER/);
     expect(load({ APP_ENCRYPTION_KEY: undefined })).toThrow(/APP_ENCRYPTION_KEY/);
     expect(load({ APP_ENCRYPTION_KEY: Buffer.alloc(16).toString("base64") })).toThrow(/APP_ENCRYPTION_KEY/);
+  });
+
+  it("accepts an encryption key of exactly 32 bytes in standard base64", () => {
+    const key = Buffer.alloc(32, 7).toString("base64");
+    expect(load({ APP_ENCRYPTION_KEY: key })().APP_ENCRYPTION_KEY).toBe(key);
+  });
+
+  it.each([31, 33, 64])("refuses an encryption key of %i bytes", (bytes) => {
+    expect(load({ APP_ENCRYPTION_KEY: Buffer.alloc(bytes, 7).toString("base64") })).toThrow(/APP_ENCRYPTION_KEY/);
+  });
+
+  it("refuses a 32-byte key in base64url or without padding", () => {
+    // These bytes produce "-" and "_" in base64url.
+    const bytes = Buffer.from(Array.from({ length: 32 }, (_, i) => 251 - i));
+    const url = bytes.toString("base64url");
+    expect(url).toMatch(/[-_]/);
+    expect(load({ APP_ENCRYPTION_KEY: url })).toThrow(/APP_ENCRYPTION_KEY/);
+    expect(load({ APP_ENCRYPTION_KEY: bytes.toString("base64").replace(/=$/, "") })).toThrow(/APP_ENCRYPTION_KEY/);
   });
 
   it("refuses placeholders and development-only switches in production, without printing them", () => {
