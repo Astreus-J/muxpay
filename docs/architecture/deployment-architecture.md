@@ -56,12 +56,12 @@ flowchart TB
 
 | Workflow | Trigger | Steps |
 |---|---|---|
-| `ci.yml` | PR, push to `main` | lint, typecheck, unit tests, integration tests with service containers, `npm audit` (non-blocking at first), docs/structure check |
+| `ci.yml` | PR, push to `main` and `develop` | lint (F-04), typecheck, unit tests, integration tests with Postgres and Redis service containers, `npm audit` (reported, not a gate), docs/structure check, compose stack and image |
 | `contracts.yml` (when contract exists) | PR touching `contracts/**` | `cargo fmt --check`, `cargo clippy`, `cargo test`, wasm build, Wasm hash artifact |
-| `testnet.yml` | manual dispatch | testnet CAP-84 integration test with secrets provided as GitHub secrets |
+| `testnet.yml` | manual dispatch | `npm run test:testnet`: tests tagged `testnet`. Stub until the CAP-84 flow test exists; its keys will come from GitHub secrets |
 | `release.yml` | tag `v*` | build images, attach artifacts (post-hackathon) |
 
-Branch protection recommendations are in [github-setup](../planning/github-setup.md).
+Required checks, their local equivalents and branch protection are in [github-setup](../planning/github-setup.md#ci-checks).
 
 ## Operational notes
 

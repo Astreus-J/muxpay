@@ -1,0 +1,27 @@
+name: testnet
+
+# Manual only: these tests send real transactions to Stellar testnet. They never run on pull requests.
+# Stub until the CAP-84 flow test exists (NFR-07); the tests it will run are tagged `testnet`.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testnet
+  cancel-in-progress: false
+
+jobs:
+  testnet:
+    name: testnet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Testnet accounts and keys will come from GitHub secrets when the first test needs them.
+      - run: npm run test:testnet
