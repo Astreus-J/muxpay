@@ -9,10 +9,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { AppModule } from "./app.module.js";
 import { Public } from "./auth/decorators.js";
 import { configureApp } from "./bootstrap.js";
-import type { AppConfig } from "./common/config.js";
 import { AppException, ErrorCode } from "./common/errors.js";
 import { createLogger } from "./common/logging.js";
 import { Prisma } from "./generated/prisma/client.js";
+import { testConfig } from "./common/test-config.js";
 import { APP_CONFIG, LOGGER, PG_POOL, REDIS_CLIENT } from "./common/tokens.js";
 
 class EchoDto extends createZodDto(
@@ -48,14 +48,7 @@ class TestController {
   }
 }
 
-const config: AppConfig = {
-  NODE_ENV: "test",
-  PORT: 0,
-  LOG_LEVEL: "debug",
-  DATABASE_URL: "postgresql://unused",
-  REDIS_URL: "redis://unused",
-  API_KEY_PEPPER: "x".repeat(32),
-};
+const config = testConfig({ PORT: 0, LOG_LEVEL: "debug" });
 
 const pool = { query: vi.fn(), end: vi.fn() };
 const redis = { ping: vi.fn(), quit: vi.fn() };

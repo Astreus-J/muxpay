@@ -5,6 +5,7 @@
   },
   "exclude": [
     "src/**/*.test.ts",
-    "src/**/test-database.ts"
+    "src/**/test-database.ts",
+    "src/**/test-config.ts"
   ]
 }

@@ -1,32 +1,120 @@
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { describe, expect, it } from "vitest";
-import { loadConfig } from "./config.js";
+import { NETWORK_PASSPHRASES, TESTNET_RPC_URL, loadConfig } from "./config.js";
+import { TEST_ENV } from "./test-config.js";
+
+const ENV_EXAMPLE = new URL("../../../../.env.example", import.meta.url);
+const PLACEHOLDER_KEY = Buffer.from("change-me-change-me-change-me-12").toString("base64");
+const HASH = "a".repeat(64);
+
+const load = (overrides: Record<string, string | undefined>) => () => loadConfig({ ...TEST_ENV, ...overrides });
 
 describe("loadConfig", () => {
-  it("applies defaults and coerces PORT", () => {
-    const config = loadConfig({ DATABASE_URL: "postgresql://u:p@h/db", REDIS_URL: "redis://h:6379", API_KEY_PEPPER: "x".repeat(32), PORT: "8080" });
-    expect(config).toMatchObject({ NODE_ENV: "development", PORT: 8080, LOG_LEVEL: "info" });
+  it("applies defaults and coerces numbers", () => {
+    const config = loadConfig({ ...TEST_ENV, NODE_ENV: undefined, PORT: "8080" });
+    expect(config).toMatchObject({
+      NODE_ENV: "development",
+      PORT: 8080,
+      LOG_LEVEL: "info",
+      STELLAR_NETWORK: "testnet",
+      STELLAR_RPC_URLS: [TESTNET_RPC_URL],
+      STELLAR_NETWORK_PASSPHRASE: NETWORK_PASSPHRASES.testnet,
+      INDEXER_POLL_INTERVAL_MS: 2000,
+      INDEXER_PAGE_LIMIT: 1000,
+      MUXPAY_VAULT_WASM_HASHES: [],
+      ALLOW_UNVERIFIED_VAULTS: false,
+      WEBHOOK_ALLOW_PRIVATE_TARGETS: false,
+    });
+    expect(config.INDEXER_START_LEDGER).toBeUndefined();
+  });
+
+  it("treats an empty variable as unset", () => {
+    expect(load({ INDEXER_START_LEDGER: "", STELLAR_RPC_URLS: "", MUXPAY_VAULT_WASM_HASHES: "" })()).toMatchObject({
+      STELLAR_RPC_URLS: [TESTNET_RPC_URL],
+      MUXPAY_VAULT_WASM_HASHES: [],
+    });
+    expect(load({ DATABASE_URL: "" })).toThrow(/DATABASE_URL/);
   });
 
   it("names the broken variables and never prints their values", () => {
-    const attempt = () => loadConfig({ DATABASE_URL: "", REDIS_URL: "redis://h", PORT: "not-a-port", LOG_LEVEL: "loud-secret-value" });
+    const attempt = load({ DATABASE_URL: "", PORT: "not-a-port", LOG_LEVEL: "loud-secret-value", STELLAR_RPC_URLS: "ftp://h1dden" });
     expect(attempt).toThrow(/DATABASE_URL/);
     expect(attempt).toThrow(/PORT/);
     expect(attempt).toThrow(/LOG_LEVEL/);
-    expect(attempt).not.toThrow(/loud-secret-value|not-a-port/);
-  });
-
-  it("requires a pepper of at least 32 characters and refuses the placeholder in production", () => {
-    const base = { DATABASE_URL: "postgresql://u:p@h/db", REDIS_URL: "redis://h:6379" };
-    expect(() => loadConfig({ ...base })).toThrow(/API_KEY_PEPPER/);
-    expect(() => loadConfig({ ...base, API_KEY_PEPPER: "short" })).toThrow(/API_KEY_PEPPER/);
-    const placeholder = "change-me-change-me-change-me-change-me";
-    expect(loadConfig({ ...base, API_KEY_PEPPER: placeholder }).API_KEY_PEPPER).toBe(placeholder);
-    expect(() => loadConfig({ ...base, API_KEY_PEPPER: placeholder, NODE_ENV: "production" })).toThrow(/API_KEY_PEPPER/);
-    expect(() => loadConfig({ ...base, API_KEY_PEPPER: placeholder, NODE_ENV: "production" })).not.toThrow(/change-me/);
+    expect(attempt).toThrow(/STELLAR_RPC_URLS/);
+    expect(attempt).not.toThrow(/loud-secret-value|not-a-port|h1dden/);
   });
 
   it("does not leak a password from a malformed URL variable", () => {
-    expect(() => loadConfig({ REDIS_URL: "redis://:hunter2@h", API_KEY_PEPPER: "x".repeat(32) })).toThrow(/DATABASE_URL/);
-    expect(() => loadConfig({ REDIS_URL: "redis://:hunter2@h" })).not.toThrow(/hunter2/);
+    expect(load({ DATABASE_URL: undefined, REDIS_URL: "redis://:hunter2@h" })).toThrow(/DATABASE_URL/);
+    expect(load({ DATABASE_URL: undefined, REDIS_URL: "redis://:hunter2@h" })).not.toThrow(/hunter2/);
+  });
+
+  it("reads comma-separated lists, trimmed", () => {
+    const config = loadConfig({ ...TEST_ENV, STELLAR_RPC_URLS: "https://a.example , https://b.example", MUXPAY_VAULT_WASM_HASHES: `${HASH}, ${"b".repeat(64)}` });
+    expect(config.STELLAR_RPC_URLS).toEqual(["https://a.example", "https://b.example"]);
+    expect(config.MUXPAY_VAULT_WASM_HASHES).toEqual([HASH, "b".repeat(64)]);
+    expect(load({ MUXPAY_VAULT_WASM_HASHES: "not-a-hash" })).toThrow(/MUXPAY_VAULT_WASM_HASHES/);
+  });
+
+  it("keeps indexer numbers inside what the RPC accepts", () => {
+    expect(load({ INDEXER_START_LEDGER: "6314334" })().INDEXER_START_LEDGER).toBe(6314334);
+    expect(load({ INDEXER_START_LEDGER: "0" })).toThrow(/INDEXER_START_LEDGER/);
+    expect(load({ INDEXER_PAGE_LIMIT: "10000" })().INDEXER_PAGE_LIMIT).toBe(10000);
+    expect(load({ INDEXER_PAGE_LIMIT: "10001" })).toThrow(/INDEXER_PAGE_LIMIT/);
+    expect(load({ INDEXER_POLL_INTERVAL_MS: "10" })).toThrow(/INDEXER_POLL_INTERVAL_MS/);
+  });
+
+  it("accepts only true or false for flags", () => {
+    expect(load({ ALLOW_UNVERIFIED_VAULTS: "true" })().ALLOW_UNVERIFIED_VAULTS).toBe(true);
+    expect(load({ WEBHOOK_ALLOW_PRIVATE_TARGETS: "ture" })).toThrow(/WEBHOOK_ALLOW_PRIVATE_TARGETS/);
+  });
+
+  it("derives the passphrase from the network and refuses one that does not match", () => {
+    const mainnet = load({ STELLAR_NETWORK: "mainnet", STELLAR_RPC_URLS: "https://rpc.example" })();
+    expect(mainnet.STELLAR_NETWORK_PASSPHRASE).toBe(NETWORK_PASSPHRASES.mainnet);
+    expect(load({ STELLAR_NETWORK_PASSPHRASE: NETWORK_PASSPHRASES.testnet })().STELLAR_NETWORK_PASSPHRASE).toBe(NETWORK_PASSPHRASES.testnet);
+    expect(load({ STELLAR_NETWORK_PASSPHRASE: NETWORK_PASSPHRASES.mainnet })).toThrow(/STELLAR_NETWORK_PASSPHRASE/);
+  });
+
+  it("requires RPC URLs on mainnet, where there is no public default", () => {
+    expect(load({ STELLAR_NETWORK: "mainnet" })).toThrow(/STELLAR_RPC_URLS/);
+  });
+
+  it("requires secrets of the right shape", () => {
+    expect(load({ API_KEY_PEPPER: undefined })).toThrow(/API_KEY_PEPPER/);
+    expect(load({ API_KEY_PEPPER: "short" })).toThrow(/API_KEY_PEPPER/);
+    expect(load({ APP_ENCRYPTION_KEY: undefined })).toThrow(/APP_ENCRYPTION_KEY/);
+    expect(load({ APP_ENCRYPTION_KEY: Buffer.alloc(16).toString("base64") })).toThrow(/APP_ENCRYPTION_KEY/);
+  });
+
+  it("refuses placeholders and development-only switches in production, without printing them", () => {
+    const production = { NODE_ENV: "production" };
+    const placeholderPepper = "change-me-change-me-change-me-change-me";
+    expect(load({ ...production })().NODE_ENV).toBe("production");
+    expect(load({ API_KEY_PEPPER: placeholderPepper })().API_KEY_PEPPER).toBe(placeholderPepper);
+    expect(load({ ...production, API_KEY_PEPPER: placeholderPepper })).toThrow(/API_KEY_PEPPER/);
+    expect(load({ ...production, API_KEY_PEPPER: placeholderPepper })).not.toThrow(/change-me/);
+    expect(load({ ...production, APP_ENCRYPTION_KEY: PLACEHOLDER_KEY })).toThrow(/APP_ENCRYPTION_KEY/);
+    expect(load({ ...production, ALLOW_UNVERIFIED_VAULTS: "true" })).toThrow(/ALLOW_UNVERIFIED_VAULTS/);
+    expect(load({ ...production, WEBHOOK_ALLOW_PRIVATE_TARGETS: "true" })).toThrow(/WEBHOOK_ALLOW_PRIVATE_TARGETS/);
+  });
+
+  it("reports a missing secret in production as missing, before the production rules run", () => {
+    expect(load({ NODE_ENV: "production", API_KEY_PEPPER: undefined })).toThrow(/variables: API_KEY_PEPPER$/);
+    expect(load({ NODE_ENV: "production", APP_ENCRYPTION_KEY: undefined })).toThrow(/variables: APP_ENCRYPTION_KEY$/);
+  });
+});
+
+describe(".env.example", () => {
+  const example = parseEnv(readFileSync(ENV_EXAMPLE, "utf8"));
+
+  it("is a complete, valid configuration for development", () => {
+    expect(() => loadConfig(example)).not.toThrow();
+  });
+
+  it("holds only placeholders: production refuses its secrets", () => {
+    expect(() => loadConfig({ ...example, NODE_ENV: "production" })).toThrow(/API_KEY_PEPPER, APP_ENCRYPTION_KEY/);
   });
 });
