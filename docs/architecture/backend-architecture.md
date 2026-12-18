@@ -6,9 +6,9 @@ Status: design. Stack versions verified 2026-12-17 (VF-20); compatibility is spi
 
 One NestJS codebase in `apps/api`, three entry points sharing modules:
 
-| Entry | Command (planned) | Role |
+| Entry | Command | Role |
 |---|---|---|
-| `main.ts` | `node dist/main` | HTTP API |
+| `main.ts` | `node dist/main.js` | HTTP API |
 | `indexer.ts` | `node dist/indexer` | Long-running ingestion loop (NestJS application context, no HTTP) |
 | `worker.ts` | `node dist/worker` | BullMQ webhook delivery |
 

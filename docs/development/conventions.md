@@ -56,5 +56,8 @@ Objective clear; acceptance criteria verifiable; scope and out-of-scope stated; 
 
 Implemented; tests that fail without the change; lint, typecheck, CI green; docs updated (and ADR if a decision changed); acceptance criteria checked; no secrets; PR reviewed (or self-review checklist when single-builder); issue closed with evidence link.
 
+## Adding dependencies
+Edit the workspace `package.json` and run `npm install` at the root. `npm install -w <workspace> <pkg>@<version>` fails with ERESOLVE while the Nest peer ranges are stale (VF-40). Keep the root `overrides` (VF-33).
+
 ## ESM and imports (decided by spike R-05)
-`apps/api` and the library packages are ES modules (`"type": "module"`, `nodenext`). Relative imports end in `.js` (`import { x } from "./x.js"`). Nest providers that are injected by type must be imported as values, not with `import type`.
+`apps/api` and the library packages are ES modules (`"type": "module"`, `nodenext`). Relative imports end in `.js` (`import { x } from "./x.js"`). Constructor dependencies use an explicit `@Inject(token)`; injection by class type is unverified under Vitest (VF-38), and a class used that way must be imported as a value, not with `import type`.

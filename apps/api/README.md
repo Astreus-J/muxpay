@@ -1,7 +1,31 @@
 # apps/api
 
-Status: **Planned** (no code yet).
+NestJS modular monolith with three entry points sharing one codebase (see [backend architecture](../../docs/architecture/backend-architecture.md)).
 
-NestJS modular monolith with three entry points (HTTP API, indexer, webhook worker). See [backend architecture](../../docs/architecture/backend-architecture.md).
+| Entry | Build output | Role |
+|---|---|---|
+| `src/main.ts` | `dist/main.js` | HTTP API on `PORT` (default 3000) |
+| `src/indexer.ts` | `dist/indexer.js` | Application context, no HTTP. I-01 adds the polling loop |
+| `src/worker.ts` | `dist/worker.js` | Application context, no HTTP. W-01 adds the delivery queue |
+
+```bash
+npm run build -w @muxpay/api
+DATABASE_URL=postgresql://... REDIS_URL=redis://... npm run start:api -w @muxpay/api
+npm test -w @muxpay/api
+```
+
+Required environment today: `DATABASE_URL`, `REDIS_URL`. Optional: `PORT`, `LOG_LEVEL`, `NODE_ENV`. F-08 adds the full configuration module and `.env.example`.
+
+## What the bootstrap guarantees
+
+- **Errors** are RFC 9457 `application/problem+json` with a stable `code` (`src/common/errors.ts`) and the request id. Client errors keep a useful `detail`; unexpected errors answer with a generic one, and the real error and stack go to the log only.
+- **Request id**: `X-Request-Id` is accepted when it matches `[A-Za-z0-9._-]{8,64}`, otherwise generated; it is echoed on the response and added to every log line of the request.
+- **Logs** are pino JSON. The request logger writes method, path (no query string), status and duration, never headers or bodies. `authorization`, `x-api-key`, `cookie`, `password`, `secret`, `signingSecret` and `apiKey` are redacted as a second line of defence.
+- **Health**: `GET /health/live` never touches dependencies; `GET /health/ready` pings Postgres and Redis (2 s timeout each) and answers 503 with `{ status, checks }`, never the underlying error.
+- **OpenAPI** is generated from the Zod schemas and served at `/v1/openapi.json`; the `/docs` UI is off in production.
+
+## Writing code here
+
+ES modules: relative imports end in `.js`. Inject with an explicit `@Inject(TOKEN)`: injection by class type under Vitest is unverified (VF-38). Validate bodies with `createZodDto`. Throw `AppException(status, ErrorCode.X, message)` for domain errors that need their own code; do not return error bodies by hand.
 
 Related issues: B-01..B-11, I-01..I-09, W-02..W-06
