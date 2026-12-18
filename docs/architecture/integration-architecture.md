@@ -4,7 +4,7 @@
 
 | System | Direction | Purpose | Auth | Failure handling |
 |---|---|---|---|---|
-| **Stellar RPC** (primary + fallback list) | MuxPay → RPC | `getEvents`, `getHealth`, `getLatestLedger`, `getLedgerEntries`, `getTransaction` | Provider-specific, often none on testnet | Backoff, failover, gap detection |
+| **Stellar RPC** (primary + fallback list) | MuxPay → RPC | `getEvents`, `getHealth`, `getLatestLedger`, `getLedgerEntries`, `getTransaction` | Provider-specific, often none on testnet | Backoff, failover, gap detection (client: `packages/stellar` S-01, VF-48) |
 | **Stellar Horizon** | Not used | Documented as going to be deprecated (VF-17) | | |
 | **Friendbot** | Dev scripts → Friendbot | Fund testnet accounts | none | Demo uses pre-funded accounts as fallback |
 | **Stellar CLI** | Developer machine | Build/deploy contract, key generation for demo | local keystore | Optional: JS SDK can deploy; CLI not installed yet (needs approval) |
