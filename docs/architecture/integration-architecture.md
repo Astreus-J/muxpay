@@ -20,7 +20,7 @@ What MuxPay depends on, and where each assumption is verified:
 | Dependency | Value | Verification |
 |---|---|---|
 | Event topics for SAC transfer | `["transfer", from, to]` | VF-05, E-01 |
-| Event value for muxed transfer | `map{amount: i128, to_muxed_id: u64}` | VF-05, E-01 |
+| Event value for muxed transfer | `map{amount: i128, to_muxed_id: u64}`; a SAC can also emit a String or Bytes id, which MuxPay reports as unrecognized (it only allocates u64 ids) | VF-05, VF-47, E-01 |
 | `W…` encoding | SEP-23, SDK ≥ 17.3.0 | VF-03, VF-11, VF-46, unit tests with SEP-23 vectors (S-02, implemented) |
 | Event id uniqueness | RPC `id` field | VF-15, E-03 |
 | Retention | ~7 days default | VF-15, `getHealth` at startup |
