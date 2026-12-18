@@ -29,9 +29,12 @@ import { IndexerFatalError, StreamLockAbortedError } from "./stream-errors.js";
  *    cursor reaches the tip instead of assuming that "no events" means "caught up".
  *  - The set of registered SACs is read again every cycle.
  *
- * Storing the page is the sink's job (I-02, `PostgresPageSink`). Out of scope here, with their own issues: the
- * stored-cursor and retention gap checks and the `accept-gap` command (I-06) and the health endpoint (I-08). What the
- * loop does meanwhile is the safe thing: it never advances over an error and it retries.
+ * Storing the page is the sink's job (I-02, `PostgresPageSink`); the health endpoint that publishes `status()` is I-08.
+ * What the loop does meanwhile is the safe thing: it never advances over an error and it retries.
+ *
+ * Gaps (I-06, T-03): when the node no longer serves the ledger the stream needs next, the loop stops where it is. It
+ * never skips: only the `accept-gap` command, run by a person with the indexer stopped, moves a stream past ledgers
+ * the node lacks. A gap is told apart from a node that merely lags (the same `-32600`, VF-50).
  *
  * Failures (I-07): every error is retried with a growing wait, and the cursor never moves on one. A node that answers
  * `-32001` (the scan was too heavy, VF-29) is not a failure yet: the loop asks again for a bounded span of ledgers,
@@ -78,6 +81,12 @@ export interface PageSink {
    */
   resumeCursor(signal: AbortSignal): Promise<string | null>;
   accept(page: EventPage): Promise<void>;
+  /**
+   * Stores that the stream cannot advance because the node no longer serves the ledgers it needs (I-06), so that
+   * monitoring and the `accept-gap` command can see it. Called once per gap, only for a stream that has a cursor. May
+   * throw: the loop logs it and tries again at its next poll. A page that applies later clears the record.
+   */
+  recordGap?(gap: StreamGap): Promise<void>;
   /** Gives back what `resumeCursor` took. Called after the loop has stopped. */
   close?(): Promise<void>;
 }
@@ -125,12 +134,43 @@ export type IndexerState =
   /** Ended by an error that retrying cannot fix. */
   | "failed";
 
+/** What the node can no longer serve, as the loop found out. */
+export interface StreamGap {
+  /** The stored cursor the stream is stopped at. */
+  cursor: string;
+  /** The first ledger the stream needs and the node no longer has. */
+  from: number;
+  /** The oldest ledger the node serves, when it said so. */
+  nodeOldestLedger: number | null;
+}
+
+export interface GapStatus {
+  from: number;
+  nodeOldestLedger: number | null;
+  detectedAt: Date;
+}
+
+/** The ledger the stream needs next is older than the node's window (T-03). Never skipped: the stream stops here. */
+export class StreamGapError extends Error {
+  override readonly name = "StreamGapError";
+
+  constructor(
+    readonly from: number,
+    readonly nodeOldestLedger: number | null,
+    readonly nodeLatestLedger: number | null,
+  ) {
+    super("The node no longer serves the ledger the stream needs next.");
+  }
+}
+
 export interface IndexerStatus {
   state: IndexerState;
   cursor: string | null;
   /** The node's tip as of the last answer. */
   latestLedger: number | null;
   consecutiveFailures: number;
+  /** Set while the stream is stopped at a retention gap (state `gap`). */
+  gap: GapStatus | null;
   /** Ledgers per request while the node refuses heavier scans (`-32001`); `null` when requests are not bounded. */
   scanWindow: number | null;
   /** The RPC endpoints and which are out of rotation, when the source reports them. */
@@ -193,6 +233,9 @@ export class IndexerLoop {
   /** Ledgers per request after the node refused a heavier scan; `null` while requests are not bounded. */
   private scanWindow: number | null = null;
   private windowSuccesses = 0;
+  private gap: GapStatus | null = null;
+  /** Whether the sink was told about the current gap. */
+  private gapRecorded = false;
   private started: Promise<void> | undefined;
   private contractKey = "";
 
@@ -218,7 +261,7 @@ export class IndexerLoop {
 
   /** A copy of the current state, for health and metrics. */
   status(): IndexerStatus {
-    return { ...this.current, scanWindow: this.scanWindow, endpoints: this.source.endpointStatus?.() ?? [] };
+    return { ...this.current, gap: this.gap === null ? null : { ...this.gap }, scanWindow: this.scanWindow, endpoints: this.source.endpointStatus?.() ?? [] };
   }
 
   /**
@@ -269,6 +312,14 @@ export class IndexerLoop {
         }
         if (signal.aborted && error instanceof StreamLockAbortedError) break;
         if (signal.aborted && isRpcError(error) && error.kind === "aborted") break;
+        const gap = this.asGap(error);
+        if (gap !== null) {
+          // Not a failure to retry harder: the stream stops where it is and looks again at the poll pace.
+          await this.enterGap(gap);
+          if (signal.aborted) break;
+          await this.timers.sleep(this.pollDelay(), signal);
+          continue;
+        }
         this.current.consecutiveFailures += 1;
         this.report(error);
         if (signal.aborted) break;
@@ -296,6 +347,10 @@ export class IndexerLoop {
       return "idle";
     }
     if (previous !== null && compareEventIds(page.cursor, previous) === -1) throw new CursorRegressionError(previous, page.cursor);
+    // Every answer says where the node's window starts. A node that answered but starts after the ledger the stream
+    // needs has skipped what lies in between: the page is not applied (T-03, never skip silently).
+    const needed = this.neededLedger();
+    if (needed !== null && needed < page.oldestLedger) throw new StreamGapError(needed, page.oldestLedger, page.latestLedger);
 
     // From here on the page belongs to the processing step: it is neither interrupted nor skipped.
     await this.sink.accept({
@@ -308,6 +363,7 @@ export class IndexerLoop {
     });
     this.current.cursor = page.cursor;
     this.current.latestLedger = page.latestLedger;
+    this.leaveGap();
 
     const more = this.hasMore(page, previous);
     this.setState(more ? "catching_up" : "caught_up");
@@ -329,8 +385,13 @@ export class IndexerLoop {
         this.noteScanSucceeded();
         return page;
       } catch (error) {
-        if (!(error instanceof RpcLimitError)) throw error;
-        this.shrinkScanWindow(error);
+        if (error instanceof RpcLimitError) {
+          this.shrinkScanWindow(error);
+        } else if (error instanceof RpcOutOfRangeError && request.cursor !== undefined && this.cursorEdgeFallback(error)) {
+          continue;
+        } else {
+          throw error;
+        }
       }
     }
   }
@@ -360,6 +421,24 @@ export class IndexerLoop {
 
   private fail(message: string): never {
     throw new RangeError(message);
+  }
+
+  /**
+   * The node judges a cursor by *its* ledger (VF-51): the cursor that ends ledger `W - 1` is refused when the window
+   * starts at `W`, although the ledger the stream needs, `W`, is still there. Asking for it by ledger works, so the
+   * stream is not stopped (and a ledger not given up) for that one step. Returns whether to ask again that way.
+   */
+  private cursorEdgeFallback(error: RpcOutOfRangeError): boolean {
+    const needed = this.neededLedger();
+    if (needed === null || error.oldestLedger === null || error.latestLedger === null) return false;
+    if (needed < error.oldestLedger || needed > error.latestLedger) return false;
+    this.scanWindow ??= FIRST_SCAN_WINDOW;
+    this.windowSuccesses = 0;
+    this.logger.info(
+      { cursor: this.current.cursor, neededLedger: needed, nodeOldestLedger: error.oldestLedger },
+      "the node refused the cursor at the edge of its window; asking by ledger",
+    );
+    return true;
   }
 
   private shrinkScanWindow(error: RpcLimitError): void {
@@ -413,19 +492,65 @@ export class IndexerLoop {
 
   private report(error: unknown): void {
     const failures = this.current.consecutiveFailures;
-    if (error instanceof RpcOutOfRangeError) {
-      this.setState("gap");
-      this.logger.error(
-        { cursor: this.current.cursor, nodeOldestLedger: error.oldestLedger, nodeLatestLedger: error.latestLedger, failures },
-        "the node does not serve the ledger this stream needs; the cursor stays where it is",
-      );
-      return;
-    }
     this.setState("backing_off");
     // RPC errors are already sanitised (S-01). Others come from the database or the processing step: name and a short message only.
     const kind = isRpcError(error) ? error.kind : error instanceof CursorRegressionError ? "cursor_regression" : "other";
     const detail = error instanceof Error ? `${error.name}: ${error.message}`.slice(0, MAX_ERROR_TEXT) : "unknown error";
     this.logger.error({ kind, failures, cursor: this.current.cursor, error: detail }, "indexer cycle failed; the same page will be read again");
+  }
+
+  // --- gaps (I-06) -------------------------------------------------------------------------------------
+
+  /** The first ledger the next request has to scan: from the cursor, or from the configured start of a new stream. */
+  private neededLedger(): number | null {
+    const cursor = this.current.cursor;
+    return cursor !== null ? firstLedgerToRead(cursor) : (this.settings.startLedger ?? null);
+  }
+
+  /**
+   * A gap is the node saying the ledger the stream needs is *behind* its window. The same `-32600` also answers a
+   * ledger *ahead* of the tip (VF-50), which is a lagging or wrong node, an ordinary failure.
+   */
+  private asGap(error: unknown): StreamGapError | null {
+    if (error instanceof StreamGapError) return error;
+    if (!(error instanceof RpcOutOfRangeError)) return null;
+    const needed = this.neededLedger();
+    if (needed === null) return null;
+    if (error.oldestLedger !== null && needed >= error.oldestLedger) return null;
+    return new StreamGapError(needed, error.oldestLedger, error.latestLedger);
+  }
+
+  private async enterGap(gap: StreamGapError): Promise<void> {
+    const cursor = this.current.cursor;
+    if (this.gap === null) {
+      this.gap = { from: gap.from, nodeOldestLedger: gap.nodeOldestLedger, detectedAt: new Date() };
+      const fields = { cursor, neededLedger: gap.from, nodeOldestLedger: gap.nodeOldestLedger, nodeLatestLedger: gap.nodeLatestLedger };
+      this.logger.error(
+        fields,
+        cursor === null
+          ? "the node does not serve the configured start ledger; set INDEXER_START_LEDGER within the node's range"
+          : "GAP: the node no longer serves the ledger this stream needs; nothing is skipped, the stream waits for an operator (accept-gap) or a node that has the ledgers",
+      );
+    }
+    this.setState("gap");
+    if (cursor === null || this.gapRecorded || this.sink.recordGap === undefined) return;
+    try {
+      await this.sink.recordGap({ cursor, from: gap.from, nodeOldestLedger: gap.nodeOldestLedger });
+      this.gapRecorded = true;
+    } catch (error) {
+      const detail = error instanceof Error ? `${error.name}: ${error.message}`.slice(0, MAX_ERROR_TEXT) : "unknown error";
+      this.logger.error({ error: detail }, "could not record the gap; trying again at the next poll");
+    }
+  }
+
+  private leaveGap(): void {
+    if (this.gap === null) return;
+    this.logger.info(
+      { cursor: this.current.cursor, stoppedFor: Date.now() - this.gap.detectedAt.getTime() },
+      "the node serves the stream's ledgers again; the gap is over",
+    );
+    this.gap = null;
+    this.gapRecorded = false;
   }
 
   private setState(state: IndexerState): void {

@@ -284,8 +284,45 @@ model ChainCursor {
   /// The ledger the cursor is in, for lag metrics (I-08) and gap detection (I-06).
   lastLedger Int      @map("last_ledger")
   updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  /// `gap` while the node no longer serves the ledgers the stream needs (I-06): the stream does not advance until a
+  /// page applies again (the node serves the cursor) or an operator accepts the gap (`accept-gap`).
+  status        CursorStatus @default(running)
+  /// While in a gap: the first ledger that was not read, and the oldest ledger the node served when it was detected.
+  gapFrom       Int?         @map("gap_from")
+  gapTo         Int?         @map("gap_to")
+  gapDetectedAt DateTime?    @map("gap_detected_at") @db.Timestamptz(3)
 
   @@map("chain_cursors")
+}
+
+enum CursorStatus {
+  running
+  gap
+
+  @@map("cursor_status")
+}
+
+/// An operator's decision to skip ledgers the node can no longer serve (I-06). Append-only: the database rejects
+/// UPDATE, DELETE and TRUNCATE. `streamKey` is a name, not a foreign key, so the record outlives the stream's row.
+model GapAcceptance {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  streamKey      String   @map("stream_key")
+  network        Network
+  /// The ledgers `fromLedger` to `toLedger - 1` were never read and never will be by this stream.
+  fromLedger     Int      @map("from_ledger")
+  /// The first ledger the stream reads after the acceptance.
+  toLedger       Int      @map("to_ledger")
+  ledgersSkipped Int      @map("ledgers_skipped")
+  cursorBefore   String   @map("cursor_before")
+  cursorAfter    String   @map("cursor_after")
+  /// Who ran it: the name the operator gave, and the operating-system user of the process.
+  operator       String
+  osUser         String   @map("os_user")
+  reason         String?
+  acceptedAt     DateTime @default(now()) @map("accepted_at") @db.Timestamptz(3)
+
+  @@index([streamKey, acceptedAt])
+  @@map("gap_acceptances")
 }
 
 /// An event exactly as the node returned it, kept for provenance. Append-only: the database rejects UPDATE and DELETE.

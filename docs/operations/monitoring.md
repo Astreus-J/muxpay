@@ -7,7 +7,7 @@ Status: plan.
 | Signal | Source | Alert (starting thresholds, tune later) |
 |---|---|---|
 | Indexer lag (ledgers) | `network_latest_ledger − indexer_last_ledger` | warn > 20 (≈100 s), page > 120 (≈10 min) |
-| Stream status | `chain_cursors.status` | **page on `gap`** |
+| Stream status | `chain_cursors.status` (`gap_from`, `gap_to`, `gap_detected_at` say where and since when; I-06 writes it) | **page on `gap`** |
 | Outbox backlog | count of `pending` deliveries older than 1 min | warn > 100 |
 | Delivery failures | `failed` deliveries per hour | warn > 5 |
 | RPC errors | consecutive failures, failover events | warn on failover |

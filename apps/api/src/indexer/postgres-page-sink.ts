@@ -3,7 +3,7 @@ import { ledgerOfEventId, type RpcContractEvent } from "@muxpay/stellar";
 import pg from "pg";
 import type { PrismaService } from "../database/prisma.service.js";
 import { Prisma } from "../generated/prisma/client.js";
-import type { EventPage, IndexerLogger, PageSink } from "./indexer-loop.js";
+import type { EventPage, IndexerLogger, PageSink, StreamGap } from "./indexer-loop.js";
 import type { NewEventsHandler } from "./new-events-handler.js";
 import { CursorConflictError, StreamLockAbortedError, StreamLockLostError } from "./stream-errors.js";
 
@@ -44,7 +44,7 @@ export class PostgresPageSink implements PageSink {
   private lost = false;
 
   constructor(private readonly options: PostgresPageSinkOptions) {
-    this.streamKey = options.streamKey ?? `stellar:${options.network}:sac-events`;
+    this.streamKey = options.streamKey ?? streamKeyOf(options.network);
     this.lockKey = lockKeyOf(this.streamKey);
     this.lockRetryMs = options.lockRetryMs ?? DEFAULT_LOCK_RETRY_MS;
     this.timeoutMs = options.transactionTimeoutMs ?? DEFAULT_TRANSACTION_TIMEOUT_MS;
@@ -70,6 +70,20 @@ export class PostgresPageSink implements PageSink {
       },
       { timeout: this.timeoutMs, maxWait: this.timeoutMs },
     );
+  }
+
+  /**
+   * Marks the stream as stopped at a gap (I-06). Only the row whose cursor is the one the gap was found at: if the
+   * cursor moved meanwhile, nothing is written. The cursor itself is never touched.
+   */
+  async recordGap(gap: StreamGap): Promise<void> {
+    if (this.lock === undefined || this.lost) throw new StreamLockLostError(this.streamKey);
+    const marked = await this.options.prisma.chainCursor.updateMany({
+      where: { streamKey: this.streamKey, cursor: gap.cursor },
+      data: { status: "gap", gapFrom: gap.from, gapTo: gap.nodeOldestLedger, gapDetectedAt: new Date() },
+    });
+    if (marked.count !== 1)
+      this.options.logger.warn({ streamKey: this.streamKey }, "the gap was not recorded: the stored cursor is not the one it was found at");
   }
 
   /** Ends the lock connection, which releases the lock. Safe to call twice. */
@@ -184,10 +198,16 @@ export class PostgresPageSink implements PageSink {
         ? await tx.chainCursor.createMany({ data: [{ streamKey: this.streamKey, network, cursor: page.cursor, lastLedger }], skipDuplicates: true })
         : await tx.chainCursor.updateMany({
             where: { streamKey: this.streamKey, cursor: page.previousCursor },
-            data: { cursor: page.cursor, lastLedger, updatedAt: new Date() },
+            // A page that applies means the node served what the stream needed: whatever gap was recorded is over.
+            data: { cursor: page.cursor, lastLedger, updatedAt: new Date(), status: "running", gapFrom: null, gapTo: null, gapDetectedAt: null },
           });
     if (moved.count !== 1) throw new CursorConflictError(this.streamKey, page.previousCursor);
   }
+}
+
+/** One stream per network (a second stream is post-MVP): the name `accept-gap` and the monitoring look for. */
+export function streamKeyOf(network: "testnet" | "mainnet"): string {
+  return `stellar:${network}:sac-events`;
 }
 
 /** A signed 64-bit integer from the stream key, the form `pg_try_advisory_lock(bigint)` takes. Stable across runs. */
