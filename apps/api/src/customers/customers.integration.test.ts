@@ -23,18 +23,33 @@ afterAll(async () => {
   if (db) await db.drop();
 });
 
+/** The parts of a response these tests read: a customer, a page of them, a problem document, or the OpenAPI document. */
+interface ResponseBody {
+  id: string;
+  data: { id: string }[];
+  nextCursor: string | null;
+  paths: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
 const createCustomer = async (key: string, body: unknown = {}) => {
   const res = await api.call("/v1/customers", { method: "POST", key, body });
-  return { status: res.status, body: (await res.json()) as Record<string, any> };
+  return { status: res.status, body: (await res.json()) as ResponseBody };
 };
-const readBody = async (res: Response) => (await res.json()) as Record<string, any>;
+const readBody = async (res: Response) => (await res.json()) as ResponseBody;
 
 describe.skipIf(!shouldRunDatabaseTests)("customers API", { tags: ["integration"] }, () => {
   describe("create", () => {
     it("returns 201 with the customer and never shows the tenant", async () => {
       const { status, body } = await createCustomer(keyA, { externalId: "cus-create", name: "Ada", metadata: { plan: "pro", seats: 3 } });
       expect(status).toBe(201);
-      expect(body).toEqual({ id: expect.any(String), externalId: "cus-create", name: "Ada", metadata: { plan: "pro", seats: 3 }, createdAt: expect.any(String) });
+      expect(body).toEqual({
+        id: expect.any(String) as string,
+        externalId: "cus-create",
+        name: "Ada",
+        metadata: { plan: "pro", seats: 3 },
+        createdAt: expect.any(String) as string,
+      });
     });
 
     it("accepts an empty body: every field is optional", async () => {
@@ -209,6 +224,10 @@ describe.skipIf(!shouldRunDatabaseTests)("customers API", { tags: ["integration"
 
   it("documents the endpoints in the OpenAPI document", async () => {
     const doc = await readBody(await api.call("/v1/openapi.json"));
-    expect(Object.keys(doc["paths"]).filter((path) => path.startsWith("/v1/customers")).sort()).toEqual(["/v1/customers", "/v1/customers/{id}"]);
+    expect(
+      Object.keys(doc["paths"])
+        .filter((path) => path.startsWith("/v1/customers"))
+        .sort(),
+    ).toEqual(["/v1/customers", "/v1/customers/{id}"]);
   });
 });

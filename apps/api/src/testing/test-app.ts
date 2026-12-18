@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -6,8 +7,8 @@ import { vi } from "vitest";
 import { AppModule } from "../app.module.js";
 import { createTenantKey, type SeededKey } from "../auth/seed.js";
 import { configureApp } from "../bootstrap.js";
-import type { AppConfig } from "../common/config.js";
 import { createLogger } from "../common/logging.js";
+import { testConfig } from "../common/test-config.js";
 import { APP_CONFIG, LOGGER, PG_POOL, REDIS_CLIENT } from "../common/tokens.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 
@@ -31,7 +32,7 @@ export interface TestApp {
 
 /** The real HTTP application (AppModule and `configureApp`) on a test database, listening on a free port. */
 export async function createTestApp(databaseUrl: string, prisma: PrismaClient): Promise<TestApp> {
-  const config: AppConfig = { NODE_ENV: "test", PORT: 0, LOG_LEVEL: "silent", DATABASE_URL: databaseUrl, REDIS_URL: "redis://unused", API_KEY_PEPPER: PEPPER };
+  const config = testConfig({ PORT: 0, LOG_LEVEL: "silent", DATABASE_URL: databaseUrl, API_KEY_PEPPER: PEPPER });
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(APP_CONFIG)
     .useValue(config)
@@ -45,7 +46,7 @@ export async function createTestApp(databaseUrl: string, prisma: PrismaClient): 
   const app = moduleRef.createNestApplication();
   configureApp(app);
   await app.listen(0, "127.0.0.1");
-  const base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
+  const base = `http://127.0.0.1:${((app.getHttpServer() as Server).address() as AddressInfo).port}`;
 
   return {
     app,
