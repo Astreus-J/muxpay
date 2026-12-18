@@ -35,6 +35,20 @@ Controllers: HTTP only. Services: use cases and transactions. Repositories: only
 
 **Coverage**: reported in CI, not used as a merge gate. What is required instead is that every invariant listed in the architecture docs (idempotency layers, ledger balance, tenant isolation, signature verification) has at least one test that fails when the invariant is broken. Reviewers check this on PRs touching those areas.
 
+### Running tests
+
+Vitest runs once from the repository root (`vitest.config.mts`). Each app and package declares its project in its own `vitest.config.ts`; test tags and coverage are defined once, in `packages/config/src/vitest-preset.ts`. Run tests from the root: a package run on its own (`cd apps/api && npx vitest`) fails on any tagged test, because tags are defined at the root.
+
+| Command | Runs |
+|---|---|
+| `npm test` | Unit tests: every untagged test. No network, no database |
+| `npm run test:integration` | Tests tagged `integration`. They need `DATABASE_URL`; locally they are skipped without it, CI never skips them |
+| `npm run test:testnet` | Tests tagged `testnet`, which send real transactions. Skipped in every other run, including a plain `npx vitest` |
+| `npm run test:coverage` | Unit and integration tests with a coverage report in `coverage/`, no thresholds |
+| `npm test -- --project @muxpay/api` | One project only (the same works for the other scripts) |
+
+Tag a suite or a test with the options argument: `describe("registry migration", { tags: ["integration"] }, () => { ... })`. Keep set-up that needs the database (`beforeAll`) inside the tagged suite, so a run that filters it out never connects. A tag that is not defined in the preset fails the run; `npx vitest --list-tags` lists them.
+
 ## Code quality tooling
 
 ESLint (flat config) with type-aware rules, Prettier, `tsc --noEmit`, `npm audit` (reported), `cargo audit`, secret scan, markdown link check. All run in CI; PRs cannot merge red.
