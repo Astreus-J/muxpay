@@ -49,6 +49,20 @@ Vitest runs once from the repository root (`vitest.config.mts`). Each app and pa
 
 Tag a suite or a test with the options argument: `describe("registry migration", { tags: ["integration"] }, () => { ... })`. Keep set-up that needs the database (`beforeAll`) inside the tagged suite, so a run that filters it out never connects. A tag that is not defined in the preset fails the run; `npx vitest --list-tags` lists them.
 
+## Secret scanning
+
+CI runs [gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1, checksum verified, over every commit of every branch (`secrets` job). The rules are the gitleaks defaults plus a Stellar secret seed rule, in `.gitleaks.toml`. Findings are redacted in the log.
+
+- **A finding that is a real key:** rotate it first, then remove it. Deleting the commit does not take the value away from anyone who fetched it.
+- **A false positive:** add the narrowest allow-list entry to `.gitleaks.toml` (one value, or one rule on one path) with a one-line reason. Never allow-list a whole file for every rule.
+- **Before pushing:** `gitleaks git . --redact` scans the history; `gitleaks git --pre-commit --staged --redact .` scans what is staged.
+- **Optional pre-commit hook.** Install gitleaks from its [releases](https://github.com/gitleaks/gitleaks/releases) (verify the checksum), then:
+
+```bash
+printf '#!/bin/sh\nexec gitleaks git --pre-commit --staged --redact --no-banner .\n' > .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+```
+
 ## Code quality tooling
 
 ESLint (flat config in `packages/config/eslint.mjs`) with type-aware rules, Prettier (preset in `packages/config/prettier.config.mjs`), `.editorconfig`, `tsc --noEmit`, `npm audit` (reported), `cargo audit`, secret scan, markdown link check. All run in CI; PRs cannot merge red.
