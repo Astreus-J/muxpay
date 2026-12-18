@@ -1,5 +1,5 @@
-// Registry and tenancy tables (B-02) and the subledger (P-01). Chain data, payments
-// and webhooks arrive with I-02, I-03 and W-02. Constraints Prisma cannot express
+// Registry and tenancy tables (B-02), the subledger (P-01) and the indexer's raw events and cursors (I-02).
+// Payments and webhooks arrive with I-03 and W-02. Constraints Prisma cannot express
 // (CHECKs, triggers, the allocation function) live in the hand-written part of
 // the migration; see prisma/migrations/*_registry/migration.sql.
 
@@ -251,4 +251,40 @@ model Posting {
   @@index([journalId])
   @@index([accountId])
   @@map("postings")
+}
+
+/// Where one indexer stream resumes. Moves only in the transaction that stores the page it belongs to (I-02).
+model ChainCursor {
+  /// The stream, for example `stellar:testnet:sac-events`. The advisory lock is taken on a hash of it.
+  streamKey  String   @id @map("stream_key")
+  network    Network
+  /// The `getEvents` cursor of the last page applied: `<19-digit TOID>-<10-digit event index>`.
+  cursor     String
+  /// The ledger the cursor is in, for lag metrics (I-08) and gap detection (I-06).
+  lastLedger Int      @map("last_ledger")
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@map("chain_cursors")
+}
+
+/// An event exactly as the node returned it, kept for provenance. Append-only: the database rejects UPDATE and DELETE.
+/// Rows are inserted with ON CONFLICT DO NOTHING, and only newly inserted rows go on to matching.
+model RawEvent {
+  network    Network
+  /// `<19-digit TOID>-<10-digit event index>`, unique per network (VF-27).
+  eventId    String   @map("event_id")
+  ledger     Int
+  closedAt   DateTime @map("closed_at") @db.Timestamptz(3)
+  txHash     String   @map("tx_hash")
+  /// The SAC that emitted it, as a `C...` strkey.
+  contractId String   @map("contract_id")
+  /// Base64 XDR `ScVal`s, as a JSON array of strings.
+  topics     Json
+  /// Base64 XDR `ScVal`.
+  value      String
+  ingestedAt DateTime @default(now()) @map("ingested_at") @db.Timestamptz(3)
+
+  @@id([network, eventId])
+  @@index([network, ledger])
+  @@map("raw_events")
 }

@@ -4,9 +4,11 @@ import type { Logger } from "pino";
 import type { AppConfig } from "../common/config.js";
 import { APP_CONFIG, LOGGER } from "../common/tokens.js";
 import { IndexerService } from "./indexer.service.js";
-import { MemoryPageSink } from "./memory-page-sink.js";
+import { NoopNewEventsHandler, type NewEventsHandler } from "./new-events-handler.js";
+import { PostgresPageSink } from "./postgres-page-sink.js";
 import { PrismaAssetRegistry } from "./prisma-asset-registry.js";
-import { ASSET_REGISTRY, EVENT_SOURCE, PAGE_SINK } from "./tokens.js";
+import { PrismaService } from "../database/prisma.service.js";
+import { ASSET_REGISTRY, EVENT_SOURCE, NEW_EVENTS_HANDLER, PAGE_SINK } from "./tokens.js";
 
 const rpcLogger = (logger: Logger): RpcLogger => ({
   debug: (message, fields) => logger.debug(fields ?? {}, message),
@@ -25,7 +27,13 @@ const rpcLogger = (logger: Logger): RpcLogger => ({
     },
     PrismaAssetRegistry,
     { provide: ASSET_REGISTRY, useExisting: PrismaAssetRegistry },
-    { provide: PAGE_SINK, inject: [LOGGER], useFactory: (logger: Logger): MemoryPageSink => new MemoryPageSink(logger) },
+    { provide: NEW_EVENTS_HANDLER, inject: [LOGGER], useFactory: (logger: Logger): NoopNewEventsHandler => new NoopNewEventsHandler(logger) },
+    {
+      provide: PAGE_SINK,
+      inject: [PrismaService, APP_CONFIG, LOGGER, NEW_EVENTS_HANDLER],
+      useFactory: (prisma: PrismaService, config: AppConfig, logger: Logger, handler: NewEventsHandler): PostgresPageSink =>
+        new PostgresPageSink({ prisma, databaseUrl: config.DATABASE_URL, network: config.STELLAR_NETWORK, handler, logger }),
+    },
     IndexerService,
   ],
   exports: [IndexerService],
