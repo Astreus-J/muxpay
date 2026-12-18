@@ -12,6 +12,9 @@ import {
   PaymentPageDto,
   type BalancesView,
   type PaymentView,
+  type VaultBalancesView,
+  VaultBalancesDto,
+  VaultBalancesParams,
 } from "./payment.dto.js";
 import { PaymentsService } from "./payments.service.js";
 
@@ -45,5 +48,18 @@ export class CustomerBalancesController {
   @ApiOkResponse({ type: BalancesDto })
   balances(@Tenant() context: TenantContext, @Param() params: BalancesParams): Promise<BalancesView> {
     return this.payments.balances(context, params.id);
+  }
+}
+
+@ApiTags("vaults")
+@Controller("vaults")
+export class VaultBalancesController {
+  constructor(@Inject(PaymentsService) private readonly payments: PaymentsService) {}
+
+  @Get(":id/balances")
+  @ApiOperation({ summary: "What a vault holds per asset, with the unattributed part shown apart" })
+  @ApiOkResponse({ type: VaultBalancesDto })
+  balances(@Tenant() context: TenantContext, @Param() params: VaultBalancesParams): Promise<VaultBalancesView> {
+    return this.payments.vaultBalances(context, params.id);
   }
 }

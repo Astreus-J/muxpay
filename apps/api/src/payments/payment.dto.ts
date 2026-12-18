@@ -47,6 +47,21 @@ export const balancesSchema = z.object({
   balances: z.array(z.object({ assetId: z.uuid(), amount })).describe("One entry per asset the customer has been credited in, from the ledger postings."),
 });
 
+export const vaultBalancesSchema = z.object({
+  vaultId: z.uuid(),
+  assets: z
+    .array(
+      z.object({
+        assetId: z.uuid(),
+        total: amount.describe("Everything the subledger says the vault holds in this asset: attributed plus unattributed."),
+        attributed: amount.describe("The part credited to customers."),
+        unattributed: amount.describe("The part that arrived without a known destination and waits for an owner."),
+      }),
+    )
+    .describe("One entry per asset the vault has received, from the ledger postings."),
+});
+
+export type VaultBalancesView = z.infer<typeof vaultBalancesSchema>;
 export type PaymentView = z.infer<typeof paymentSchema>;
 export type ListPaymentsQuery = z.infer<typeof listPaymentsQuerySchema>;
 export type BalancesView = z.infer<typeof balancesSchema>;
@@ -57,3 +72,5 @@ export class ListPaymentsQueryDto extends createZodDto(listPaymentsQuerySchema) 
 export class PaymentIdParams extends createZodDto(z.object({ id: z.uuid() })) {}
 export class BalancesDto extends createZodDto(balancesSchema) {}
 export class BalancesParams extends createZodDto(z.object({ id: z.uuid() })) {}
+export class VaultBalancesDto extends createZodDto(vaultBalancesSchema) {}
+export class VaultBalancesParams extends createZodDto(z.object({ id: z.uuid() })) {}
