@@ -11,6 +11,14 @@ const HASH = "a".repeat(64);
 /** Returns a thunk, so a test can either call it for the config or pass it to `expect(...).toThrow`. */
 const load = (overrides: Record<string, string | undefined>) => () => loadConfig({ ...TEST_ENV, ...overrides });
 
+describe("rate limit settings", () => {
+  it.each(["RATE_LIMIT_KEY_PER_MINUTE", "RATE_LIMIT_IP_PER_MINUTE", "RATE_LIMIT_STRICT_PER_MINUTE"])("%s must be a whole number from 1 to 1000000", (name) => {
+    expect(load({ [name]: "1" })).not.toThrow();
+    expect(load({ [name]: "1000000" })).not.toThrow();
+    for (const bad of ["0", "-5", "1000001", "1.5", "many"]) expect(load({ [name]: bad }), `${name}=${bad}`).toThrow(name);
+  });
+});
+
 describe("loadConfig", () => {
   it("applies defaults and coerces numbers", () => {
     const config = loadConfig({ ...TEST_ENV, NODE_ENV: undefined, PORT: "8080" });
