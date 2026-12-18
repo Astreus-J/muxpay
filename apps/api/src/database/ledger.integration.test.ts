@@ -1,5 +1,6 @@
 import type { QueryResultRow } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { insertPaymentRow } from "../testing/payment-rows.js";
 import { createTestDatabase, failure, fakeStrkey, fakeWasmHash, shouldRunDatabaseTests, type TestDatabase } from "./test-database.js";
 
 let db: TestDatabase;
@@ -229,7 +230,7 @@ describe.skipIf(!shouldRunDatabaseTests)("journals and postings", { tags: ["inte
       { account: w.holdings, asset: w.asset, amount: 10n },
       { account: w.customerAccount, asset: w.asset, amount: -10n },
     ];
-    const paymentId = onlyRow((await q<{ id: string }>(`SELECT gen_random_uuid() AS id`)).rows).id;
+    const paymentId = await insertPaymentRow(db.pool, { tenantId: w.tenant, vaultId: w.vault, assetId: w.asset });
     await book(w.tenant, lines, { paymentId });
     expect((await failure(book(w.tenant, lines, { paymentId })))?.code).toBe("23505");
     await expect(book(w.tenant, lines, { kind: "reversal", paymentId })).resolves.toBeDefined();

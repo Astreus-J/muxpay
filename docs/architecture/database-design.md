@@ -113,7 +113,7 @@ The indexer operates under a system role and derives `tenant_id` from the matche
 
 - Enums `account_type` (`vault_holdings`, `customer`, `unattributed`) and `journal_kind` (`payment`, `reversal`, `adjustment`).
 - `accounts`: `vault_holdings` and `unattributed` accounts set `vault_id` and leave `customer_id` NULL; `customer` accounts set `customer_id` and leave `vault_id` NULL, so a customer has one account per asset across vaults. A CHECK enforces this. The unique index is `NULLS NOT DISTINCT`, written by hand in the migration because Prisma cannot express it. `ensureAccount` (`src/ledger/ledger-account.ts`) creates an account on first use, safely under concurrency.
-- `journals.payment_id` has no foreign key yet: the `payments` table arrives with I-03, which adds it. `UNIQUE(kind, payment_id)` already makes a payment bookable once per kind.
+- `journals.payment_id` has no foreign key yet: the `payments` table arrives with I-03, which adds it (done, see "What I-03 implemented"). `UNIQUE(kind, payment_id)` already makes a payment bookable once per kind.
 - `postings` carry `tenant_id` and `asset_id`. Two composite foreign keys keep a posting inside one tenant: `(tenant_id, journal_id)` and `(tenant_id, account_id, asset_id)`, the second also forcing the posting's asset to equal the account's asset. Amounts are non-zero.
 - The balance rule is per journal **and per asset**, so `+X` of one asset cannot offset `-X` of another. A deferred constraint trigger runs at COMMIT on every posting and every journal insert; a journal without postings is rejected too.
 - `accounts`, `journals` and `postings` reject `UPDATE`, `DELETE` and `TRUNCATE` by trigger. Corrections are new journals.
@@ -122,7 +122,7 @@ The indexer operates under a system role and derives `tenant_id` from the matche
 
 `postPayment` (`src/ledger/payment-posting.ts`) books one payment inside the caller's transaction: it gets or creates the vault holdings account and the customer (or unattributed) account, inserts the `payment` journal and posts `+X` to the vault and `-X` to the credit account. Idempotency comes from `UNIQUE(kind, payment_id)`: the journal insert is `ON CONFLICT DO NOTHING`, so a replay, even a concurrent one, finds the existing journal and writes nothing (`created: false`). Amounts must be between 1 and `i128::MAX` and are handled as `bigint`. `vaultHoldings`, `customerBalance` and `unattributedBalance` (`src/ledger/balances.ts`) read balances back; a credit account is stored negative, so its balance is the negated sum, and each helper filters by tenant (where it has one) and by asset.
 
-Two caller obligations: a replay is recognised by `paymentId` alone and nothing else is compared, so the caller passes the same data every time (until I-03 adds the foreign key to `payments`); and the transaction must run at `READ COMMITTED`, the default, because under `REPEATABLE READ` or `SERIALIZABLE` concurrent replays fail with a write conflict and must be retried (the result is still one journal).
+Two caller obligations: a replay is recognised by `paymentId` alone and nothing else is compared, so the caller passes the same data every time (the foreign key to `payments` that I-03 added keeps the tenant right, nothing else); and the transaction must run at `READ COMMITTED`, the default, because under `REPEATABLE READ` or `SERIALIZABLE` concurrent replays fail with a write conflict and must be retried (the result is still one journal).
 
 ## What I-02 implemented, and where it differs from the tables above
 
@@ -131,6 +131,16 @@ Two caller obligations: a replay is recognised by `paymentId` alone and nothing 
 - CHECKs: `event_id` and `cursor` are `<19 digits>-<10 digits>`, `contract_id` is `C` + 55 base32 characters, `tx_hash` is 64 lowercase hex, `ledger` is positive, `topics` is a JSON array. The database refuses a row the node could not have sent, which makes the page fail instead of storing it.
 - `raw_events` rejects `UPDATE`, `DELETE` and `TRUNCATE` by trigger (error `23000`), like the ledger tables. A stored event is what the node said; a correction is a new fact elsewhere, never an edit.
 - The advisory lock is not a table: see the [indexer architecture](indexer-architecture.md#implementation-status-i-01-i-02).
+
+## What I-03 implemented, and where it differs from the `payments` row above
+
+- `payments` has the columns listed, with `from_address` nullable (a `mint` has no sender) and the enum `payment_status` (`confirmed`, `unattributed`, `reversed`).
+- **Tenant isolation is in the foreign keys**, not only in the matcher. A payment names its vault with `(tenant_id, vault_id)`, its customer with `(tenant_id, customer_id)` and its destination with `(destination_id, tenant_id, vault_id, customer_id)`, so a payment cannot point at another tenant's customer, at a destination of another vault, or at a destination whose customer is not the payment's. A composite key with a NULL column is not checked, so `destination_id` set implies `customer_id` set by a CHECK; without it a payment could name a destination and skip the check.
+- `(vault_id, asset_id)` references `vault_assets`: a payment can only be of an asset its vault holds. `(vault_id, network)` references `vaults(id, network)`: a payment is on its vault's network. `(network, event_id)` references `raw_events`: every payment has the event it came from.
+- `journals (tenant_id, payment_id)` now references `payments (tenant_id, id)`, so a journal and its payment are of one tenant. It does not apply while `payment_id` is NULL.
+- CHECKs: `amount` from 1 to i128::MAX, `tx_hash` 64 lower-case hex, `ledger` positive, `from_address` a `G...` or `C...` address when present, `confirmed` implies a customer, `unattributed` implies none. A `reversed` payment keeps what it had.
+- Triggers: a payment cannot be deleted (TRUNCATE is refused because the append-only journals reference payments), and what the chain reported (id, tenant, network, event, vault, asset, amount, sender, hash, ledger, time, creation time) cannot change. `status`, `destination_id` and `customer_id` stay editable: the transitions and their guard are P-03.
+- Mux id 0 never matches: `destinations.mux_id` starts at 1 (B-02), so a transfer to mux id 0 is unattributed.
 
 ## Migration policy
 
