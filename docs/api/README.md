@@ -75,3 +75,18 @@ Envelope: `{ "id": "evt_…", "type": "payment.confirmed", "api_version": "v1", 
 ## Conventions
 
 Pagination: `?limit=` (1 to 100, default 20) and `?cursor=`; response `{ data: [], nextCursor: string | null }`. Lists are ordered by id, which is creation order (UUIDv7); the cursor is opaque. A repeated `externalId` answers 409 `conflict`; another tenant's id answers 404 `not_found`; `PATCH` takes `null` to clear `externalId` or `name` and replaces `metadata` as a whole. Idempotency: `Idempotency-Key` header. Request id: `X-Request-Id`. Errors: `{ type, title, status, detail, code, requestId }` with codes such as `validation_failed`, `not_found`, `unauthorized`, `rate_limited`, `idempotency_key_reuse`, `vault_not_verified`, `asset_not_supported`.
+
+### Idempotency-Key
+
+Send `Idempotency-Key: <value>` (1 to 255 visible ASCII characters, for example a UUID) on a `POST`, `PATCH`, `PUT` or `DELETE` to make a retry safe. The header is optional, and a `GET` ignores it. Keys belong to the tenant: two tenants can use the same value.
+
+| Situation | Answer |
+|---|---|
+| First request with the key | Runs, and a successful response (2xx) is stored |
+| Same key, same method, target (path and query) and body | The stored response again, with `Idempotent-Replayed: true`; the handler does not run. Key order inside the JSON body does not matter |
+| Same key, another method, target or body | `422` `idempotency_key_reuse` |
+| Same key while the first request is still running | `409` `conflict`; retry shortly |
+| The first request failed (any error response) | Nothing is stored and the key is free: the retry runs again |
+| 24 hours after the first request | The key is forgotten and the next request runs as a new one |
+
+A request that dies without answering leaves its key claimed; after 60 seconds a retry takes it over. A request refused by authentication, scope or key validation never claims a key.
