@@ -126,3 +126,72 @@ describe("isBlockedAddress", () => {
     expect(isBlockedAddress("::ffff:808:808")).toBe(false);
   });
 });
+
+describe("isBlockedAddress range edges", () => {
+  // Written out again here, not read from the source, so a wrong prefix in `webhook-url.ts` shows up.
+  const V4: ReadonlyArray<readonly [string, number]> = [
+    ["0.0.0.0", 8],
+    ["10.0.0.0", 8],
+    ["100.64.0.0", 10],
+    ["127.0.0.0", 8],
+    ["169.254.0.0", 16],
+    ["172.16.0.0", 12],
+    ["192.0.0.0", 24],
+    ["192.0.2.0", 24],
+    ["192.88.99.0", 24],
+    ["192.168.0.0", 16],
+    ["198.18.0.0", 15],
+    ["198.51.100.0", 24],
+    ["203.0.113.0", 24],
+    ["224.0.0.0", 4],
+    ["240.0.0.0", 4],
+  ];
+  const V6: ReadonlyArray<readonly [string, number]> = [
+    ["::", 96],
+    ["64:ff9b::", 96],
+    ["64:ff9b:1::", 48],
+    ["2001::", 32],
+    ["2001:db8::", 32],
+    ["2002::", 16],
+    ["fec0::", 10],
+    ["fc00::", 7],
+    ["fe80::", 10],
+    ["ff00::", 8],
+  ];
+
+  const v4ToInt = (a: string): bigint => a.split(".").reduce((n, part) => n * 256n + BigInt(part), 0n);
+  const intToV4 = (n: bigint): string => [24n, 16n, 8n, 0n].map((shift) => String((n >> shift) & 255n)).join(".");
+  // Every ::-form here is spelled out in full, so the helper needs no compression logic.
+  const v6ToInt = (a: string): bigint => {
+    const [head = "", tail = ""] = a.split("::");
+    const left = head === "" ? [] : head.split(":");
+    const right = tail === "" ? [] : tail.split(":");
+    const groups = [...left, ...Array<string>(8 - left.length - right.length).fill("0"), ...right];
+    return groups.reduce((n, g) => n * 65536n + BigInt(`0x${g}`), 0n);
+  };
+  const intToV6 = (n: bigint): string => Array.from({ length: 8 }, (_, i) => ((n >> BigInt(16 * (7 - i))) & 0xffffn).toString(16)).join(":");
+
+  const ranges = (list: ReadonlyArray<readonly [string, number]>, bits: number, toInt: (a: string) => bigint) =>
+    list.map(([network, prefix]) => {
+      const first = toInt(network);
+      return { network, prefix, first, last: first + (1n << BigInt(bits - prefix)) - 1n };
+    });
+  const v4 = ranges(V4, 32, v4ToInt);
+  const v6 = ranges(V6, 128, v6ToInt);
+  const covered = (list: typeof v4, n: bigint): boolean => list.some((r) => n >= r.first && n <= r.last);
+
+  describe.each([
+    { label: "IPv4", list: v4, max: (1n << 32n) - 1n, format: intToV4 },
+    { label: "IPv6", list: v6, max: (1n << 128n) - 1n, format: intToV6 },
+  ])("$label", ({ list, max, format }) => {
+    it.each(list.map((r) => [`${r.network}/${r.prefix}`, r] as const))("%s: first and last address are blocked", (_name, r) => {
+      expect(isBlockedAddress(format(r.first))).toBe(true);
+      expect(isBlockedAddress(format(r.last))).toBe(true);
+    });
+
+    it.each(list.map((r) => [`${r.network}/${r.prefix}`, r] as const))("%s: the addresses just outside follow the other ranges", (_name, r) => {
+      if (r.first > 0n) expect(isBlockedAddress(format(r.first - 1n))).toBe(covered(list, r.first - 1n));
+      if (r.last < max) expect(isBlockedAddress(format(r.last + 1n))).toBe(covered(list, r.last + 1n));
+    });
+  });
+});
