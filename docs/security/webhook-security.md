@@ -8,10 +8,12 @@ signed payload  = "<t>.<raw request body>"
 v1              = HMAC-SHA256(endpointSecret, signed payload)
 ```
 
-- `endpointSecret` is generated per endpoint (32 random bytes, `whsec_…`), shown once, stored encrypted.
+- `endpointSecret` is generated per endpoint (32 random bytes, `whsec_…`), shown once, stored encrypted. The HMAC key is the whole secret string as UTF-8, prefix included.
 - Receivers **must** use the raw body bytes, compare in constant time, and reject if `|now − t| > 300 s`.
 - During rotation the header may carry two `v1` values; accept either.
-- Reference verifier: `muxpay.webhooks.verify()` (SDK). Test vectors are published so any language can reimplement.
+- `t` is Unix seconds, written without leading zeros; `v1` is 64 lowercase hex characters. Other schemes in the header are ignored.
+- Implementation: `signWebhook`, `verifyWebhookSignature` and `verifyWebhook` in `packages/shared/src/webhooks/signature.ts`, used by the API signer and bundled into the SDK's `muxpay.webhooks.verify()`.
+- Test vectors: [`packages/shared/fixtures/webhooks/signature-vectors.json`](../../packages/shared/fixtures/webhooks/signature-vectors.json), signing and verification cases (tolerance edges, tampered body, wrong secret, rotation, malformed headers), so any language can reimplement and check itself.
 
 ## Delivery headers
 
