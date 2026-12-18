@@ -14,9 +14,21 @@ DATABASE_URL=postgresql://... REDIS_URL=redis://... npm run start:api -w @muxpay
 npm test -w @muxpay/api
 ```
 
+## Authentication and tenants
+
+Every HTTP route needs `Authorization: Bearer mpk_<prefix>_<secret>` unless it is marked `@Public()`. Controllers get the caller with `@Tenant() ctx: TenantContext` and reach tenant data only through `TenantDbService.forTenant(ctx)`. Details and limits: [API security](../../docs/security/api-security.md).
+
+Create a tenant and a key (printed once; needs `DATABASE_URL` and `API_KEY_PEPPER`):
+
+```bash
+node dist/cli/seed-tenant.js --name demo --scopes read,write --expires-in-days 30   # new tenant
+node dist/cli/seed-tenant.js --tenant-id <uuid> --scopes read                       # extra key for a tenant
+docker compose --profile app run --rm --no-deps api node dist/cli/seed-tenant.js --name demo   # inside compose
+```
+
 Database: Prisma 7 with raw SQL appended to migrations (`prisma/`). `npm run db:migrate -w @muxpay/api` applies them; `npm test` runs the database tests when `DATABASE_URL` points at a Postgres server (they create and drop their own databases, and are skipped locally without it, never in CI). `prisma generate` runs before build, typecheck and test; the client is not committed.
 
-Required environment today: `DATABASE_URL`, `REDIS_URL`. Optional: `PORT`, `LOG_LEVEL`, `NODE_ENV`. F-08 adds the full configuration module and `.env.example`.
+Required environment today: `DATABASE_URL`, `REDIS_URL`, `API_KEY_PEPPER` (32+ characters). Optional: `PORT`, `LOG_LEVEL`, `NODE_ENV`. F-08 adds the full configuration module and `.env.example`.
 
 ## What the bootstrap guarantees
 

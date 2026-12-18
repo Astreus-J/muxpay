@@ -2,19 +2,24 @@
 
 ## Authentication
 
-- Header: `Authorization: Bearer mpk_<prefix>_<secret>`.
-- Lookup by `prefix`; verify `HMAC-SHA256(API_KEY_PEPPER, fullKey)` equals `key_hash` with `crypto.timingSafeEqual`.
-- Reject revoked or expired keys; update `last_used_at` at most once per minute per key.
-- Responses never differentiate "unknown prefix" from "wrong secret" (`401`, same body and timing class).
-- Keys are shown once at creation.
+- Header: `Authorization: Bearer mpk_<prefix>_<secret>`. `prefix` is 12 lowercase hex characters (public, `UNIQUE`), `secret` is 64 lowercase hex characters (256 random bits). Hex has no `_`, so the key splits unambiguously; any other shape is rejected before the database is touched.
+- Lookup by `prefix`; verify `HMAC-SHA256(API_KEY_PEPPER, fullKey)` equals `key_hash` with `crypto.timingSafeEqual`. `API_KEY_PEPPER` must be at least 32 characters, and the `.env.example` placeholder is refused when `NODE_ENV=production`. Changing the pepper invalidates every key.
+- Reject revoked or expired keys (a key is expired at its `expires_at` instant, not after it); update `last_used_at` at most once per minute per key (an in-memory check plus a `WHERE last_used_at < now - 1 min` condition, so several processes still write once a minute).
+- Missing header, malformed key, unknown prefix, wrong secret, revoked key and expired key all get the **same** `401`: same status, body (apart from `requestId`) and `WWW-Authenticate: Bearer realm="muxpay"`. Every path computes one HMAC and one constant-time comparison (unknown prefixes compare against a zero hash). Timing was not measured, only the code path is equalised.
+- A valid key of a suspended tenant gets `403 forbidden`: the key is genuine, so naming the reason leaks nothing.
+- Keys are shown once at creation (`node dist/cli/seed-tenant.js`). Only the prefix and the HMAC are stored; neither the secret nor the full key is ever logged (the `Authorization` header is redacted and the request logger does not record headers).
 
 ## Authorization
 
-Scopes: `read` (GET), `write` (POST/PATCH/DELETE on tenant resources), `admin` (key and endpoint management). MVP enforces `read` vs `write` and reserves `admin`. Tenant is derived from the key, never from a request parameter.
+Scopes: `read` (GET, HEAD, OPTIONS), `write` (POST/PATCH/PUT/DELETE on tenant resources), `admin` (key and endpoint management, via `@RequireScope("admin")`). Scopes are explicit and do not imply each other: a key that should write and read has both. Tenant is derived from the key, never from a request parameter.
+
+The guard is global (`APP_GUARD`): every HTTP route needs a valid key unless it is marked `@Public()`. Today the public routes are `/health/live`, `/health/ready` and the OpenAPI document at `/v1/openapi.json` (served by the Swagger module outside Nest's guards; it holds no tenant data, but it is the one `/v1` URL without a key).
 
 ## Tenant isolation
 
 Services require `TenantContext`; queries include `tenant_id`; foreign ids return `404`. Cross-tenant integration tests cover every resource. RLS later (FR-22).
+
+How it is enforced in code (B-03): feature code never receives the raw `PrismaService`. It calls `TenantDbService.forTenant(ctx)`, which returns a client with four models (`customer`, `vault`, `destination`, `apiKey`) and nothing else: no raw SQL, no transactions, no tenants or global tables. A Prisma extension adds `tenant_id` to every read, update and delete, forces it on every create and upsert, rejects any `where` or `data` that names another tenant (including compound keys such as `tenantId_externalId`), and **denies any operation it does not list** instead of running it unscoped. Tests assert that the SQL of each allowed operation contains `tenant_id`. The composite foreign keys from B-02 stay as the last line of defence for nested writes and for `destination` references. Limits: the extension cannot see inside nested relation writes, and `ApiKeyService.authenticate` is the one place that reads `api_keys` without a tenant (it has to, to find the tenant). A transactional variant is not exposed yet; it arrives with the first service that needs it (destination creation with `allocateMuxId`).
 
 ## Input validation
 

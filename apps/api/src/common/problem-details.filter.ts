@@ -69,6 +69,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     }
     response.statusCode = problem.status;
     response.setHeader("Content-Type", "application/problem+json; charset=utf-8");
+    if (problem.status === 401) response.setHeader("WWW-Authenticate", 'Bearer realm="muxpay"');
     response.end(JSON.stringify(problem));
   }
 

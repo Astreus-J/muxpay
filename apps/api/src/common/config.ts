@@ -10,6 +10,13 @@ const schema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().min(1),
+  /** Secret mixed into API key hashes. Losing or changing it invalidates every key. */
+  API_KEY_PEPPER: z.string().min(32),
+});
+
+const refined = schema.refine((env) => env.NODE_ENV !== "production" || !env.API_KEY_PEPPER.includes("change-me"), {
+  path: ["API_KEY_PEPPER"],
+  message: "placeholder value in production",
 });
 
 export type AppConfig = z.infer<typeof schema>;
@@ -19,7 +26,7 @@ export type AppConfig = z.infer<typeof schema>;
  * their values, because DATABASE_URL and REDIS_URL can carry passwords.
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  const result = schema.safeParse(env);
+  const result = refined.safeParse(env);
   if (result.success) return result.data;
   const names = [...new Set(result.error.issues.map((issue) => issue.path.join(".")))];
   throw new Error(`Invalid or missing environment variables: ${names.join(", ")}`);

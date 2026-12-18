@@ -1,0 +1,100 @@
+import { Inject, Injectable } from "@nestjs/common";
+import type { TenantContext } from "../auth/tenant-context.js";
+import { PrismaService } from "./prisma.service.js";
+
+type AnyArgs = Record<string, unknown> | undefined;
+type Hook = { operation: string; args: AnyArgs; query: (args: AnyArgs) => Promise<unknown> };
+
+/** Operations that filter by `where`; the tenant condition is ANDed in. */
+const FILTERED = new Set(["findMany", "findFirst", "findFirstOrThrow", "count", "aggregate", "groupBy", "updateMany", "updateManyAndReturn", "deleteMany"]);
+/** Operations that address one row by a unique `where`; the tenant is added as an extra condition. */
+const UNIQUE = new Set(["findUnique", "findUniqueOrThrow", "update", "delete"]);
+
+class TenantViolation extends Error {
+  constructor(message: string) {
+    super(`tenant scope: ${message}`);
+  }
+}
+
+/** True when a where/data object names a tenant other than the caller's, directly or through a compound unique key. */
+function namesOtherTenant(value: unknown, tenantId: string): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  for (const [key, inner] of Object.entries(value)) {
+    if (key === "tenantId") return inner !== tenantId && !(typeof inner === "object" && inner !== null && namesOtherTenant({ tenantId: (inner as { equals?: unknown }).equals }, tenantId));
+    if (key.startsWith("tenantId_") && namesOtherTenant(inner, tenantId)) return true;
+  }
+  return false;
+}
+
+function withTenant(data: unknown, tenantId: string): Record<string, unknown> {
+  const record = (data ?? {}) as Record<string, unknown>;
+  if ("tenant" in record) throw new TenantViolation("nested `tenant` relation is not allowed; the tenant comes from the context");
+  if (namesOtherTenant(record, tenantId)) throw new TenantViolation("data names another tenant");
+  return { ...record, tenantId };
+}
+
+/**
+ * Prisma extension that confines a client to one tenant. Default deny: an operation that is not
+ * listed here throws instead of running unscoped.
+ */
+export function scopeTo(tenantId: string) {
+  return async ({ operation, args, query }: Hook): Promise<unknown> => {
+    const a = (args ?? {}) as Record<string, unknown>;
+
+    if (FILTERED.has(operation)) {
+      if (namesOtherTenant(a["where"], tenantId)) throw new TenantViolation("where names another tenant");
+      const data = a["data"];
+      if (data !== undefined && namesOtherTenant(data, tenantId)) throw new TenantViolation("data names another tenant");
+      return query({ ...a, where: { AND: [a["where"] ?? {}, { tenantId }] } });
+    }
+    if (UNIQUE.has(operation)) {
+      if (namesOtherTenant(a["where"], tenantId)) throw new TenantViolation("where names another tenant");
+      const data = a["data"];
+      if (data !== undefined && namesOtherTenant(data, tenantId)) throw new TenantViolation("data names another tenant");
+      return query({ ...a, where: { ...(a["where"] as object), tenantId } });
+    }
+    if (operation === "create" || operation === "createManyAndReturn" || operation === "createMany") {
+      const data = a["data"];
+      return query({ ...a, data: Array.isArray(data) ? data.map((row) => withTenant(row, tenantId)) : withTenant(data, tenantId) });
+    }
+    if (operation === "upsert") {
+      if (namesOtherTenant(a["where"], tenantId) || namesOtherTenant(a["update"], tenantId)) throw new TenantViolation("upsert names another tenant");
+      return query({ ...a, where: { ...(a["where"] as object), tenantId }, create: withTenant(a["create"], tenantId) });
+    }
+    throw new TenantViolation(`operation ${operation} is not allowed on a tenant client`);
+  };
+}
+
+/**
+ * The only way for tenant-facing code to reach tenant-owned tables. It exposes four models and
+ * nothing else: no raw queries, no transactions, no tenants, no global tables.
+ */
+export interface TenantDb {
+  readonly customer: PrismaService["customer"];
+  readonly vault: PrismaService["vault"];
+  readonly destination: PrismaService["destination"];
+  readonly apiKey: PrismaService["apiKey"];
+}
+
+@Injectable()
+export class TenantDbService {
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
+  forTenant(context: TenantContext): TenantDb {
+    // A JavaScript caller can still pass nothing; the type system covers TypeScript callers.
+    if ((context as TenantContext | undefined)?.tenantId === undefined || context.tenantId === "") {
+      throw new TenantViolation("a TenantContext is required");
+    }
+    const hook = scopeTo(context.tenantId);
+    const scoped = this.prisma.$extends({
+      name: "tenant-scope",
+      query: {
+        customer: { $allOperations: hook },
+        vault: { $allOperations: hook },
+        destination: { $allOperations: hook },
+        apiKey: { $allOperations: hook },
+      },
+    });
+    return { customer: scoped.customer, vault: scoped.vault, destination: scoped.destination, apiKey: scoped.apiKey } as unknown as TenantDb;
+  }
+}

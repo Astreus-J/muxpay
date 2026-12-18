@@ -7,6 +7,7 @@ import { createZodDto } from "nestjs-zod";
 import { z } from "zod";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppModule } from "./app.module.js";
+import { Public } from "./auth/decorators.js";
 import { configureApp } from "./bootstrap.js";
 import type { AppConfig } from "./common/config.js";
 import { AppException, ErrorCode } from "./common/errors.js";
@@ -18,6 +19,8 @@ class EchoDto extends createZodDto(
   z.object({ name: z.string().min(1).describe("Customer name"), amount: z.string().regex(/^\d+$/) }),
 ) {}
 
+// These tests are about error handling, not authentication (see auth.integration.test.ts).
+@Public()
 @Controller("test")
 class TestController {
   @Post("echo")
@@ -51,6 +54,7 @@ const config: AppConfig = {
   LOG_LEVEL: "debug",
   DATABASE_URL: "postgresql://unused",
   REDIS_URL: "redis://unused",
+  API_KEY_PEPPER: "x".repeat(32),
 };
 
 const pool = { query: vi.fn(), end: vi.fn() };

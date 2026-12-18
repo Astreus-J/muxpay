@@ -12,6 +12,7 @@ x-app-env: &app-env
   LOG_LEVEL: ${LOG_LEVEL:-info}
   DATABASE_URL: postgresql://${POSTGRES_USER:-muxpay}:${POSTGRES_PASSWORD:?copy .env.example to .env and set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-muxpay}
   REDIS_URL: redis://redis:6379
+  API_KEY_PEPPER: ${API_KEY_PEPPER:?copy .env.example to .env and set API_KEY_PEPPER}
 
 x-app: &app
   build:
@@ -29,7 +30,8 @@ x-app: &app
 
 services:
   postgres:
-    # Exact tag plus digest: the image cannot change under us.
+    # The digest decides what runs. The tag is a label: on 2026-12-18 it already resolved to a newer
+    # build (sha256:84962f84...) than the one pinned here, which is the build CI and the tests ran on.
     image: postgres:17.12-alpine3.25@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
     restart: unless-stopped
     environment:
