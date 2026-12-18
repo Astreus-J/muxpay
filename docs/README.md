@@ -22,7 +22,7 @@ Status labels: **Planned** (designed, not built), **Validated** (confirmed by ex
 | API | [api draft](api/README.md) |
 | Demo | [demo plan](demo/demo-plan.md) |
 | Development | [conventions](development/conventions.md), [planning workflow](development/planning-workflow.md) |
-| Planning | [execution plan](planning/execution-plan.md), [issue index](planning/issue-index.md), [GitHub setup](planning/github-setup.md), [open questions](planning/open-questions.md) |
+| Planning | [execution plan](planning/execution-plan.md), [issue index](planning/issue-index.md), [GitHub setup](planning/github-setup.md), [open questions](planning/open-questions.md), [ownership and merge rule](planning/ownership.md) |
 
 ## Identifier legend
 

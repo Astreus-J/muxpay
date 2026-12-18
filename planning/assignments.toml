@@ -1,0 +1,41 @@
+# Issue ownership. Every issue also has the project owner as co-assignee (see scripts/planning/assign_issues.py).
+# Reasoning is in docs/planning/ownership.md. Edit this file, then re-run the script; it is idempotent.
+
+owner = "Santozz-x"
+
+[people.Santozz-x]
+role = "Project owner: chain, indexer core, integration, security review, release"
+issues = [
+  "R-01","R-02","R-03","R-04","R-05","R-06","R-07","R-08",
+  "F-01","F-02","F-12",
+  "C-01","C-02","C-03","C-04","C-05","C-06","C-07","C-08",
+  "S-01","S-02","S-03","S-04","S-05",
+  "I-01","I-02","I-05","I-06","I-07","I-10",
+  "B-01",
+  "DM-01","DM-03",
+  "QA-03","QA-05","QA-09",
+  "RL-01","RL-02","RL-03",
+]
+
+[people.MariaPereiraTI]
+role = "Backend data layer: tenancy schema, subledger, matcher, payments API, webhook delivery"
+issues = [
+  "F-06",
+  "B-02","B-03","B-04","B-05","B-06","B-07","B-08","B-11","B-12",
+  "I-03","I-04","I-08","I-09",
+  "P-01","P-02","P-03","P-04","P-05","P-06","P-07","P-08",
+  "W-03","W-05",
+  "QA-02","QA-07",
+]
+
+[people.wallace-mht]
+role = "TypeScript surface: SDK, webhook contract and signing, tooling, dashboard, demo receiver, docs"
+issues = [
+  "F-03","F-04","F-05","F-07","F-08","F-09","F-10","F-11",
+  "B-09","B-10",
+  "W-01","W-02","W-04","W-06","W-07","W-08",
+  "K-01","K-02","K-03","K-04","K-05","K-06","K-07",
+  "DM-02","DM-04","DM-05",
+  "D-01","D-02","D-03","D-04","D-05","D-06",
+  "QA-01","QA-04","QA-06","QA-08",
+]

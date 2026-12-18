@@ -15,6 +15,7 @@ Thanks for helping. The project is in its planning phase: contributions today ar
 2. Branch from `main`: `feature/<issue>-<slug>`, `fix/…`, `docs/…`, `refactor/…`, `chore/…`.
 3. Commit with [Conventional Commits](https://www.conventionalcommits.org/): `feat(indexer): persist raw events idempotently`.
 4. Open a pull request linking the issue (`Closes #n`). Keep it small. The PR title follows the same convention (squash merge uses it).
+5. **Only the project owner (`@Santozz-x`) merges.** Everyone else opens the pull request, gets it green, and asks for review; nobody merges their own or anyone else's PR, even where the GitHub UI allows it. Every issue lists the project owner as co-assignee, so the owner reviews each one. Ownership of issues is in [docs/planning/ownership.md](docs/planning/ownership.md).
 5. CI must be green. For changes to money paths (indexer, ledger, webhooks, auth), include a test that fails without your change.
 6. Update docs and, if a decision changed, the ADR.
 

@@ -19,3 +19,7 @@ Closes #
 
 ## Risks and rollout
 <!-- Anything reviewers should check twice. -->
+
+## Merge
+
+- [ ] I am not merging this myself. Only the project owner merges.
