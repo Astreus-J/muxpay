@@ -6,7 +6,8 @@
   "description": "Stellar integration: RPC client, W address codec, SAC event parser.",
   "license": "Apache-2.0",
   "dependencies": {
-    "@muxpay/shared": "*"
+    "@muxpay/shared": "*",
+    "@stellar/stellar-sdk": "^17.5.0"
   },
   "devDependencies": {
     "@muxpay/config": "*"

@@ -35,7 +35,7 @@ With one builder these become a single queue ordered by the critical path first,
 |---|---|---|---|
 | D0 | Thu 12-17 | Planning approved; owner decisions Q-01, Q-03, Q-04, Q-08 | |
 | D1 | Fri 12-18 | F-02, F-03, F-06, C-02, C-06, R-05, R-06, F-01 (if approved) | |
-| D2 | Sat 12-19 | **R-01 spike**, C-01, C-03, S-01, S-02, F-05, F-07 | **G0 end of day: E-01 passes or stop and re-plan** |
+| D2 | Sat 12-19 | **R-01 spike**, C-01, C-03, S-01, S-02, F-05, F-07 | **G0 end of day: E-01 passes or stop and re-plan** (**G0 passed on 2026-12-18**, a day early, see VF-21; the plan above keeps its original dates) |
 | D3 | Sun 12-20 | R-03, R-08, S-03, B-01, C-04, C-05, start B-02 | **G1: M1 and M2 done; compute velocity; apply cut ladder if behind** |
 | D4 | Mon 12-21 | B-02, I-01, QA-02, P-01 | M3 exit |
 | D5 | Tue 12-22 | I-02, I-03, P-02, B-03 | |
