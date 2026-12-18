@@ -124,6 +124,14 @@ The indexer operates under a system role and derives `tenant_id` from the matche
 
 Two caller obligations: a replay is recognised by `paymentId` alone and nothing else is compared, so the caller passes the same data every time (until I-03 adds the foreign key to `payments`); and the transaction must run at `READ COMMITTED`, the default, because under `REPEATABLE READ` or `SERIALIZABLE` concurrent replays fail with a write conflict and must be retried (the result is still one journal).
 
+## What I-02 implemented, and where it differs from the tables above
+
+- `chain_cursors` has `stream_key`, `network`, `cursor`, `last_ledger`, `updated_at`. `status`, `gap_from` and `gap_to` are not there: nothing writes them until I-06 (gap detection against RPC retention), which adds them in its own migration.
+- `raw_events` has no `tx_index` or `op_index`: the `getEvents` response has no such fields (VF-27); the position is in `event_id`. It has `(network, ledger)` as an index, for the backfill that I-06 will need.
+- CHECKs: `event_id` and `cursor` are `<19 digits>-<10 digits>`, `contract_id` is `C` + 55 base32 characters, `tx_hash` is 64 lowercase hex, `ledger` is positive, `topics` is a JSON array. The database refuses a row the node could not have sent, which makes the page fail instead of storing it.
+- `raw_events` rejects `UPDATE`, `DELETE` and `TRUNCATE` by trigger (error `23000`), like the ledger tables. A stored event is what the node said; a correction is a new fact elsewhere, never an edit.
+- The advisory lock is not a table: see the [indexer architecture](indexer-architecture.md#implementation-status-i-01-i-02).
+
 ## Migration policy
 
 Forward-only. Destructive changes need an ADR note. Constraints and triggers live in hand-written SQL appended to the generated migration under `apps/api/prisma/migrations`. CI applies the migrations to a clean database (`prisma migrate deploy`) and fails if `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma` finds differences, so a hand-written object that Prisma would try to undo is caught.

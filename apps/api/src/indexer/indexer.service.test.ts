@@ -10,7 +10,10 @@ import { ShutdownController } from "../common/shutdown.js";
 import { PrismaService } from "../database/prisma.service.js";
 import type { EventPage, EventSource, PageSink } from "./indexer-loop.js";
 import { IndexerService } from "./indexer.service.js";
-import { EVENT_SOURCE, PAGE_SINK } from "./tokens.js";
+import { StreamLockLostError } from "./stream-errors.js";
+import { NoopNewEventsHandler } from "./new-events-handler.js";
+import { PostgresPageSink } from "./postgres-page-sink.js";
+import { EVENT_SOURCE, NEW_EVENTS_HANDLER, PAGE_SINK } from "./tokens.js";
 
 /**
  * The indexer entry point with its real wiring (module graph, hooks, shutdown order) and fakes only at the edges:
@@ -136,6 +139,70 @@ describe("indexer entry point", () => {
     await closing;
 
     expect(order).toEqual(["page started", "page finished", "database closed"]);
+  });
+
+  it("builds the real sink for the configured network, with the matcher hook, and connects to nothing until it is asked to", async () => {
+    vi.stubEnv("STELLAR_NETWORK", "mainnet");
+    vi.stubEnv("STELLAR_RPC_URLS", "https://rpc.example.test");
+    const app = await Test.createTestingModule({ imports: [IndexerAppModule] })
+      .overrideProvider(PrismaService)
+      .useValue({})
+      .overrideProvider(PG_POOL)
+      .useValue({ end: () => Promise.resolve() })
+      .overrideProvider(REDIS_CLIENT)
+      .useValue({ quit: () => Promise.resolve("OK") })
+      .compile();
+
+    const sink = app.get<PostgresPageSink>(PAGE_SINK);
+
+    expect(sink).toBeInstanceOf(PostgresPageSink);
+    expect(sink.streamKey).toBe("stellar:mainnet:sac-events");
+    expect(app.get<NoopNewEventsHandler>(NEW_EVENTS_HANDLER)).toBeInstanceOf(NoopNewEventsHandler);
+    expect((sink as unknown as { options: { handler: unknown; databaseUrl: string; network: string } }).options).toMatchObject({
+      handler: app.get<NoopNewEventsHandler>(NEW_EVENTS_HANDLER),
+      databaseUrl: TEST_ENV["DATABASE_URL"],
+      network: "mainnet",
+    });
+    await app.close();
+  });
+
+  it("gives the sink back after the loop has stopped and before the database closes", async () => {
+    const holder: { built?: Built } = {};
+    const sink: PageSink = {
+      resumeCursor: () => Promise.resolve(null),
+      accept: () => Promise.resolve(),
+      close: () => {
+        holder.built?.order.push("sink closed");
+        return Promise.resolve();
+      },
+    };
+    const built = await build({ sink, assetIds: [contract(1)] });
+    holder.built = built;
+    await built.app.init();
+    await vi.waitFor(() => expect(built.source.requests.length).toBeGreaterThan(0));
+
+    await built.app.close();
+
+    expect(built.order).toEqual(["sink closed", "database closed"]);
+  });
+
+  it("asks the process to exit with an error when the stream lock is lost", async () => {
+    const sink: PageSink = {
+      resumeCursor: () => Promise.resolve(null),
+      accept: () => Promise.reject(new StreamLockLostError("stellar:testnet:sac-events")),
+    };
+    const { app } = await build({ sink, assetIds: [contract(1)] });
+    const shutdown = app.get(ShutdownController);
+
+    await app.init();
+    const request = await Promise.race([
+      shutdown.requested,
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("no shutdown request")), 2000)),
+    ]);
+
+    expect(request).toEqual({ reason: "indexer failed", exitCode: 1 });
+    expect(app.get(IndexerService).status().state).toBe("failed");
+    await app.close();
   });
 
   it("asks the process to exit with an error when the registry does not fit one request", async () => {

@@ -18,7 +18,7 @@ export class IndexerService implements OnApplicationBootstrap, OnModuleDestroy {
   constructor(
     @Inject(EVENT_SOURCE) source: EventSource,
     @Inject(ASSET_REGISTRY) registry: AssetRegistry,
-    @Inject(PAGE_SINK) sink: PageSink,
+    @Inject(PAGE_SINK) private readonly sink: PageSink,
     @Inject(APP_CONFIG) config: AppConfig,
     @Inject(LOGGER) private readonly logger: Logger,
     @Inject(ShutdownController) private readonly shutdown: ShutdownController,
@@ -47,5 +47,7 @@ export class IndexerService implements OnApplicationBootstrap, OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {
     await this.loop.stop();
     await this.running;
+    // After the loop: a page being applied finishes first, and only then is the stream lock given back.
+    await this.sink.close?.();
   }
 }

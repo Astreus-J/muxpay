@@ -31,7 +31,7 @@ We do not claim to be the first project to use CAP-84 deposit addresses; see [co
 | Research and CAP-84 technical validation | Documented; experiments **not yet run** ([technical-validation](docs/research/technical-validation.md)) |
 | Vault contract (Soroban) | Planned |
 | `W…` destination generation | Planned |
-| Event indexer (resumable, replay-safe) | In progress: poll loop done (I-01); storage, matching and replay safety planned |
+| Event indexer (resumable, replay-safe) | In progress: poll loop (I-01) and transactional storage with single-writer lock (I-02) done; matching and replay command planned |
 | Payment identification and subledger | Planned |
 | REST API `/v1` + OpenAPI | Planned |
 | TypeScript SDK | Planned |

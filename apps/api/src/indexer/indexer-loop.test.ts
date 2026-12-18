@@ -13,6 +13,7 @@ import {
   type RpcContractEvent,
 } from "@muxpay/stellar";
 import { describe, expect, it } from "vitest";
+import { CursorConflictError, IndexerFatalError, StreamLockAbortedError, StreamLockLostError } from "./stream-errors.js";
 import { IndexerLoop, type AssetRegistry, type EventPage, type EventSource, type IndexerLogger, type IndexerSettings, type PageSink } from "./indexer-loop.js";
 
 // ---------------------------------------------------------------------------------------------------------
@@ -121,9 +122,15 @@ class RecordingSink implements PageSink {
   /** Runs while a page is being accepted, before it counts as applied. */
   during: ((page: EventPage) => Promise<void> | void) | undefined;
 
-  resumeCursor(): Promise<string | null> {
+  /** The signal the loop passed to the last `resumeCursor`. */
+  resumeSignal: AbortSignal | undefined;
+  /** Replaces `resumeCursor` for a test that needs it to wait or to fail. */
+  resumeWith: ((signal: AbortSignal) => Promise<string | null>) | undefined;
+
+  resumeCursor(signal: AbortSignal): Promise<string | null> {
     this.resumed += 1;
-    return Promise.resolve(this.stored);
+    this.resumeSignal = signal;
+    return this.resumeWith?.(signal) ?? Promise.resolve(this.stored);
   }
 
   async accept(page: EventPage): Promise<void> {
@@ -475,6 +482,80 @@ describe("the registry", () => {
   it("stops with an error on a registry row that is not a contract address", async () => {
     const h = harness({ ids: [A, "GNOTACONTRACT"] });
     await expect(h.loop.run()).rejects.toMatchObject({ reason: "invalid_contract_id" });
+    expect(h.node.calls).toEqual([]);
+  });
+});
+
+describe("the sink's lock and its fatal errors", () => {
+  /** Resolves when the signal aborts, as a sink waiting for a lock another instance holds does. */
+  const waitsForLock = (signal: AbortSignal): Promise<string | null> =>
+    new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new StreamLockAbortedError()), { once: true }));
+
+  it("passes the loop's stop signal to the sink, which gets to give up a wait when the loop is stopped", async () => {
+    const h = harness();
+    h.sink.resumeWith = waitsForLock;
+    const running = h.loop.run();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(h.node.calls).toEqual([]); // nothing is read while the lock is not held
+    expect(h.sink.resumeSignal?.aborted).toBe(false);
+
+    await h.loop.stop();
+    await running;
+
+    expect(h.sink.resumeSignal?.aborted).toBe(true);
+    expect(h.loop.status().state).toBe("stopped");
+    expect(h.logs.of("error")).toEqual([]); // a wait ended by the stop is not a failure
+    expect(h.node.calls).toEqual([]);
+  });
+
+  it("a wait for the lock that ends while the loop was not asked to stop is a failure like any other: retried", async () => {
+    const h = harness();
+    let tries = 0;
+    h.sink.resumeWith = (): Promise<string | null> => (++tries === 1 ? Promise.reject(new StreamLockAbortedError()) : Promise.resolve(null));
+
+    await runUntilSleeps(h, 2);
+
+    expect(tries).toBe(2);
+    expect(h.sink.pages.length).toBeGreaterThan(0);
+  });
+
+  it("a connection error while taking the lock is retried with the backoff, and nothing is read meanwhile", async () => {
+    const h = harness();
+    let tries = 0;
+    h.sink.resumeWith = (): Promise<string | null> => (++tries <= 2 ? Promise.reject(new Error("connect ECONNREFUSED")) : Promise.resolve(null));
+
+    await runUntilSleeps(h, 3);
+
+    expect(tries).toBe(3);
+    expect(h.logs.of("error").map((l) => l.fields["kind"])).toEqual(["other", "other"]);
+    expect(h.sink.pages.length).toBeGreaterThan(0);
+  });
+
+  const fatal: [string, () => IndexerFatalError][] = [
+    ["the stream lock is lost", () => new StreamLockLostError("stellar:testnet:sac-events")],
+    ["another writer moved the cursor", () => new CursorConflictError("stellar:testnet:sac-events", null)],
+  ];
+
+  it.each(fatal)("ends the loop with the error, without retrying, when %s", async (_name, makeError) => {
+    const h = harness({ events: [eventAt(10, 0)] });
+    const error = makeError();
+    h.sink.failures = [error];
+
+    await expect(h.loop.run()).rejects.toBe(error);
+
+    expect(h.loop.status().state).toBe("failed");
+    expect(h.sleeps).toEqual([]); // no wait, no second attempt
+    expect(h.node.requests).toHaveLength(1);
+    expect(h.logs.of("error")).toHaveLength(1);
+    expect(h.logs.of("error")[0]?.fields["kind"]).toBe(error.name);
+  });
+
+  it("a fatal error from the sink's first call also ends the loop before anything is read", async () => {
+    const h = harness();
+    h.sink.resumeWith = (): Promise<string | null> => Promise.reject(new StreamLockLostError("stellar:testnet:sac-events"));
+
+    await expect(h.loop.run()).rejects.toBeInstanceOf(StreamLockLostError);
+
     expect(h.node.calls).toEqual([]);
   });
 });

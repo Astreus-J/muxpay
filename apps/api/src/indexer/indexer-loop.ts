@@ -12,6 +12,7 @@ import {
   type GetHealthResponse,
   type RpcContractEvent,
 } from "@muxpay/stellar";
+import { IndexerFatalError, StreamLockAbortedError } from "./stream-errors.js";
 
 /**
  * The polling loop of the indexer (I-01): ask the node for the transfer and mint events of the registered SACs, hand
@@ -25,8 +26,8 @@ import {
  *    cursor reaches the tip instead of assuming that "no events" means "caught up".
  *  - The set of registered SACs is read again every cycle.
  *
- * Out of scope here, with their own issues: persisting the cursor and the raw events (I-02), the stored-cursor and
- * retention gap checks and the `accept-gap` command (I-06), shrinking the span after `-32001` and publishing health
+ * Storing the page is the sink's job (I-02, `PostgresPageSink`). Out of scope here, with their own issues: the
+ * stored-cursor and retention gap checks and the `accept-gap` command (I-06), shrinking the span after `-32001` and publishing health
  * (I-07, I-08). What the loop does meanwhile is the safe thing: it never advances over an error and it retries.
  */
 
@@ -61,9 +62,15 @@ export interface EventPage {
  * The loop never starts the next page before it returns, and never interrupts it.
  */
 export interface PageSink {
-  /** The stored cursor, or `null` for a stream that never ran. Called once, when the loop starts. */
-  resumeCursor(): Promise<string | null>;
+  /**
+   * The stored cursor, or `null` for a stream that never ran. Called once, when the loop starts. A sink that needs
+   * exclusive use of the stream takes it here and may wait for it; it must give up and reject with
+   * `StreamLockAbortedError` when `signal` aborts.
+   */
+  resumeCursor(signal: AbortSignal): Promise<string | null>;
   accept(page: EventPage): Promise<void>;
+  /** Gives back what `resumeCursor` took. Called after the loop has stopped. */
+  close?(): Promise<void>;
 }
 
 export interface IndexerSettings {
@@ -185,7 +192,7 @@ export class IndexerLoop {
 
   /**
    * Runs until `stop()` is called, then resolves. Rejects only for an error that retrying cannot fix: a registry that
-   * does not fit one request (`SacFilterError`). Everything else is logged and retried with a growing wait.
+   * does not fit one request (`SacFilterError`), or a lost stream lock or moved cursor (`IndexerFatalError`). Everything else is logged and retried with a growing wait.
    */
   run(): Promise<void> {
     this.started ??= this.loop();
@@ -210,7 +217,7 @@ export class IndexerLoop {
     while (!signal.aborted) {
       try {
         if (!resumed) {
-          this.current.cursor = await this.sink.resumeCursor();
+          this.current.cursor = await this.sink.resumeCursor(signal);
           resumed = true;
           this.logger.info({ cursor: this.current.cursor, startLedger: this.settings.startLedger ?? null }, "indexer started");
         }
@@ -224,6 +231,12 @@ export class IndexerLoop {
           this.logger.error({ reason: error.reason }, error.message);
           throw error;
         }
+        if (error instanceof IndexerFatalError) {
+          this.setState("failed");
+          this.logger.error({ kind: error.name, cursor: this.current.cursor }, error.message);
+          throw error;
+        }
+        if (signal.aborted && error instanceof StreamLockAbortedError) break;
         if (signal.aborted && isRpcError(error) && error.kind === "aborted") break;
         this.current.consecutiveFailures += 1;
         this.report(error);

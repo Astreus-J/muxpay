@@ -5,7 +5,7 @@ NestJS modular monolith with three entry points sharing one codebase (see [backe
 | Entry | Build output | Role |
 |---|---|---|
 | `src/main.ts` | `dist/main.js` | HTTP API on `PORT` (default 3000) |
-| `src/indexer.ts` | `dist/indexer.js` | Application context, no HTTP. Polling loop over Stellar RPC `getEvents` ([indexer architecture](../../docs/architecture/indexer-architecture.md)); events are not stored until I-02 |
+| `src/indexer.ts` | `dist/indexer.js` | Application context, no HTTP. Polling loop over Stellar RPC `getEvents` ([indexer architecture](../../docs/architecture/indexer-architecture.md)); raw events and the cursor are stored one page per transaction under a single-writer lock (I-02); matching arrives with I-03 |
 | `src/worker.ts` | `dist/worker.js` | Application context, no HTTP. W-01 adds the delivery queue |
 
 ```bash
