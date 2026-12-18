@@ -9,8 +9,7 @@ async function sumOf(db: BalanceDb, account: Prisma.AccountWhereInput): Promise<
 }
 
 /** What the vault holds according to the subledger. The chain balance is the truth; reconciliation compares them. */
-export const vaultHoldings = (db: BalanceDb, vaultId: string, assetId: string): Promise<bigint> =>
-  sumOf(db, { type: "vault_holdings", vaultId, assetId });
+export const vaultHoldings = (db: BalanceDb, vaultId: string, assetId: string): Promise<bigint> => sumOf(db, { type: "vault_holdings", vaultId, assetId });
 
 /** Payments attributed to a customer. Credits are stored negative, so the balance is the sum negated. */
 export async function customerBalance(db: BalanceDb, tenantId: string, customerId: string, assetId: string): Promise<bigint> {

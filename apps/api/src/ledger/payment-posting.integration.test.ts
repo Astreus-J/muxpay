@@ -65,7 +65,11 @@ describe.skipIf(!shouldRunDatabaseTests)("postPayment", { tags: ["integration"] 
     const w = await world();
     const input = confirmed(w, 5n);
     const { journalId } = await post(input);
-    expect(await db.prisma.journal.findUniqueOrThrow({ where: { id: journalId } })).toMatchObject({ kind: "payment", paymentId: input.paymentId, tenantId: w.tenantId });
+    expect(await db.prisma.journal.findUniqueOrThrow({ where: { id: journalId } })).toMatchObject({
+      kind: "payment",
+      paymentId: input.paymentId,
+      tenantId: w.tenantId,
+    });
   });
 
   it("inserts nothing the second time for the same payment", async () => {
