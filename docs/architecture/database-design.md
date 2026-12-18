@@ -145,7 +145,7 @@ Two caller obligations: a replay is recognised by `paymentId` alone and nothing 
 
 ## What B-08 implemented
 
-`idempotency_keys` (migration `20261218150000_idempotency_keys`) follows the table above, plus `locked_at` (when the current attempt took the key) and two constraints: the key is 1 to 255 characters, and a row either has no response yet (`response_status` and `response_body` both NULL) or a 2xx/3xx status, so an error is never stored.
+`idempotency_keys` (migration `20261219130000_idempotency_keys`) follows the table above, plus `locked_at` (when the current attempt took the key) and two constraints: the key is 1 to 255 characters, and a row either has no response yet (`response_status` and `response_body` both NULL) or a 2xx/3xx status, so an error is never stored.
 
 The interceptor (`src/idempotency/`) is insert-first: `createMany(skipDuplicates)` is an `INSERT ... ON CONFLICT DO NOTHING` on the primary key, so of any number of concurrent requests exactly one gets `count = 1` and runs. The others read the row: another `request_hash` is a 422, a stored response is replayed, and a row still running is a 409. `request_hash` is SHA-256 of the method, the target with its query and the key-sorted body. A row still running after 60 s is taken over by whoever moves `locked_at` first (a conditional update); a row older than 24 h is deleted when its key is met again, and `IdempotencyService.purgeExpired()` deletes them in bulk for a periodic job.
 
