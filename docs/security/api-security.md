@@ -31,6 +31,7 @@ Redis-backed fixed one-minute windows (an atomic Lua script, keys `muxpay:rl:*`)
 
 - Order: the IP limit runs before authentication, so traffic without a valid key is bounded too; the key limits run after it.
 - Management routes are marked with `@StrictRateLimit()` (method or controller).
+- Health probes (`/health/live`, `/health/ready`) are marked `@SkipIpRateLimit()`: orchestrators and load balancers often probe from the same address as real traffic, and a busy instance must not look unhealthy.
 - Redis failure: management routes fail **closed** (`503 service_unavailable`); every other route fails **open**, because Redis is a protection layer, not a dependency of reads, and the outage is logged at `warn` (without the client address or bucket name) and shows on `/health/ready`.
 - The IP is the TCP peer address. Behind a reverse proxy every client shares the proxy's address, so the per-IP limit applies to the proxy as a whole until a trusted `X-Forwarded-For` setting exists.
 
