@@ -62,7 +62,7 @@ A finding in a dependency that never reaches a deployed image (tests, lint, buil
 
 When no fixed version exists, or the fix is a breaking change that cannot land in time, open an issue labelled `type: security` with the advisory id, why it is or is not reachable from our code, the mitigation (an `overrides` pin, as done for `effect` in the 2026-12-18 audit, or removing the dependency), and a date to look again, at most 30 days away. The owner accepts the exception in that issue. An exception without a date is not an exception, it is a forgotten finding.
 
-Not covered yet, so a human has to look: `cargo audit` does not run in CI (the vault has few dependencies, run it by hand before a release), and GitHub security alerts and Dependabot security updates are off in the repository settings, which means an advisory reaches us through the `audit` job or the next Monday batch, not through its own pull request. Turning those two settings on is the owner's call.
+GitHub security alerts and Dependabot security updates are on (since 2026-12-18): an advisory against a dependency we use opens its own pull request, outside the Monday schedule and without the cooldown. The response times above start when that pull request or alert appears. Not covered yet, so a human has to look: `cargo audit` does not run in CI (the vault has few dependencies; run it by hand before a release).
 
 ## Security issues
 
