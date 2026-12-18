@@ -2,6 +2,7 @@
   "name": "@muxpay/api",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "description": "NestJS application: HTTP API, indexer and webhook worker entry points.",
   "license": "Apache-2.0",
   "dependencies": {

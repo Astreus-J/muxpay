@@ -20,3 +20,6 @@ Webhook delivery needs retries, delays and concurrency control. Rate limiting ne
 + A Redis outage delays deliveries but loses none.
 − Two places hold delivery timing; the reconciler must be correct and tested.
 − BullMQ 6.x compatibility to be confirmed in R-05.
+
+## Amendment 2026-12-18 (spike R-05)
+BullMQ 6.7.16 works with `@nestjs/bullmq` 12.0.2. In native ESM, install `ioredis` and pass a constructed client with `maxRetriesPerRequest: null` (VF-35). Delayed jobs fired about 45 to 70 ms after the requested delay. The outbox remains the source of truth; this only confirms the delivery scheduler runs.

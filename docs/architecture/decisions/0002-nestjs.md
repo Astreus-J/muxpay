@@ -17,3 +17,6 @@ NestJS with the Express adapter, `@nestjs/swagger` for OpenAPI, `@nestjs/config`
 + Clear module boundaries, guards for tenancy, testable providers.
 − Decorator and DI learning curve; heavier than a micro-framework.
 − Compatibility of Nest 12 with Prisma 7 and `nestjs-zod` is not yet verified (H-05, issue R-05). Fallback: Fastify with Zod type provider, keeping modules and services unchanged.
+
+## Amendment 2026-12-18 (spike R-05)
+Nest 12 stays. Verified conditions: the app is **ESM-only** (`"type": "module"`, `nodenext`, `.js` extensions on relative imports); `nestjs-zod` 5.6.0 and `@nestjs/swagger` 12.1.3 declare stale peer ranges, handled with npm `overrides` (VF-33); a smoke test in CI guards the combination. The Fastify fallback was not needed and was not tested.

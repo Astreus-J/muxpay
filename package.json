@@ -24,5 +24,12 @@
   "devDependencies": {
     "@types/node": "^24.19.5",
     "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "nestjs-zod": {
+      "@nestjs/common": "^12.0.0",
+      "@nestjs/swagger": "^12.0.0"
+    },
+    "typescript": "$typescript"
   }
 }

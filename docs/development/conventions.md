@@ -55,3 +55,6 @@ Objective clear; acceptance criteria verifiable; scope and out-of-scope stated; 
 ## Definition of Done (issue)
 
 Implemented; tests that fail without the change; lint, typecheck, CI green; docs updated (and ADR if a decision changed); acceptance criteria checked; no secrets; PR reviewed (or self-review checklist when single-builder); issue closed with evidence link.
+
+## ESM and imports (decided by spike R-05)
+`apps/api` and the library packages are ES modules (`"type": "module"`, `nodenext`). Relative imports end in `.js` (`import { x } from "./x.js"`). Nest providers that are injected by type must be imported as values, not with `import type`.
