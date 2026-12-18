@@ -142,7 +142,7 @@ const key = (name: string): string => {
   return found.key;
 };
 
-describe.skipIf(!shouldRunDatabaseTests)("authentication", () => {
+describe.skipIf(!shouldRunDatabaseTests)("authentication", { tags: ["integration"] }, () => {
   it("answers every kind of bad credential with the same 401", async () => {
     const wellFormedUnknown = generateApiKey(PEPPER).key;
     const wrongSecret = `mpk_${keys["a"]?.prefix}_${"0".repeat(64)}`;
@@ -224,7 +224,7 @@ describe.skipIf(!shouldRunDatabaseTests)("authentication", () => {
   });
 });
 
-describe.skipIf(!shouldRunDatabaseTests)("scopes", () => {
+describe.skipIf(!shouldRunDatabaseTests)("scopes", { tags: ["integration"] }, () => {
   it("a read-only key can GET but not write", async () => {
     expect((await call("/v1/test-auth/customers", { key: key("aRead") })).status).toBe(200);
     const res = await call("/v1/test-auth/customers", { method: "POST", key: key("aRead"), body: { name: "x" } });
@@ -239,7 +239,7 @@ describe.skipIf(!shouldRunDatabaseTests)("scopes", () => {
   });
 });
 
-describe.skipIf(!shouldRunDatabaseTests)("every /v1 route requires a key", () => {
+describe.skipIf(!shouldRunDatabaseTests)("every /v1 route requires a key", { tags: ["integration"] }, () => {
   it("answers 401 without a key for every documented route that is not explicitly public", async () => {
     const doc = (await (await call("/v1/openapi.json")).json()) as { paths: Record<string, Record<string, unknown>> };
     const checked: string[] = [];
@@ -262,7 +262,7 @@ describe.skipIf(!shouldRunDatabaseTests)("every /v1 route requires a key", () =>
   });
 });
 
-describe.skipIf(!shouldRunDatabaseTests)("tenant isolation through the scoped client", () => {
+describe.skipIf(!shouldRunDatabaseTests)("tenant isolation through the scoped client", { tags: ["integration"] }, () => {
   it("never shows, changes or deletes another tenant's rows", async () => {
     const mine = (await (await call("/v1/test-auth/customers", { method: "POST", key: key("a"), body: { name: "alice" } })).json()) as { id: string; tenantId: string };
     const theirs = (await (await call("/v1/test-auth/customers", { method: "POST", key: key("b"), body: { name: "bob" } })).json()) as { id: string };
@@ -287,7 +287,7 @@ describe.skipIf(!shouldRunDatabaseTests)("tenant isolation through the scoped cl
   });
 });
 
-describe.skipIf(!shouldRunDatabaseTests)("last_used_at", () => {
+describe.skipIf(!shouldRunDatabaseTests)("last_used_at", { tags: ["integration"] }, () => {
   const lastUsed = async (id: string) => (await db.prisma.apiKey.findUniqueOrThrow({ where: { id } })).lastUsedAt;
   const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 
@@ -313,7 +313,7 @@ describe.skipIf(!shouldRunDatabaseTests)("last_used_at", () => {
   });
 });
 
-describe.skipIf(!shouldRunDatabaseTests)("the key secret is never kept", () => {
+describe.skipIf(!shouldRunDatabaseTests)("the key secret is never kept", { tags: ["integration"] }, () => {
   it("is absent from the database and from every log line, which carry keyId and tenantId instead", async () => {
     await call("/v1/test-auth/whoami", { key: key("a") });
     await call("/v1/test-auth/whoami", { key: `mpk_${keys["a"]?.prefix}_${"1".repeat(64)}` });

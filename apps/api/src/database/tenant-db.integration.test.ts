@@ -45,7 +45,7 @@ async function statements(run: () => Promise<unknown>): Promise<string[]> {
   return sql.slice(before).filter((s) => !/^(BEGIN|COMMIT|ROLLBACK)/.test(s));
 }
 
-describe.skipIf(!shouldRunDatabaseTests)("no query without a TenantContext", () => {
+describe.skipIf(!shouldRunDatabaseTests)("no query without a TenantContext", { tags: ["integration"] }, () => {
   it("refuses to hand out a client without one", () => {
     // @ts-expect-error a TenantContext argument is required by the type
     expect(() => service.forTenant()).toThrow(/TenantContext is required/);
@@ -103,7 +103,7 @@ describe.skipIf(!shouldRunDatabaseTests)("no query without a TenantContext", () 
   });
 });
 
-describe.skipIf(!shouldRunDatabaseTests)("rows of another tenant", () => {
+describe.skipIf(!shouldRunDatabaseTests)("rows of another tenant", { tags: ["integration"] }, () => {
   it("are invisible to reads", async () => {
     const c = service.forTenant(a);
     expect((await c.customer.findMany()).map((r) => r.id)).toEqual(expect.arrayContaining([aCustomer]));
