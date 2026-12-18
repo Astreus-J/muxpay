@@ -50,6 +50,11 @@ describe.skipIf(!shouldRunDatabaseTests)("customers API", { tags: ["integration"
       expect(body).toMatchObject({ code: "conflict", detail: "A customer with this externalId already exists." });
     });
 
+    it("accepts an externalId and a name of exactly 255 characters", async () => {
+      const { status } = await createCustomer(keyA, { externalId: "e".repeat(255), name: "n".repeat(255) });
+      expect(status).toBe(201);
+    });
+
     it("lets two tenants use the same externalId", async () => {
       expect((await createCustomer(keyA, { externalId: "cus-shared" })).status).toBe(201);
       expect((await createCustomer(keyB, { externalId: "cus-shared" })).status).toBe(201);
@@ -64,8 +69,15 @@ describe.skipIf(!shouldRunDatabaseTests)("customers API", { tags: ["integration"
 
     it.each([
       ["an empty externalId", { externalId: "" }],
+      ["an empty name", { name: "" }],
       ["a name that is not a string", { name: 5 }],
+      ["an externalId over 255 characters", { externalId: "e".repeat(256) }],
+      ["a name over 255 characters", { name: "n".repeat(256) }],
       ["metadata that is not an object", { metadata: "x" }],
+      ["a NUL character in the externalId", { externalId: "a\u0000b" }],
+      ["a NUL character in the name", { name: "a\u0000b" }],
+      ["a NUL character in a metadata value", { metadata: { k: ["ok", { deep: "a\u0000b" }] } }],
+      ["a NUL character in a metadata key", { metadata: { "a\u0000b": 1 } }],
     ])("rejects %s with validation_failed", async (_label, input) => {
       const { status, body } = await createCustomer(keyA, input);
       expect(status).toBe(400);
@@ -117,7 +129,7 @@ describe.skipIf(!shouldRunDatabaseTests)("customers API", { tags: ["integration"
       const { body: other } = await createCustomer(keyA, { externalId: "cus-free" });
       const res = await api.call(`/v1/customers/${other["id"]}`, { method: "PATCH", key: keyA, body: { externalId: "cus-taken" } });
       expect(res.status).toBe(409);
-      expect(await readBody(res)).toMatchObject({ code: "conflict" });
+      expect(await readBody(res)).toMatchObject({ code: "conflict", detail: "A customer with this externalId already exists." });
     });
 
     it("answers 404 for another tenant's customer and leaves it untouched", async () => {
@@ -125,6 +137,23 @@ describe.skipIf(!shouldRunDatabaseTests)("customers API", { tags: ["integration"
       const res = await api.call(`/v1/customers/${created["id"]}`, { method: "PATCH", key: keyB, body: { name: "hijacked" } });
       expect(res.status).toBe(404);
       expect((await api.prisma.customer.findUniqueOrThrow({ where: { id: created["id"] } })).name).toBe("mine");
+    });
+
+    it.each([
+      ["a NUL character in the name", { name: "a\u0000b" }],
+      ["a NUL character in the metadata", { metadata: { k: "\u0000" } }],
+    ])("rejects %s with validation_failed", async (_label, input) => {
+      const { body: created } = await createCustomer(keyA);
+      const res = await api.call(`/v1/customers/${created["id"]}`, { method: "PATCH", key: keyA, body: input });
+      expect(res.status).toBe(400);
+      expect(await readBody(res)).toMatchObject({ code: "validation_failed" });
+    });
+
+    it("refuses a read-only key and leaves the customer untouched", async () => {
+      const { body: created } = await createCustomer(keyA, { name: "before" });
+      const res = await api.call(`/v1/customers/${created["id"]}`, { method: "PATCH", key: readOnlyA, body: { name: "after" } });
+      expect(res.status).toBe(403);
+      expect((await api.prisma.customer.findUniqueOrThrow({ where: { id: created["id"] } })).name).toBe("before");
     });
 
     it("rejects an empty body", async () => {

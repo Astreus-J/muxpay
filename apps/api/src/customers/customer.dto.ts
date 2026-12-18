@@ -2,9 +2,19 @@ import { createZodDto } from "nestjs-zod";
 import { z } from "zod";
 import { pageOf } from "../common/pagination.js";
 
-const externalId = z.string().min(1).max(255).describe("The customer's id in the tenant's own system. Unique per tenant.");
-const name = z.string().min(1).max(255);
-const metadata = z.record(z.string(), z.json()).describe("Free-form JSON object kept for the tenant.");
+/** Postgres text and jsonb cannot hold U+0000, so it is refused here as a 400 instead of failing later as a 500. */
+const hasNul = (value: unknown): boolean => {
+  if (typeof value === "string") return value.includes("\u0000");
+  if (Array.isArray(value)) return value.some(hasNul);
+  if (typeof value === "object" && value !== null) return Object.entries(value).some(([key, item]) => hasNul(key) || hasNul(item));
+  return false;
+};
+const withoutNul = (value: unknown): boolean => !hasNul(value);
+const noNul = { message: "Must not contain a NUL character." };
+
+const externalId = z.string().min(1).max(255).refine(withoutNul, noNul).describe("The customer's id in the tenant's own system. Unique per tenant.");
+const name = z.string().min(1).max(255).refine(withoutNul, noNul);
+const metadata = z.record(z.string(), z.json()).refine(withoutNul, noNul).describe("Free-form JSON object kept for the tenant.");
 
 export const customerSchema = z.object({
   id: z.uuid(),
