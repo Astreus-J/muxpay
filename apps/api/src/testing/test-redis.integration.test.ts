@@ -26,13 +26,15 @@ describe.skipIf(!shouldRunRedisTests)("test Redis", { tags: ["integration"] }, (
     await first.redis.set("mine", "1");
     await second.redis.set("theirs", "3");
     // What BullMQ does: it names its keys itself, starting with the prefix it was given.
-    const other = new Redis(redisUrl ?? "");
-    await other.set(`${first.prefix}:bull:queue:id`, "2");
-    other.disconnect();
+    const unprefixed = new Redis(redisUrl ?? "");
+    const queueKey = `${first.prefix}:bull:queue:id`;
+    await unprefixed.set(queueKey, "2");
 
     await first.clear();
 
-    expect(await first.redis.keys("*")).toEqual([]);
+    expect(await first.redis.get("mine")).toBeNull();
+    expect(await unprefixed.exists(queueKey)).toBe(0);
     expect(await second.redis.get("theirs")).toBe("3");
+    unprefixed.disconnect();
   });
 });
