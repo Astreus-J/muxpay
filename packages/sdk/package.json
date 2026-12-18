@@ -3,13 +3,35 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
   "description": "TypeScript SDK for the MuxPay API. Zero runtime dependencies by design (ADR-0009).",
   "license": "Apache-2.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.build.cjs.json && node scripts/mark-cjs.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
   "devDependencies": {
     "@muxpay/config": "*",
+    "@muxpay/shared": "*",
     "vitest": "5.1.2"
-  },
-  "scripts": {
-    "typecheck": "tsc -p tsconfig.json --noEmit"
   }
 }
