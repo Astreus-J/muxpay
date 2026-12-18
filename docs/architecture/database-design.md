@@ -82,7 +82,7 @@ A confirmed payment of `X` posts `+X` to `VAULT_HOLDINGS(vault, asset)` and `−
 
 | Table | Key columns | Constraints |
 |---|---|---|
-| `webhook_endpoints` | `id`, `tenant_id`, `url`, `secret_ciphertext`, `events text[]`, `status`, `created_at` | URL validated (https; no private IP ranges in production). Secret encrypted with an app key (AES-256-GCM) because it must be recoverable to sign |
+| `webhook_endpoints` | `id`, `tenant_id`, `url`, `events text[]`, `status`, `secret_ciphertext`, `secret_key_id`, `created_at`, `disabled_at` | URL validated (https; no private IP ranges in production). Secret encrypted with an app key (AES-256-GCM, nonce ‖ ciphertext ‖ tag, tenant id as associated data) because it must be recoverable to sign; `secret_key_id` names the key for rotation. Disabling keeps the row |
 | `webhook_events` (outbox) | `id` (event id `evt_…`), `tenant_id`, `type`, `payload jsonb`, `dedupe_key`, `created_at` | `UNIQUE(dedupe_key)` |
 | `webhook_deliveries` | `id`, `event_id`, `endpoint_id`, `status` (`pending`/`delivered`/`failed`), `attempt_count`, `next_attempt_at`, `last_status_code`, `last_error`, `delivered_at` | `UNIQUE(event_id, endpoint_id)`; index on `(status, next_attempt_at)` |
 | `webhook_attempts` | `id`, `delivery_id`, `attempted_at`, `status_code`, `duration_ms`, `error` | append-only |

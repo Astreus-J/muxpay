@@ -1,5 +1,5 @@
-// Registry and tenancy tables (B-02), the subledger (P-01), the indexer's raw events and cursors (I-02) and
-// payments (I-03). Webhooks arrive with W-02. Constraints Prisma cannot express
+// Registry and tenancy tables (B-02), the subledger (P-01), the indexer's raw events and cursors (I-02),
+// payments (I-03) and webhook endpoints (W-02). Constraints Prisma cannot express
 // (CHECKs, triggers, the allocation function) live in the hand-written part of
 // the migration; see prisma/migrations/*_registry/migration.sql.
 
@@ -34,6 +34,13 @@ enum VaultStatus {
   @@map("vault_status")
 }
 
+enum WebhookEndpointStatus {
+  active
+  disabled
+
+  @@map("webhook_endpoint_status")
+}
+
 enum AccountType {
   vault_holdings
   customer
@@ -64,14 +71,15 @@ model Tenant {
   status    TenantStatus @default(active)
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  apiKeys      ApiKey[]
-  customers    Customer[]
-  payments     Payment[]
-  vaults       Vault[]
-  destinations Destination[]
-  accounts     Account[]
-  journals     Journal[]
-  postings     Posting[]
+  apiKeys          ApiKey[]
+  customers        Customer[]
+  payments         Payment[]
+  vaults           Vault[]
+  destinations     Destination[]
+  accounts         Account[]
+  journals         Journal[]
+  postings         Posting[]
+  webhookEndpoints WebhookEndpoint[]
 
   @@map("tenants")
 }
@@ -141,13 +149,13 @@ model Vault {
   registeredFromLedger BigInt?     @map("registered_from_ledger")
   createdAt            DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  assets       VaultAsset[]
-  muxCounter   VaultMuxCounter?
-  destinations Destination[]
-  accounts     Account[]
-  payments     Payment[]        @relation("PaymentVault")
-  paymentsOnNetwork Payment[]   @relation("PaymentVaultNetwork")
+  tenant            Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assets            VaultAsset[]
+  muxCounter        VaultMuxCounter?
+  destinations      Destination[]
+  accounts          Account[]
+  payments          Payment[]        @relation("PaymentVault")
+  paymentsOnNetwork Payment[]        @relation("PaymentVaultNetwork")
 
   // One vault belongs to exactly one tenant.
   @@unique([network, contractId])
@@ -193,10 +201,10 @@ model Destination {
   label      String?
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   // Composite foreign keys: the customer and the vault must belong to the same tenant.
-  customer Customer @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  vault    Vault    @relation(fields: [tenantId, vaultId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  customer Customer  @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  vault    Vault     @relation(fields: [tenantId, vaultId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   payments Payment[]
 
   @@unique([vaultId, muxId])
@@ -390,4 +398,24 @@ model Payment {
   @@index([vaultId, status])
   @@index([tenantId, customerId])
   @@map("payments")
+}
+
+/// A tenant's webhook receiver (W-02). The signing secret is stored only encrypted:
+/// AES-256-GCM under APP_ENCRYPTION_KEY, as nonce || ciphertext || tag.
+model WebhookEndpoint {
+  id               String                @id @default(uuid(7)) @db.Uuid
+  tenantId         String                @map("tenant_id") @db.Uuid
+  url              String
+  events           String[]
+  status           WebhookEndpointStatus @default(active)
+  secretCiphertext Bytes                 @map("secret_ciphertext")
+  /// Which encryption key sealed the secret, so the key can be rotated.
+  secretKeyId      String                @map("secret_key_id")
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  disabledAt       DateTime?             @map("disabled_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, createdAt])
+  @@map("webhook_endpoints")
 }

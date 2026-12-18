@@ -53,9 +53,9 @@ describe.skipIf(!shouldRunDatabaseTests)("no query without a TenantContext", { t
     expect(() => service.forTenant({} as TenantContext)).toThrow(/TenantContext is required/);
   });
 
-  it("exposes only the six tenant-owned models: no raw SQL, no transactions, no tenants, no global tables", () => {
+  it("exposes only the seven tenant-owned models: no raw SQL, no transactions, no tenants, no global tables", () => {
     const client = service.forTenant(a) as unknown as Record<string, unknown>;
-    expect(Object.keys(client).sort()).toEqual(["apiKey", "customer", "destination", "payment", "posting", "vault"]);
+    expect(Object.keys(client).sort()).toEqual(["apiKey", "customer", "destination", "payment", "posting", "vault", "webhookEndpoint"]);
     for (const forbidden of ["$queryRaw", "$executeRaw", "$queryRawUnsafe", "$transaction", "tenant", "asset", "vaultAsset", "vaultMuxCounter"]) {
       expect(client[forbidden], forbidden).toBeUndefined();
     }
@@ -93,6 +93,7 @@ describe.skipIf(!shouldRunDatabaseTests)("no query without a TenantContext", { t
       ["payment.findMany", () => c.payment.findMany()],
       ["payment.findUnique", () => c.payment.findUnique({ where: { id: aCustomer } })],
       ["posting.groupBy", () => c.posting.groupBy({ by: ["assetId"], _sum: { amount: true } })],
+      ["webhookEndpoint.findMany", () => c.webhookEndpoint.findMany()],
     ];
     for (const [name, run] of ops) {
       const executed = await statements(run);

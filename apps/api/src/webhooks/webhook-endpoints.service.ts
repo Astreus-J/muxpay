@@ -1,0 +1,90 @@
+import { randomBytes } from "node:crypto";
+import { Inject, Injectable } from "@nestjs/common";
+import type { WebhookEventType } from "@muxpay/shared";
+import type { TenantContext } from "../auth/tenant-context.js";
+import type { AppConfig } from "../common/config.js";
+import { AppException, ErrorCode } from "../common/errors.js";
+import { SecretBox } from "../common/secret-box.js";
+import { APP_CONFIG, SECRET_BOX } from "../common/tokens.js";
+import { TenantDbService } from "../database/tenant-db.js";
+import type { CreatedWebhookEndpointView, WebhookEndpointView } from "./webhook-endpoint.dto.js";
+import { validateWebhookUrl } from "./webhook-url.js";
+
+/** `whsec_` + 32 random bytes in base64url (webhook-security.md). */
+export function generateWebhookSecret(): string {
+  return `whsec_${randomBytes(32).toString("base64url")}`;
+}
+
+/** Binds a sealed secret to its tenant: a ciphertext copied to another tenant's row does not open. */
+export function webhookSecretContext(tenantId: string): string {
+  return `webhook-endpoint-secret:${tenantId}`;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NOT_FOUND = "Webhook endpoint not found.";
+
+interface EndpointRow {
+  id: string;
+  url: string;
+  events: string[];
+  status: "active" | "disabled";
+  createdAt: Date;
+  disabledAt: Date | null;
+}
+
+const VIEW_FIELDS = { id: true, url: true, events: true, status: true, createdAt: true, disabledAt: true } as const;
+
+function toView(row: EndpointRow): WebhookEndpointView {
+  return {
+    id: row.id,
+    url: row.url,
+    events: row.events as WebhookEventType[],
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+    disabledAt: row.disabledAt?.toISOString() ?? null,
+  };
+}
+
+@Injectable()
+export class WebhookEndpointsService {
+  constructor(
+    @Inject(TenantDbService) private readonly db: TenantDbService,
+    @Inject(SECRET_BOX) private readonly secrets: SecretBox,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  async create(ctx: TenantContext, input: { url: string; events: readonly WebhookEventType[] }): Promise<CreatedWebhookEndpointView> {
+    const checked = validateWebhookUrl(input.url, { allowPrivateTargets: this.config.WEBHOOK_ALLOW_PRIVATE_TARGETS });
+    if (!checked.ok) throw new AppException(400, ErrorCode.ValidationFailed, `url ${checked.reason}.`);
+
+    const secret = generateWebhookSecret();
+    const sealed = this.secrets.seal(secret, webhookSecretContext(ctx.tenantId));
+    const row = await this.db.forTenant(ctx).webhookEndpoint.create({
+      data: {
+        tenantId: ctx.tenantId,
+        url: checked.url,
+        events: [...input.events],
+        secretCiphertext: new Uint8Array(sealed.ciphertext),
+        secretKeyId: sealed.keyId,
+      },
+      select: VIEW_FIELDS,
+    });
+    return { ...toView(row), secret };
+  }
+
+  async list(ctx: TenantContext): Promise<WebhookEndpointView[]> {
+    const rows = await this.db.forTenant(ctx).webhookEndpoint.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: VIEW_FIELDS });
+    return rows.map(toView);
+  }
+
+  /** Disables an endpoint; disabling a disabled one changes nothing. Another tenant's id is "not found". */
+  async disable(ctx: TenantContext, id: string): Promise<WebhookEndpointView> {
+    if (!UUID.test(id)) throw new AppException(404, ErrorCode.NotFound, NOT_FOUND);
+    const endpoints = this.db.forTenant(ctx).webhookEndpoint;
+    const row = await endpoints.findUnique({ where: { id }, select: VIEW_FIELDS });
+    if (row === null) throw new AppException(404, ErrorCode.NotFound, NOT_FOUND);
+    if (row.status === "disabled") return toView(row);
+    const updated = await endpoints.update({ where: { id }, data: { status: "disabled", disabledAt: new Date() }, select: VIEW_FIELDS });
+    return toView(updated);
+  }
+}
