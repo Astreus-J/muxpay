@@ -6,9 +6,10 @@ import { DatabaseModule } from "./database/database.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { IndexerModule } from "./indexer/indexer.module.js";
 import { InfrastructureModule } from "./infrastructure/infrastructure.module.js";
+import { PaymentsModule } from "./payments/payments.module.js";
 
 /** HTTP API entry point (`main.ts`). Feature modules are added here as they land. */
-@Module({ imports: [CommonModule, InfrastructureModule, DatabaseModule, AuthModule, HealthModule, CustomersModule] })
+@Module({ imports: [CommonModule, InfrastructureModule, DatabaseModule, AuthModule, HealthModule, CustomersModule, PaymentsModule] })
 export class AppModule {}
 
 /** Indexer entry point (`indexer.ts`): no HTTP, the polling loop (I-01). */
