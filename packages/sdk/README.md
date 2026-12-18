@@ -1,6 +1,6 @@
 # @muxpay/sdk
 
-Status: **In progress** (K-01 package scaffold and typed errors, K-07 sender helper).
+Status: **In progress** (K-01 package scaffold and typed errors, K-02 client core, K-07 sender helper). Resources come with K-03 and K-04.
 
 TypeScript client SDK with typed errors, retries, idempotency keys and webhook verification. See [SDK architecture](../../docs/architecture/sdk-architecture.md).
 
@@ -10,6 +10,30 @@ TypeScript client SDK with typed errors, retries, idempotency keys and webhook v
 - **No runtime dependencies** at the root (ADR-0009): only the platform's `fetch` and `crypto`. The API and webhook types are re-exported from `@muxpay/shared` as types only and erased at build time. `@muxpay/shared` is a dev dependency: the package is consumed from the workspace until it is published (Q-02), when the declarations will be bundled.
 - The optional `@muxpay/sdk/stellar` subpath is the only part that imports `@stellar/stellar-sdk`. It is an optional peer dependency (`>=17.3.0`), so consumers that only use the API client need neither install nor load it.
 - Samples: `examples/esm.mjs`, `examples/cjs.cjs`, `examples/stellar.mjs` and `examples/stellar.cjs` import the built package by name; `src/package.test.ts` runs them.
+
+## Client
+
+```ts
+import { MuxPay } from "@muxpay/sdk";
+
+const muxpay = new MuxPay({ apiKey: process.env.MUXPAY_API_KEY!, baseUrl: "https://api.example.com" });
+const customers = await muxpay.http.request({ method: "GET", path: "/customers", query: { limit: 20 } });
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `apiKey` | required | Sent as `Authorization: Bearer`. Kept in a private field, never in an error message. |
+| `baseUrl` | required | No default host. `https` only, except `http://localhost`, `127.0.0.1` and `[::1]`. No credentials, query or fragment. |
+| `timeoutMs` | 10 000 | Per attempt, 1 to 600 000. A timeout is a `MuxPayConnectionError` with `timedOut: true`. |
+| `maxRetries` | 2 | 0 to 10 retries after the first attempt. |
+| `fetch` | global `fetch` | Replace it for tests or a custom agent. |
+| `dangerouslyAllowBrowser` | false | Silences the warning shown when the client runs in a browser, where the key is public. |
+
+- **Retries:** network errors, timeouts, `429` and `5xx`, never another `4xx`.
+  - The wait is exponential with jitter: between half and all of 500 ms × 2^retry, capped at 8 s.
+  - When the server sends `Retry-After` (seconds or an HTTP date), that wait is used instead. Past 60 s the error goes back to the caller (`RateLimitError.retryAfter`).
+- **Idempotency:** `POST`, `PATCH`, `PUT` and `DELETE` send an `Idempotency-Key`. It is generated (UUID) unless the call passes `idempotencyKey` (1 to 255 visible ASCII characters). The same key and the same `X-Request-Id` go on every retry of one call, so the API can recognise the retry.
+- **Responses:** JSON is parsed and returned; `204` or an empty body gives `undefined`.
 
 ## Errors
 
