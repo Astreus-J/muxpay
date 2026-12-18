@@ -6,8 +6,8 @@ import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../app.module.js";
 import { configureApp } from "../bootstrap.js";
-import type { AppConfig } from "../common/config.js";
 import { createLogger } from "../common/logging.js";
+import { testConfig } from "../common/test-config.js";
 import { APP_CONFIG, LOGGER, PG_POOL, REDIS_CLIENT } from "../common/tokens.js";
 import { PrismaService } from "../database/prisma.service.js";
 import { TenantDbService } from "../database/tenant-db.js";
@@ -95,7 +95,7 @@ async function observable(res: Response) {
 beforeAll(async () => {
   if (!shouldRunDatabaseTests) return;
   db = await createTestDatabase();
-  const config: AppConfig = { NODE_ENV: "test", PORT: 0, LOG_LEVEL: "debug", DATABASE_URL: db.url, REDIS_URL: "redis://unused", API_KEY_PEPPER: PEPPER };
+  const config = testConfig({ PORT: 0, LOG_LEVEL: "debug", DATABASE_URL: db.url, API_KEY_PEPPER: PEPPER });
   const stream = new Writable({
     write(chunk: Buffer, _encoding, done) {
       logLines.push(chunk.toString());
