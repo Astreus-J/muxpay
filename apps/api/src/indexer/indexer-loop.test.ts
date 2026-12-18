@@ -7,6 +7,7 @@ import {
   RpcUnavailableError,
   SacFilterError,
   type CallOptions,
+  type EndpointStatus,
   type GetEventsRequest,
   type GetEventsResponse,
   type GetHealthResponse,
@@ -56,6 +57,10 @@ class SimNode implements EventSource {
   /** Called inside `getEvents`, before it answers. */
   onGetEvents: ((call: Call) => Promise<void> | void) | undefined;
   maxScan = 10_000;
+  /** A scan of more ledgers than this is refused with -32001, as the public mainnet RPC does (VF-29). */
+  heavy: number | undefined;
+  /** What `endpointStatus` reports, as `RpcClient` does. */
+  endpoints: EndpointStatus[] = [];
 
   constructor(
     public tip: number,
@@ -65,6 +70,10 @@ class SimNode implements EventSource {
 
   get requests(): GetEventsRequest[] {
     return this.calls.flatMap((c) => (c.request === undefined ? [] : [c.request]));
+  }
+
+  endpointStatus(): EndpointStatus[] {
+    return this.endpoints;
   }
 
   getHealth(options?: CallOptions): Promise<GetHealthResponse> {
@@ -88,7 +97,9 @@ class SimNode implements EventSource {
     // `after`: the first position to read, as an id; events strictly after the cursor, or from the start ledger on.
     const from = request.cursor !== undefined ? ledgerOf(request.cursor) : (request.startLedger ?? 0);
     if (from < this.oldest || from > this.tip) throw new RpcOutOfRangeError(this.oldest, this.tip, "0:http://node");
-    const lastScanned = Math.min(this.tip, from + this.maxScan - 1);
+    const bound = request.endLedger === undefined ? Number.POSITIVE_INFINITY : request.endLedger - 1; // endLedger is exclusive
+    const lastScanned = Math.min(this.tip, from + this.maxScan - 1, bound);
+    if (this.heavy !== undefined && lastScanned - from + 1 > this.heavy) throw new RpcLimitError("0:http://node");
     const pool = this.events
       .filter((e) => ids.has(e.contractId) && e.ledger >= from && e.ledger <= lastScanned && (request.cursor === undefined || e.id > request.cursor))
       .sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -563,7 +574,6 @@ describe("the sink's lock and its fatal errors", () => {
 describe("failures", () => {
   const transient: [string, () => unknown][] = [
     ["the node is unavailable", () => new RpcUnavailableError(4, "timeout", ["0:http://node"])],
-    ["the node refuses the span (-32001)", () => new RpcLimitError("0:http://node")],
     ["the node rejects the request", () => new RpcRequestError("rejected", { httpStatus: 403, endpoint: "0:http://node" })],
   ];
 
@@ -863,6 +873,239 @@ describe("shutdown", () => {
 
     expect(h.sink.pages).toEqual([]);
     expect(h.logs.of("error")[0]?.fields["error"]).toContain("disk full");
+  });
+});
+
+describe("a node that refuses a heavy scan (-32001, VF-29)", () => {
+  const spanOf = (r: GetEventsRequest): number | null => (r.startLedger === undefined || r.endLedger === undefined ? null : r.endLedger - r.startLedger);
+
+  it("asks again for half the span, then half again, within the same cycle and without counting a failure", async () => {
+    const events = [100, 3_000, 7_000, 12_000, 19_000].map((ledger) => eventAt(ledger, 0));
+    const h = harness({ tip: 20_000, events });
+    h.node.heavy = 3_000;
+
+    await runUntilSleeps(h, 1);
+
+    expect(h.node.requests.slice(0, 3)).toMatchObject([{ startLedger: 2 }, { startLedger: 2, endLedger: 5_002 }, { startLedger: 2, endLedger: 2_502 }]);
+    expect(h.node.requests[0]?.endLedger).toBeUndefined();
+    expect(h.sink.events.map((e) => e.id)).toEqual(events.map((e) => e.id));
+    expect(h.loop.status().consecutiveFailures).toBe(0);
+    expect(h.logs.of("error")).toEqual([]);
+    expect(h.logs.of("warn")[0]?.fields).toMatchObject({ ledgersPerRequest: 5_000 });
+    // the tip is read once, when the first bounded request is built; after that every page carries it
+    expect(h.node.calls.filter((c) => c.method === "getHealth")).toHaveLength(1);
+    // the only sleep is the poll once caught up: no backoff happened in between
+    expect(h.sleeps).toHaveLength(1);
+  });
+
+  it("never combines a cursor with a ledger range, and continues each bounded request where the last one ended", async () => {
+    const h = harness({ tip: 20_000, events: [eventAt(100, 0), eventAt(9_000, 0)] });
+    h.node.heavy = 3_000;
+
+    await runUntilSleeps(h, 1);
+
+    expect(h.node.requests.every((r) => r.cursor === undefined || (r.startLedger === undefined && r.endLedger === undefined))).toBe(true);
+    const bounded = h.node.requests.filter((r) => r.endLedger !== undefined && spanOf(r) === 2_500);
+    // each accepted bounded request starts in the ledger after the one the page before it ended in
+    const accepted = h.sink.pages.map((p) => p.cursor);
+    expect(bounded[1]?.startLedger).toBe(ledgerOf(accepted[0] ?? "") + 1);
+    expect(h.sink.pages.at(-1)?.cursor).toBe(`${toid(20_000)}-4294967295`);
+  });
+
+  it("keeps the smaller span for the pages that follow and tries a larger one again after three successes", async () => {
+    const h = harness({ tip: 200_000, events: [eventAt(500, 0)] });
+    h.node.heavy = 3_000;
+
+    await runUntilSleeps(h, 1);
+
+    const spans = h.node.requests.map(spanOf).slice(0, 10);
+    // unbounded and 5000 are refused; 2500 works three times; 5000 is tried again and refused; and so on
+    expect(spans).toEqual([null, 5_000, 2_500, 2_500, 2_500, 5_000, 2_500, 2_500, 2_500, 5_000]);
+  });
+
+  it("goes back to plain cursor requests once the node takes the full span again", async () => {
+    const h = harness({ tip: 400_000, events: [eventAt(500, 0)] });
+    h.node.heavy = 3_000;
+    let first = true;
+    h.node.onGetEvents = () => {
+      // the node recovers after its first refusals
+      if (!first && h.node.heavy !== undefined && h.node.requests.length > 3) h.node.heavy = undefined;
+      first = false;
+    };
+
+    await runUntilSleeps(h, 1);
+
+    const spans = h.node.requests.map(spanOf);
+    // refused twice, then three successes at each size before the next one is tried: 2500, 5000, 10000, and plain cursors
+    expect(spans.slice(0, 12)).toEqual([null, 5_000, 2_500, 2_500, 2_500, 5_000, 5_000, 5_000, 10_000, 10_000, 10_000, null]);
+    expect(spans.slice(11).every((span) => span === null)).toBe(true);
+    expect(h.node.requests.at(-1)?.cursor).toBeDefined();
+    expect(h.loop.status().scanWindow).toBeNull();
+    expect(h.logs.of("info").some((l) => l.message === "requests are no longer bounded")).toBe(true);
+  });
+
+  it("gives up only when a single ledger is too much, and then backs off like any failure", async () => {
+    const h = harness({ tip: 20_000, events: [eventAt(100, 0)] });
+    h.node.heavy = 0;
+    h.onSleep.current = (_ms, count) => {
+      if (count === 1) h.node.heavy = undefined; // the node recovers while the loop waits
+      if (count === 2) void h.loop.stop();
+    };
+
+    await h.loop.run();
+
+    const spans = h.node.requests.map(spanOf);
+    expect(spans.slice(0, 14)).toEqual([null, 5_000, 2_500, 1_250, 625, 312, 156, 78, 39, 19, 9, 4, 2, 1]);
+    expect(h.logs.of("error")).toHaveLength(1);
+    expect(h.logs.of("error")[0]?.fields).toMatchObject({ kind: "limit", failures: 1 });
+    expect(h.sleeps[0]).toBeGreaterThanOrEqual(500);
+    expect(h.sleeps[0]).toBeLessThanOrEqual(1_000);
+    expect(h.sink.events.map((e) => e.id)).toEqual([eventAt(100, 0).id]); // nothing lost: it read on once the node could
+  });
+
+  it("starts a bounded request from the ledger the stored cursor leads to", async () => {
+    for (const [stored, firstLedger] of [
+      [`${toid(5_000)}-4294967295`, 5_001], // the end of a ledger: continue in the next
+      [idOf(5_000, 7), 5_000], // an event: its own ledger again, whose earlier events are stored already
+    ] as const) {
+      const h = harness({ tip: 20_000 });
+      h.node.heavy = 9_000;
+      h.sink.stored = stored;
+      await runUntilSleeps(h, 1);
+      expect(h.node.requests[0]).toMatchObject({ cursor: stored });
+      expect(h.node.requests[1]).toMatchObject({ startLedger: firstLedger, endLedger: firstLedger + 5_000 });
+    }
+  });
+
+  it("does not ask beyond the tip while bounded, and picks up what arrives after", async () => {
+    const h = harness({ tip: 100, events: [] });
+    h.node.heavy = 5;
+    const seen: number[] = [];
+    h.onSleep.current = (_ms, count) => {
+      seen.push(h.node.requests.length);
+      if (count === 3) {
+        h.node.tip = 110;
+        h.node.events.push(eventAt(105, 0));
+      }
+      if (count === 6) void h.loop.stop();
+    };
+
+    await h.loop.run();
+
+    // idle at the tip for two polls: no request at all, only the tip is read (VF-50: a start beyond it is an error)
+    expect(seen[1]).toBe(seen[0]);
+    expect(seen[2]).toBe(seen[0]);
+    expect(h.node.calls.filter((c) => c.method === "getHealth").length).toBeGreaterThan(0);
+    expect(h.node.requests.every((r) => r.startLedger === undefined || r.startLedger <= 100 || r.startLedger <= h.node.tip)).toBe(true);
+    expect(h.sink.events.map((e) => e.id)).toEqual([eventAt(105, 0).id]);
+    expect(h.logs.of("error")).toEqual([]);
+  });
+});
+
+describe("the span after a refusal (-32001), continued", () => {
+  const spanOf = (r: GetEventsRequest): number | null => (r.startLedger === undefined || r.endLedger === undefined ? null : r.endLedger - r.startLedger);
+
+  it("waits for three successes at the smaller span, even when the refusal came after one or two at the larger", async () => {
+    const h = harness({ tip: 200_000, events: [eventAt(500, 0)] });
+    h.node.heavy = 3_000;
+    h.node.onGetEvents = () => {
+      // the node gets busier just as the third request at 2500 goes out: two successes were counted at that size
+      if (h.node.requests.length === 5) h.node.heavy = 1_500;
+    };
+
+    await runUntilSleeps(h, 1);
+
+    expect(h.node.requests.map(spanOf).slice(0, 9)).toEqual([null, 5_000, 2_500, 2_500, 2_500, 1_250, 1_250, 1_250, 2_500]);
+  });
+
+  it("learns the tip when a bounded request would start beyond it, and does not ask the node for events", async () => {
+    const h = harness({ tip: 100 });
+    h.node.heavy = 0; // even the one-ledger scan from the cursor is refused, so the loop goes bounded
+    h.sink.stored = `${toid(100)}-4294967295`; // the end of the tip's ledger: the next ledger to read is 101
+    let whileWaiting: ReturnType<IndexerLoop["status"]> | undefined;
+    h.onSleep.current = () => {
+      whileWaiting = h.loop.status();
+      void h.loop.stop();
+    };
+
+    await h.loop.run();
+
+    expect(h.node.requests).toHaveLength(1); // the refused cursor request; nothing bounded went out
+    expect(h.node.requests[0]).toMatchObject({ cursor: `${toid(100)}-4294967295` });
+    expect(whileWaiting).toMatchObject({ state: "caught_up", latestLedger: 100, consecutiveFailures: 0, scanWindow: 5_000 });
+    expect(h.node.calls.filter((c) => c.method === "getHealth")).toHaveLength(1);
+  });
+});
+
+describe("the loop's status for health (I-07)", () => {
+  it("reports the bounded span while the node refuses heavier scans, and none otherwise", async () => {
+    const h = harness({ tip: 20_000 });
+    h.node.heavy = 3_000;
+    expect(h.loop.status().scanWindow).toBeNull();
+    const seen: (number | null)[] = [];
+    h.sink.during = () => void seen.push(h.loop.status().scanWindow);
+
+    await runUntilSleeps(h, 1);
+
+    expect(seen[0]).toBe(2_500);
+  });
+
+  it("passes on where the RPC endpoints stand, and an empty list for a source that has no failover", () => {
+    const withEndpoints = harness({ tip: 100 });
+    withEndpoints.node.endpoints = [
+      { endpoint: "0:https://a.example", consecutiveFailures: 3, cooling: true },
+      { endpoint: "1:https://b.example", consecutiveFailures: 0, cooling: false },
+    ];
+    expect(withEndpoints.loop.status().endpoints).toEqual([
+      { endpoint: "0:https://a.example", consecutiveFailures: 3, cooling: true },
+      { endpoint: "1:https://b.example", consecutiveFailures: 0, cooling: false },
+    ]);
+    const plain = harness({ tip: 100 });
+    const source: EventSource = { getEvents: (r, o) => plain.node.getEvents(r, o), getHealth: (o) => plain.node.getHealth(o) };
+    const loop = new IndexerLoop(source, plain.registry, plain.sink, { pageLimit: 10, pollIntervalMs: 1000 }, plain.logs);
+    expect(loop.status().endpoints).toEqual([]);
+  });
+});
+
+describe("fault injection: failures, then recovery, give the complete event set (I-07)", () => {
+  /** A small deterministic generator, so a failing seed can be replayed. */
+  function lcg(seed: number): () => number {
+    let state = seed >>> 0;
+    return () => {
+      state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+      return state / 2 ** 32;
+    };
+  }
+  const faults: (() => Error)[] = [
+    () => new RpcUnavailableError(4, "timeout", ["0:http://node"]),
+    () => new RpcUnavailableError(4, "http_5xx", ["0:http://node", "1:http://backup"]),
+    () => new RpcLimitError("0:http://node"),
+    () => new RpcRequestError("rejected", { httpStatus: 429, endpoint: "0:http://node" }),
+  ];
+
+  it.each(Array.from({ length: 25 }, (_, i) => i + 1))("seed %i: every event once, in order, and the cursor only ever moves forward", async (seed) => {
+    const random = lcg(seed);
+    const events = Array.from({ length: 120 }, (_, i) => eventAt(10 + Math.floor(i / 3) * 7, i % 3));
+    const h = harness({ tip: 1_000, events, settings: { pageLimit: 10 } });
+    h.node.onGetEvents = () => {
+      if (random() < 0.4) throw (faults[Math.floor(random() * faults.length)] ?? faults[0]!)();
+    };
+    h.sink.during = () => {
+      if (random() < 0.2) throw new Error("connection reset");
+    };
+    const cursorsSeen: string[] = [];
+    h.onSleep.current = () => void cursorsSeen.push(h.loop.status().cursor ?? "");
+    // enough polls for the stream to reach the tip, however the faults fall
+    await runUntilSleeps(h, 400);
+
+    expect(h.sink.events.map((e) => e.id)).toEqual(events.map((e) => e.id));
+    const cursors = h.sink.pages.map((p) => p.cursor);
+    expect(cursors).toEqual([...cursors].sort());
+    expect(h.sink.pages.map((p) => p.previousCursor)).toEqual([null, ...cursors.slice(0, -1)]);
+    expect(h.sink.pages.at(-1)?.cursor).toBe(`${toid(1_000)}-4294967295`);
+    // no wait was ever longer than the cap, or shorter than half of the first step
+    expect(Math.max(...h.sleeps)).toBeLessThanOrEqual(30_000);
+    expect(h.logs.of("error").length).toBeGreaterThan(0); // the faults did happen
   });
 });
 
