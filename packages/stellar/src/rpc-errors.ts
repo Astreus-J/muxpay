@@ -51,7 +51,12 @@ export class RpcOutOfRangeError extends RpcError {
   readonly latestLedger: number | null;
 
   constructor(oldestLedger: number | null, latestLedger: number | null, endpoint: string) {
-    super(oldestLedger === null || latestLedger === null ? "The requested ledger or cursor is outside the node's range" : `The requested ledger or cursor is outside the node's range ${oldestLedger} - ${latestLedger}`, endpoint);
+    super(
+      oldestLedger === null || latestLedger === null
+        ? "The requested ledger or cursor is outside the node's range"
+        : `The requested ledger or cursor is outside the node's range ${oldestLedger} - ${latestLedger}`,
+      endpoint,
+    );
     this.oldestLedger = oldestLedger;
     this.latestLedger = latestLedger;
   }
