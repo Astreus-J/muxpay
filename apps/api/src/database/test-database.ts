@@ -35,7 +35,9 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   const url = new URL(databaseUrl);
   url.pathname = `/${name}`;
   const pool = new pg.Pool({ connectionString: url.toString(), max: 60 });
-  for (const dir of readdirSync(MIGRATIONS).filter((entry) => /^\d+_/.test(entry)).sort()) {
+  for (const dir of readdirSync(MIGRATIONS)
+    .filter((entry) => /^\d+_/.test(entry))
+    .sort()) {
     await pool.query(readFileSync(join(MIGRATIONS, dir, "migration.sql"), "utf8"));
   }
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) });

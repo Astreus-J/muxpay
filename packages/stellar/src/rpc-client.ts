@@ -1,4 +1,13 @@
-import { RpcAbortedError, RpcConfigError, RpcLimitError, RpcOutOfRangeError, RpcRequestError, RpcUnavailableError, sanitizeRemoteText, type RetryReason } from "./rpc-errors.js";
+import {
+  RpcAbortedError,
+  RpcConfigError,
+  RpcLimitError,
+  RpcOutOfRangeError,
+  RpcRequestError,
+  RpcUnavailableError,
+  sanitizeRemoteText,
+  type RetryReason,
+} from "./rpc-errors.js";
 import type { RpcContractEvent } from "./sac-event.js";
 
 /**
@@ -237,7 +246,8 @@ export class RpcClient {
       if (signal?.aborted) throw new RpcAbortedError();
       const endpoint = this.pick();
       if (tried[tried.length - 1] !== endpoint.label) tried.push(endpoint.label);
-      if (this.lastUsed !== -1 && this.endpoints[this.lastUsed] !== endpoint) this.logger?.info("rpc endpoint switched", { from: this.endpoints[this.lastUsed]?.label, to: endpoint.label });
+      if (this.lastUsed !== -1 && this.endpoints[this.lastUsed] !== endpoint)
+        this.logger?.info("rpc endpoint switched", { from: this.endpoints[this.lastUsed]?.label, to: endpoint.label });
       this.lastUsed = this.endpoints.indexOf(endpoint);
 
       const outcome = await this.attemptOnce(endpoint, method, params, signal);
@@ -288,7 +298,8 @@ export class RpcClient {
       return { ok: false, failure: { retry: true, reason: timeoutSignal.aborted ? "timeout" : "network" } };
     }
 
-    if (status >= 300 && status < 400) throw new RpcRequestError("The endpoint redirects; configure the final URL.", { httpStatus: status, endpoint: endpoint.label });
+    if (status >= 300 && status < 400)
+      throw new RpcRequestError("The endpoint redirects; configure the final URL.", { httpStatus: status, endpoint: endpoint.label });
     if (status === 408) return { ok: false, failure: { retry: true, reason: "http_408" } };
     if (status === 429) return { ok: false, failure: withRetryAfter({ retry: true, reason: "http_429" }, retryAfter, this.now()) };
     if (status >= 500) return { ok: false, failure: withRetryAfter({ retry: true, reason: "http_5xx" }, retryAfter, this.now()) };
@@ -304,7 +315,8 @@ export class RpcClient {
 
     if ("error" in body) {
       const error = body["error"];
-      if (!isObject(error) || typeof error["code"] !== "number" || typeof error["message"] !== "string") return { ok: false, failure: { retry: true, reason: "invalid_response" } };
+      if (!isObject(error) || typeof error["code"] !== "number" || typeof error["message"] !== "string")
+        return { ok: false, failure: { retry: true, reason: "invalid_response" } };
       const code = error["code"];
       const message = error["message"];
       // An internal error means the node is struggling: it counts against the endpoint.
@@ -336,7 +348,12 @@ export class RpcClient {
     if (endpoint.consecutiveFailures >= this.failoverAfter) {
       const wasCooling = endpoint.coolingUntil > this.now();
       endpoint.coolingUntil = this.now() + this.cooldownMs;
-      if (!wasCooling) this.logger?.warn("rpc endpoint out of rotation", { endpoint: endpoint.label, consecutiveFailures: endpoint.consecutiveFailures, cooldownMs: this.cooldownMs });
+      if (!wasCooling)
+        this.logger?.warn("rpc endpoint out of rotation", {
+          endpoint: endpoint.label,
+          consecutiveFailures: endpoint.consecutiveFailures,
+          cooldownMs: this.cooldownMs,
+        });
     }
   }
 
@@ -369,7 +386,8 @@ function buildEventsParams(request: GetEventsRequest): Record<string, unknown> {
   if (startLedger !== undefined && !isLedger(startLedger)) bad("startLedger must be a non-negative integer.");
   if (endLedger !== undefined && !isLedger(endLedger)) bad("endLedger must be a non-negative integer.");
   if (endLedger !== undefined && startLedger !== undefined && endLedger < startLedger) bad("endLedger must not be below startLedger.");
-  if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_EVENTS_LIMIT)) bad(`limit must be an integer from 1 to ${MAX_EVENTS_LIMIT}.`);
+  if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_EVENTS_LIMIT))
+    bad(`limit must be an integer from 1 to ${MAX_EVENTS_LIMIT}.`);
   if (!Array.isArray(filters)) bad("filters must be an array.");
   if (filters.length > MAX_FILTERS) bad(`At most ${MAX_FILTERS} filters per call.`);
   for (const filter of filters) {
@@ -431,17 +449,34 @@ function withOptional<T extends object>(base: T, extra: Record<string, string | 
 
 function parseHealth(result: unknown): GetHealthResponse {
   const o = requireObject(result, "getHealth result");
-  return withOptional({ status: reqString(o, "status"), latestLedger: reqInt(o, "latestLedger"), oldestLedger: reqInt(o, "oldestLedger"), ledgerRetentionWindow: reqInt(o, "ledgerRetentionWindow") }, { latestLedgerCloseTime: optString(o, "latestLedgerCloseTime"), oldestLedgerCloseTime: optString(o, "oldestLedgerCloseTime") });
+  return withOptional(
+    {
+      status: reqString(o, "status"),
+      latestLedger: reqInt(o, "latestLedger"),
+      oldestLedger: reqInt(o, "oldestLedger"),
+      ledgerRetentionWindow: reqInt(o, "ledgerRetentionWindow"),
+    },
+    { latestLedgerCloseTime: optString(o, "latestLedgerCloseTime"), oldestLedgerCloseTime: optString(o, "oldestLedgerCloseTime") },
+  );
 }
 
 function parseLatestLedger(result: unknown): GetLatestLedgerResponse {
   const o = requireObject(result, "getLatestLedger result");
-  return withOptional({ id: reqString(o, "id"), protocolVersion: reqInt(o, "protocolVersion"), sequence: reqInt(o, "sequence") }, { closeTime: optString(o, "closeTime") });
+  return withOptional(
+    { id: reqString(o, "id"), protocolVersion: reqInt(o, "protocolVersion"), sequence: reqInt(o, "sequence") },
+    { closeTime: optString(o, "closeTime") },
+  );
 }
 
 function parseVersionInfo(result: unknown): GetVersionInfoResponse {
   const o = requireObject(result, "getVersionInfo result");
-  return { version: reqString(o, "version"), commitHash: reqString(o, "commitHash"), buildTimestamp: reqString(o, "buildTimestamp"), captiveCoreVersion: reqString(o, "captiveCoreVersion"), protocolVersion: reqInt(o, "protocolVersion") };
+  return {
+    version: reqString(o, "version"),
+    commitHash: reqString(o, "commitHash"),
+    buildTimestamp: reqString(o, "buildTimestamp"),
+    captiveCoreVersion: reqString(o, "captiveCoreVersion"),
+    protocolVersion: reqInt(o, "protocolVersion"),
+  };
 }
 
 function parseLedgerEntries(result: unknown): GetLedgerEntriesResponse {
@@ -451,7 +486,10 @@ function parseLedgerEntries(result: unknown): GetLedgerEntriesResponse {
   if (raw !== null && !Array.isArray(raw)) throw new InvalidResponse("entries is not a list");
   const entries = (raw ?? []).map((item: unknown): LedgerEntryResult => {
     const e = requireObject(item, "a ledger entry");
-    return withOptional({ key: reqString(e, "key"), xdr: reqString(e, "xdr"), lastModifiedLedgerSeq: reqInt(e, "lastModifiedLedgerSeq") }, { liveUntilLedgerSeq: optInt(e, "liveUntilLedgerSeq") });
+    return withOptional(
+      { key: reqString(e, "key"), xdr: reqString(e, "xdr"), lastModifiedLedgerSeq: reqInt(e, "lastModifiedLedgerSeq") },
+      { liveUntilLedgerSeq: optInt(e, "liveUntilLedgerSeq") },
+    );
   });
   return { entries, latestLedger: reqInt(o, "latestLedger") };
 }
@@ -462,7 +500,10 @@ function parseEvents(result: unknown): GetEventsResponse {
   if (!Array.isArray(raw)) throw new InvalidResponse("events is not a list");
   // Only the envelope is checked. A bad event is the parser's to report (S-03), not a reason to lose its page.
   for (const event of raw as unknown[]) if (!isObject(event)) throw new InvalidResponse("an event is not an object");
-  return withOptional({ events: raw as RpcContractEvent[], cursor: reqString(o, "cursor"), latestLedger: reqInt(o, "latestLedger"), oldestLedger: reqInt(o, "oldestLedger") }, { latestLedgerCloseTime: optString(o, "latestLedgerCloseTime"), oldestLedgerCloseTime: optString(o, "oldestLedgerCloseTime") });
+  return withOptional(
+    { events: raw as RpcContractEvent[], cursor: reqString(o, "cursor"), latestLedger: reqInt(o, "latestLedger"), oldestLedger: reqInt(o, "oldestLedger") },
+    { latestLedgerCloseTime: optString(o, "latestLedgerCloseTime"), oldestLedgerCloseTime: optString(o, "oldestLedgerCloseTime") },
+  );
 }
 
 // --- small helpers -----------------------------------------------------------------------------------------

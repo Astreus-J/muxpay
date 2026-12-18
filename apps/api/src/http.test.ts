@@ -15,9 +15,22 @@ import { Prisma } from "./generated/prisma/client.js";
 import { testConfig } from "./common/test-config.js";
 import { APP_CONFIG, LOGGER, PG_POOL, REDIS_CLIENT } from "./common/tokens.js";
 
-class EchoDto extends createZodDto(
-  z.object({ name: z.string().min(1).describe("Customer name"), amount: z.string().regex(/^\d+$/) }),
-) {}
+interface LogEntry {
+  msg?: string;
+  requestId?: string;
+  err?: { message?: string };
+  req?: { method?: string; path?: string };
+  res?: { statusCode?: number };
+}
+
+interface OpenApiDocument {
+  paths: Record<string, unknown>;
+  components: {
+    schemas: Record<string, { properties?: Record<string, unknown> }>;
+  };
+}
+
+class EchoDto extends createZodDto(z.object({ name: z.string().min(1).describe("Customer name"), amount: z.string().regex(/^\d+$/) })) {}
 
 // These tests are about error handling, not authentication (see auth.integration.test.ts).
 @Public()
@@ -77,7 +90,7 @@ beforeAll(async () => {
   app = moduleRef.createNestApplication();
   configureApp(app);
   await app.listen(0, "127.0.0.1");
-  base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
+  base = `http://127.0.0.1:${(app.getHttpServer() as { address(): AddressInfo }).address().port}`;
 });
 
 afterAll(async () => {
@@ -156,7 +169,7 @@ describe("error responses (RFC 9457)", () => {
 
   it("logs the real error server-side with its request id", async () => {
     const res = await get("/v1/test/boom");
-    const entry = logLines.map((l) => JSON.parse(l) as Record<string, any>).find((l) => l.msg === "request failed");
+    const entry = logLines.map((l) => JSON.parse(l) as LogEntry).find((l) => l.msg === "request failed");
     expect(entry?.err?.message).toContain("ECONNREFUSED");
     expect(entry?.requestId).toBe(res.headers.get("x-request-id"));
   });
@@ -179,7 +192,7 @@ describe("request ids and log hygiene", () => {
     const all = logLines.join("");
     expect(all).toContain(requestId);
     for (const secret of ["TOPSECRET", "KEY-SECRET", "QUERY-SECRET", "authorization"]) expect(all).not.toContain(secret);
-    const completed = logLines.map((l) => JSON.parse(l) as Record<string, any>).find((l) => l.msg === "request completed");
+    const completed = logLines.map((l) => JSON.parse(l) as LogEntry).find((l) => l.msg === "request completed");
     expect(completed).toMatchObject({ requestId, req: { method: "GET", path: "/v1/test/domain-error" }, res: { statusCode: 422 } });
   });
 });
@@ -225,9 +238,9 @@ describe("OpenAPI", () => {
   it("serves the generated document at /v1/openapi.json with Zod constraints", async () => {
     const res = await get("/v1/openapi.json");
     expect(res.status).toBe(200);
-    const doc = (await res.json()) as { paths: Record<string, unknown>; components: { schemas: Record<string, any> } };
+    const doc = (await res.json()) as OpenApiDocument;
     expect(Object.keys(doc.paths)).toContain("/v1/test/echo");
-    expect(doc.components.schemas.EchoDto.properties.name).toMatchObject({ minLength: 1, description: "Customer name" });
+    expect(doc.components.schemas.EchoDto?.properties?.name).toMatchObject({ minLength: 1, description: "Customer name" });
   });
 
   it("does not advertise the framework", async () => {

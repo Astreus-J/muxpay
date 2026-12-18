@@ -30,6 +30,28 @@ jobs:
           python3 -I scripts/planning/github_planning.py index
           git diff --exit-code docs/planning/issue-index.md
 
+  secrets:
+    # QA-06: gitleaks over every commit of every fetched branch, with .gitleaks.toml. Findings are
+    # redacted in the log. A real key is rotated first; removing the commit does not un-leak it.
+    name: secrets
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      # SHA-256 from gitleaks_8.30.1_checksums.txt in the official release.
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks (checksum verified)
+        run: |
+          f="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$f" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$f"
+          echo "${GITLEAKS_SHA256}  $f" | sha256sum -c -
+          tar -xzf "$f" gitleaks
+      - name: Scan every commit
+        run: ./gitleaks git . --redact --no-banner --exit-code 1
+
   typecheck:
     name: typecheck
     runs-on: ubuntu-latest
@@ -41,6 +63,21 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - name: ESLint config tests
+        run: npm run test -w @muxpay/config
 
   test:
     name: test

@@ -1,0 +1,16 @@
+# Dependencies and build output
+node_modules
+dist
+coverage
+package-lock.json
+apps/api/src/generated
+
+# Generated or recorded artifacts
+contracts/vault/test_snapshots
+docs/research/measurements
+
+# Prose is checked by scripts/check_docs.py; Markdown tables are kept hand-formatted
+*.md
+
+# Fixtures intentionally exercise invalid code and do not follow repo style
+packages/config/test/fixtures

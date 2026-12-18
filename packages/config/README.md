@@ -1,10 +1,21 @@
 # @muxpay/config
 
-Status: **In progress**. TypeScript presets (F-03) and the Vitest preset (F-05) are in place; ESLint and Prettier arrive with F-04.
+Status: **In progress** (F-03 TypeScript presets, F-04 ESLint/Prettier presets, F-05 Vitest preset).
 
 Shared TypeScript, Vitest, ESLint and Prettier presets.
 
 - `tsconfig.*.json`: TypeScript presets, extended by every workspace.
 - `src/vitest-preset.ts`: test tags (`integration`, `testnet`) and coverage settings, used by the root `vitest.config.mts`. See [running tests](../../docs/development/conventions.md#running-tests).
+- `eslint.mjs`: flat ESLint config with type-aware rules, `@typescript-eslint/no-explicit-any` as error and `import-x/no-extraneous-dependencies`. Root `eslint.config.mjs` loads it with the repository root as `tsconfigRootDir`.
+- `prettier.config.mjs`: shared Prettier settings. Root `prettier.config.mjs` re-exports it.
+
+Run from the repository root:
+
+```bash
+npm run lint          # ESLint over the whole repository
+npm run format:check  # Prettier check (format with npm run format)
+```
+
+ESLint test fixtures in `test/fixtures` prove that `any` and undeclared imports fail; run them with `npm run test -w @muxpay/config`.
 
 Related issues: F-03, F-04, F-05

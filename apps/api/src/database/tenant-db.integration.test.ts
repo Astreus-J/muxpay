@@ -63,8 +63,8 @@ describe.skipIf(!shouldRunDatabaseTests)("no query without a TenantContext", { t
 
   it("denies an operation it does not know instead of running it unscoped", async () => {
     const hook = scopeTo(a.tenantId);
-    await expect(hook({ operation: "executeRaw", args: {}, query: async () => "ran" })).rejects.toThrow(/not allowed on a tenant client/);
-    await expect(hook({ operation: "findRaw", args: {}, query: async () => "ran" })).rejects.toThrow(/not allowed/);
+    await expect(hook({ operation: "executeRaw", args: {}, query: () => Promise.resolve("ran") })).rejects.toThrow(/not allowed on a tenant client/);
+    await expect(hook({ operation: "findRaw", args: {}, query: () => Promise.resolve("ran") })).rejects.toThrow(/not allowed/);
   });
 
   it("puts tenant_id in the SQL of every operation it allows", async () => {
@@ -119,7 +119,9 @@ describe.skipIf(!shouldRunDatabaseTests)("rows of another tenant", { tags: ["int
     await expect(c.customer.delete({ where: { id: bCustomer } })).rejects.toMatchObject({ code: "P2025" });
     expect((await c.customer.updateMany({ where: { id: bCustomer }, data: { name: "hacked" } })).count).toBe(0);
     expect((await c.customer.deleteMany({ where: { id: bCustomer } })).count).toBe(0);
-    await expect(c.customer.upsert({ where: { id: bCustomer }, update: { name: "hacked" }, create: { id: bCustomer, tenantId: a.tenantId, name: "hacked" } })).rejects.toMatchObject({ code: "P2002" });
+    await expect(
+      c.customer.upsert({ where: { id: bCustomer }, update: { name: "hacked" }, create: { id: bCustomer, tenantId: a.tenantId, name: "hacked" } }),
+    ).rejects.toMatchObject({ code: "P2002" });
     const untouched = await db.prisma.customer.findUniqueOrThrow({ where: { id: bCustomer } });
     expect(untouched).toMatchObject({ name: "cb", tenantId: b.tenantId });
   });
@@ -129,7 +131,14 @@ describe.skipIf(!shouldRunDatabaseTests)("rows of another tenant", { tags: ["int
     await expect(c.customer.findMany({ where: { tenantId: b.tenantId } })).rejects.toThrow(/another tenant/);
     await expect(c.customer.findUnique({ where: { tenantId_externalId: { tenantId: b.tenantId, externalId: "x" } } })).rejects.toThrow(/another tenant/);
     await expect(c.customer.create({ data: { tenantId: b.tenantId, name: "planted" } })).rejects.toThrow(/another tenant/);
-    await expect(c.customer.createMany({ data: [{ tenantId: a.tenantId, name: "ok" }, { tenantId: b.tenantId, name: "planted" }] })).rejects.toThrow(/another tenant/);
+    await expect(
+      c.customer.createMany({
+        data: [
+          { tenantId: a.tenantId, name: "ok" },
+          { tenantId: b.tenantId, name: "planted" },
+        ],
+      }),
+    ).rejects.toThrow(/another tenant/);
     await expect(c.customer.update({ where: { id: aCustomer }, data: { tenantId: b.tenantId } })).rejects.toThrow(/another tenant/);
     await expect(c.customer.updateMany({ data: { tenantId: b.tenantId } })).rejects.toThrow(/another tenant/);
     expect(await db.prisma.customer.count({ where: { name: "planted" } })).toBe(0);
@@ -142,11 +151,15 @@ describe.skipIf(!shouldRunDatabaseTests)("rows of another tenant", { tags: ["int
   });
 
   it("are not reachable through a destination built from another tenant's vault or customer", async () => {
-    const vaultOfB = await db.prisma.vault.create({ data: { tenantId: b.tenantId, network: "testnet", contractId: fakeStrkey("C", ++seed), wasmHash: fakeWasmHash(seed) } });
+    const vaultOfB = await db.prisma.vault.create({
+      data: { tenantId: b.tenantId, network: "testnet", contractId: fakeStrkey("C", ++seed), wasmHash: fakeWasmHash(seed) },
+    });
     const c = service.forTenant(a);
     await expect(
       c.destination.create({ data: { tenantId: a.tenantId, customerId: aCustomer, vaultId: vaultOfB.id, muxId: "1", wAddress: fakeStrkey("W", ++seed) } }),
-    ).rejects.toMatchObject({ code: "P2003" }); // the composite foreign key from B-02 is the last line of defence
+    ).rejects.toMatchObject({
+      code: "P2003",
+    }); // the composite foreign key from B-02 is the last line of defence
   });
 
   it("get the caller's tenant on create even when the data omits it", async () => {
@@ -155,7 +168,11 @@ describe.skipIf(!shouldRunDatabaseTests)("rows of another tenant", { tags: ["int
     expect(created.tenantId).toBe(a.tenantId);
     const many = await c.customer.createManyAndReturn({ data: [{ name: "m1" }, { name: "m2" }] as never });
     expect(many.map((r) => r.tenantId)).toEqual([a.tenantId, a.tenantId]);
-    const upserted = await c.customer.upsert({ where: { id: "00000000-0000-7000-8000-0000000000aa" }, update: {}, create: { id: "00000000-0000-7000-8000-0000000000aa", name: "u" } as never });
+    const upserted = await c.customer.upsert({
+      where: { id: "00000000-0000-7000-8000-0000000000aa" },
+      update: {},
+      create: { id: "00000000-0000-7000-8000-0000000000aa", name: "u" } as never,
+    });
     expect(upserted.tenantId).toBe(a.tenantId);
   });
 

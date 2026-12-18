@@ -32,6 +32,7 @@ python3 scripts/planning/github_planning.py validate
 npm run typecheck                      # every workspace
 npm test                               # unit tests
 npm run test:integration               # needs DATABASE_URL (a Postgres server)
+gitleaks git . --redact                # secret scan, as the CI secrets job runs it
 ```
 
 Test tags, coverage and the other test commands: [engineering conventions](docs/development/conventions.md#running-tests). Lint arrives with F-04.
