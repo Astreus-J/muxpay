@@ -1,6 +1,7 @@
 import { parseSacEvent, type NormalizedTransfer } from "@muxpay/stellar";
 import type { Prisma } from "../generated/prisma/client.js";
 import { postPayment } from "../ledger/payment-posting.js";
+import { enqueuePaymentEvents, type OutboxResult, type PaymentToAnnounce } from "../webhooks/outbox.js";
 import type { IndexerLogger } from "./indexer-loop.js";
 import { decideMatch, destinationKey, type IgnoreReason, type MatchDestination, type MatchVault } from "./match-decision.js";
 import type { NewEvents, NewEventsHandler } from "./new-events-handler.js";
@@ -31,9 +32,12 @@ interface PendingPayment {
  *     assets they hold enabled. A pending or disabled vault is not followed, so a transfer into it stays in raw events;
  *   - the destinations named by the page's muxed transfers, compared as NUMERIC (a u64 does not fit a JS number).
  *
- * What it does not do, with their own issues: the outbox and webhooks (W-03), the status transitions (P-03), the API
- * view of unattributed payments (I-04). A payment is booked in the ledger here, because a payment without its journal
- * would be money the books do not know about.
+ * A payment is booked in the ledger here, because a payment without its journal would be money the books do not know
+ * about, and it is announced here too (W-03): its `payment.confirmed` or `payment.unattributed` event and the
+ * deliveries to the subscribed endpoints are written in the same transaction (`enqueuePaymentEvents`), so a committed
+ * payment always has its notification queued and a rolled-back page has none.
+ *
+ * What it does not do, with their own issues: the status transitions (P-03), and the delivery itself (W-05).
  */
 export class PaymentMatcher implements NewEventsHandler {
   constructor(private readonly options: PaymentMatcherOptions) {}
@@ -68,7 +72,7 @@ export class PaymentMatcher implements NewEventsHandler {
       else pending.push({ transfer, ...decision });
     }
 
-    if (pending.length > 0) await this.writePayments(tx, pending);
+    const outbox = pending.length > 0 ? await this.writePayments(tx, pending) : { events: 0, deliveries: 0 };
     this.options.logger.info(
       {
         events: batch.events.length,
@@ -76,6 +80,8 @@ export class PaymentMatcher implements NewEventsHandler {
         confirmed: pending.filter((p) => p.status === "confirmed").length,
         unattributed: pending.filter((p) => p.status === "unattributed").length,
         ignored: Object.fromEntries(ignored),
+        webhookEvents: outbox.events,
+        webhookDeliveries: outbox.deliveries,
         unrecognized: [...unrecognized.values()].reduce((sum, ids) => sum + ids.length, 0),
       },
       "page matched",
@@ -131,7 +137,7 @@ export class PaymentMatcher implements NewEventsHandler {
     return new Map(rows.map((row) => [destinationKey(row.vault_id, BigInt(row.mux_id)), { id: row.id, tenantId: row.tenant_id, customerId: row.customer_id }]));
   }
 
-  private async writePayments(tx: Prisma.TransactionClient, pending: PendingPayment[]): Promise<void> {
+  private async writePayments(tx: Prisma.TransactionClient, pending: PendingPayment[]): Promise<OutboxResult> {
     const created = await tx.payment.createManyAndReturn({
       data: pending.map((p) => ({
         tenantId: p.tenantId,
@@ -158,6 +164,7 @@ export class PaymentMatcher implements NewEventsHandler {
       throw new Error(`expected ${pending.length} new payments and the database created ${created.length}`);
     }
     const idOf = new Map(created.map((row) => [row.eventId, row.id]));
+    const announce: PaymentToAnnounce[] = [];
     for (const p of pending) {
       const paymentId = idOf.get(p.transfer.eventId);
       if (paymentId === undefined) throw new Error(`payment of event ${p.transfer.eventId} was not returned by the insert`);
@@ -169,7 +176,23 @@ export class PaymentMatcher implements NewEventsHandler {
         amount: p.transfer.amount,
         customerId: p.customerId,
       });
+      announce.push({
+        paymentId,
+        tenantId: p.tenantId,
+        status: p.status,
+        customerId: p.customerId,
+        destinationId: p.destinationId,
+        vaultId: p.vaultId,
+        assetId: p.assetId,
+        amount: p.transfer.amount,
+        from: p.transfer.from,
+        txHash: p.transfer.txHash,
+        ledger: p.transfer.ledger,
+        eventId: p.transfer.eventId,
+        occurredAt: occurredAt(p.transfer),
+      });
     }
+    return enqueuePaymentEvents(tx, announce);
   }
 }
 

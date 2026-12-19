@@ -70,6 +70,8 @@ The three `/v1/webhook-endpoints` routes also need the `admin` scope and share t
 
 Envelope: `{ "id": "evt_…", "type": "payment.confirmed", "api_version": "v1", "created_at": "…", "data": { <payment object> } }`. See [webhook-security](../security/webhook-security.md) and ADR-0012. The Zod schemas, fixtures and `parseWebhookEvent` helper are in [`@muxpay/shared`](../../packages/shared/README.md); unknown event types are rejected, and new fields are additive within `api_version: "v1"`.
 
+`data` is the payment object above, field for field (`from` is `null` for a mint). The event is queued in the same transaction that books the payment, so a payment that exists always has its notification queued and a replay never queues a second one. An endpoint receives the events that happen after it is created, never earlier ones. Delivery is at least once, so deduplicate on the event `id`.
+
 ## Conventions
 
 Pagination: `?limit=` (1 to 100, default 20) and `?cursor=`; response `{ data: [], nextCursor: string | null }`. Lists are ordered by id, which is creation order (UUIDv7); the cursor is opaque. A repeated `externalId` answers 409 `conflict`; another tenant's id answers 404 `not_found`; `PATCH` takes `null` to clear `externalId` or `name` and replaces `metadata` as a whole. Idempotency: `Idempotency-Key` header. Request id: `X-Request-Id`. Errors: `{ type, title, status, detail, code, requestId }` with codes such as `validation_failed`, `not_found`, `unauthorized`, `rate_limited`, `idempotency_key_reuse`, `vault_not_verified`, `asset_not_supported`.

@@ -1,3 +1,4 @@
+import { WebhookEventSchema } from "@muxpay/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase, failure, fakeStrkey, fakeWasmHash, shouldRunDatabaseTests, type TestDatabase } from "../database/test-database.js";
 import { MAX_I128 } from "../ledger/amounts.js";
@@ -127,6 +128,25 @@ function stream(w: World, handler?: NewEventsHandler): Stream {
   return made;
 }
 
+async function subscribe(tenantId: string, events: string[], status: "active" | "disabled" = "active"): Promise<string> {
+  const row = await db.prisma.webhookEndpoint.create({
+    data: {
+      tenantId,
+      url: `https://hooks.example.test/${next()}`,
+      events,
+      status,
+      disabledAt: status === "disabled" ? new Date() : null,
+      secretCiphertext: new Uint8Array(40),
+      secretKeyId: `k_${"0".repeat(16)}`,
+    },
+  });
+  return row.id;
+}
+const outboxOf = async (tenantId: string) => ({
+  events: await db.prisma.webhookEvent.findMany({ where: { tenantId }, orderBy: { id: "asc" } }),
+  deliveries: await db.prisma.webhookDelivery.findMany({ where: { tenantId }, orderBy: { id: "asc" } }),
+});
+
 const payments = (where: { tenantId?: string; vaultId?: string } = {}) =>
   db.prisma.payment.findMany({ where, orderBy: { eventId: "asc" }, include: { destination: true } });
 const rawCount = async (ids: string[]): Promise<number> => db.prisma.rawEvent.count({ where: { eventId: { in: ids } } });
@@ -181,6 +201,8 @@ describe.skipIf(!shouldRunDatabaseTests)("the payment matcher", { tags: ["integr
         confirmed: 1,
         unattributed: 2,
         ignored: { not_a_vault: 2, asset_not_held: 1 },
+        webhookEvents: 3,
+        webhookDeliveries: 0,
         unrecognized: 0,
       });
     });
@@ -719,6 +741,171 @@ describe.skipIf(!shouldRunDatabaseTests)("the payment matcher", { tags: ["integr
       await s.accept([sacEvent({ sac: w.sac, ledger: s.ledger(), to: w.a.vault, amount: 2n, muxId: 7n })]);
       const [payment] = await payments({ tenantId: w.a.tenantId });
       expect(await failure(db.pool.query(`UPDATE payments SET status = 'reversed' WHERE id = $1`, [payment?.id]))).toBeUndefined();
+    });
+  });
+  describe("announcing payments (W-03)", () => {
+    it("queues the notification of every payment of a page with the payment, one delivery per subscribed endpoint", async () => {
+      const w = await world();
+      const epA = await subscribe(w.a.tenantId, ["payment.confirmed", "payment.unattributed"]);
+      const onlyConfirmed = await subscribe(w.a.tenantId, ["payment.confirmed"]);
+      await subscribe(w.b.tenantId, ["payment.confirmed", "payment.unattributed"]);
+      const s = stream(w);
+      const l = s.ledger();
+
+      await s.accept([
+        sacEvent({ sac: w.sac, ledger: l, to: w.a.vault, amount: 500n, muxId: 7n }), // confirmed
+        sacEvent({ sac: w.sac, ledger: l + 1, to: w.a.vault, amount: 120n }), // unattributed
+        sacEvent({ sac: w.sac, ledger: l + 2, to: w.a.vault, amount: 3n, muxId: 99n }), // unattributed
+      ]);
+
+      const rows = await payments({ tenantId: w.a.tenantId });
+      const { events, deliveries } = await outboxOf(w.a.tenantId);
+      expect(rows).toHaveLength(3);
+      expect(events).toHaveLength(3);
+      // Each payment has its own event, of the type its status says, and the event announces that payment.
+      expect(events.map((e) => [e.type, e.paymentId]).sort()).toEqual(
+        rows.map((p) => [p.status === "confirmed" ? "payment.confirmed" : "payment.unattributed", p.id]).sort(),
+      );
+      for (const event of events) expect(WebhookEventSchema.parse(event.payload).data).toMatchObject({ id: event.paymentId });
+      // The endpoint subscribed to both gets all three; the one subscribed to confirmed gets one.
+      expect(deliveries.filter((d) => d.endpointId === epA)).toHaveLength(3);
+      expect(deliveries.filter((d) => d.endpointId === onlyConfirmed)).toHaveLength(1);
+      expect(deliveries.every((d) => d.status === "pending")).toBe(true);
+      // Nothing of tenant A's went to tenant B, whose vault is not the destination.
+      expect(await outboxOf(w.b.tenantId)).toEqual({ events: [], deliveries: [] });
+    });
+
+    it("tells the log how many events and deliveries the page queued", async () => {
+      const w = await world();
+      await subscribe(w.a.tenantId, ["payment.confirmed"]);
+      await subscribe(w.a.tenantId, ["payment.confirmed"]);
+      const s = stream(w);
+
+      await s.accept([sacEvent({ sac: w.sac, ledger: s.ledger(), to: w.a.vault, amount: 5n, muxId: 7n })]);
+
+      expect(logs.find((entry) => entry.message === "page matched")?.fields).toMatchObject({ webhookEvents: 1, webhookDeliveries: 2 });
+    });
+
+    it("carries the facts of the chain event in the payload: amount, sender, hash, ledger and when it happened", async () => {
+      const w = await world();
+      await subscribe(w.a.tenantId, ["payment.confirmed"]);
+      const s = stream(w);
+      const sender = accountAddress(next());
+      const event = sacEvent({ sac: w.sac, ledger: s.ledger(), to: w.a.vault, amount: 77n, muxId: 7n, from: sender, closedAt: "2026-12-17T14:03:11Z" });
+
+      await s.accept([event]);
+
+      const [stored] = (await outboxOf(w.a.tenantId)).events;
+      const [payment] = await payments({ tenantId: w.a.tenantId });
+      expect(payment?.ledger).toBe(event.ledger);
+      expect(WebhookEventSchema.parse(stored?.payload).data).toMatchObject({
+        status: "confirmed",
+        customerId: w.a.customerId,
+        destinationId: w.a.destinationId,
+        vaultId: w.a.vaultId,
+        assetId: w.assetId,
+        amount: "77",
+        from: sender,
+        txHash: payment?.txHash,
+        ledger: payment?.ledger,
+        eventId: event.id,
+        occurredAt: "2026-12-17T14:03:11.000Z",
+      });
+    });
+
+    it("announces a mint, which has no sender, with from = null", async () => {
+      const w = await world();
+      await subscribe(w.a.tenantId, ["payment.confirmed"]);
+      const s = stream(w);
+
+      await s.accept([sacEvent({ sac: w.sac, ledger: s.ledger(), to: w.a.vault, amount: 9n, muxId: 7n, kind: "mint" })]);
+
+      const [stored] = (await outboxOf(w.a.tenantId)).events;
+      expect(WebhookEventSchema.parse(stored?.payload).data).toMatchObject({ amount: "9", from: null });
+    });
+
+    it("queues nothing for an event the matcher ignores", async () => {
+      const w = await world();
+      await subscribe(w.a.tenantId, ["payment.confirmed", "payment.unattributed"]);
+      const s = stream(w);
+
+      await s.accept([sacEvent({ sac: w.sac, ledger: s.ledger(), to: accountAddress(1), amount: 10n })]);
+
+      expect(await outboxOf(w.a.tenantId)).toEqual({ events: [], deliveries: [] });
+    });
+
+    it("queues nothing for a disabled endpoint, and nothing is sent to an endpoint created after the page", async () => {
+      const w = await world();
+      await subscribe(w.a.tenantId, ["payment.confirmed"], "disabled");
+      const s = stream(w);
+      const l = s.ledger();
+      await s.accept([sacEvent({ sac: w.sac, ledger: l, to: w.a.vault, amount: 1n, muxId: 7n })]);
+      const late = await subscribe(w.a.tenantId, ["payment.confirmed"]);
+
+      // The same page again, as a restart would send it: not a new payment, so not a new notification.
+      await s.accept([sacEvent({ sac: w.sac, ledger: l, to: w.a.vault, amount: 1n, muxId: 7n })], { cursor: eventIdAt(l) });
+
+      const { events, deliveries } = await outboxOf(w.a.tenantId);
+      expect(events).toHaveLength(1);
+      expect(deliveries.filter((d) => d.endpointId === late)).toEqual([]);
+      expect(deliveries).toEqual([]);
+    });
+
+    it("writes nothing the second time the same page arrives, nor when a page overlaps the previous one", async () => {
+      const w = await world();
+      await subscribe(w.a.tenantId, ["payment.confirmed", "payment.unattributed"]);
+      const s = stream(w);
+      const l = s.ledger();
+      const first = sacEvent({ sac: w.sac, ledger: l, to: w.a.vault, amount: 10n, muxId: 7n });
+      const second = sacEvent({ sac: w.sac, ledger: l + 1, to: w.a.vault, amount: 20n });
+      const third = sacEvent({ sac: w.sac, ledger: l + 2, to: w.a.vault, amount: 30n });
+      await s.accept([first, second]);
+      const once = await outboxOf(w.a.tenantId);
+
+      await s.accept([first, second], { cursor: second.id });
+      expect(await outboxOf(w.a.tenantId)).toEqual(once);
+
+      await s.accept([second, third]);
+      const { events, deliveries } = await outboxOf(w.a.tenantId);
+      expect(events).toHaveLength(3);
+      expect(deliveries).toHaveLength(3);
+      expect(events.filter((e) => once.events.some((old) => old.id === e.id))).toEqual(once.events);
+    });
+
+    it("creates none of it when the page fails after the payments and their notifications were written", async () => {
+      const w = await world();
+      await subscribe(w.a.tenantId, ["payment.confirmed", "payment.unattributed"]);
+      const matcher = new PaymentMatcher({ network: "testnet", logger });
+      let fail = true;
+      const flaky: NewEventsHandler = {
+        async handle(tx: Prisma.TransactionClient, batch: NewEvents) {
+          await matcher.handle(tx, batch);
+          // The outbox rows are really there, inside the transaction, when it crashes.
+          if (fail) {
+            expect(await tx.webhookEvent.count({ where: { tenantId: w.a.tenantId } })).toBe(2);
+            throw new Error("crash before commit");
+          }
+        },
+      };
+      const s = stream(w, flaky);
+      const l = s.ledger();
+      const events = [
+        sacEvent({ sac: w.sac, ledger: l, to: w.a.vault, amount: 31n, muxId: 7n }),
+        sacEvent({ sac: w.sac, ledger: l + 1, to: w.a.vault, amount: 32n }),
+      ];
+
+      await expect(s.accept(events)).rejects.toThrow("crash before commit");
+
+      expect(await payments({ tenantId: w.a.tenantId })).toHaveLength(0);
+      expect(await outboxOf(w.a.tenantId)).toEqual({ events: [], deliveries: [] });
+      expect(await storedCursor(s.streamKey)).toBeUndefined();
+
+      // Retried, the payments are created and announced exactly once.
+      fail = false;
+      await s.accept(events, { previousCursor: null });
+      const { events: sent, deliveries } = await outboxOf(w.a.tenantId);
+      expect(sent).toHaveLength(2);
+      expect(deliveries).toHaveLength(2);
     });
   });
 });

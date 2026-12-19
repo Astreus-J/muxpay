@@ -22,3 +22,11 @@ Tenants need reliable, verifiable notifications. Delivery to external HTTP endpo
 ## Consequences
 + Predictable, documented, testable with a fake clock.
 − Tenants must deduplicate and tolerate reordering; the SDK documents this.
+
+## Amendment 2026-12-19 (W-03, the outbox)
+- **`from` may be `null`.** A mint has no sender, the payments API already says `from: null` for it, and the schema of W-01 required a string, so a mint into a vault could not have been announced. `data.from` is now `string | null` in `payment.confirmed` and `payment.unattributed`. Nothing was published against v1 yet, so no consumer reads it as a string.
+- **The stored `payload` is the whole envelope.** Retries and manual redelivery send the stored bytes; `id` and `created_at` are fixed when the event is written, not when it is sent.
+- **Event ids** are `evt_` + 32 hex characters: the creation time in milliseconds, then 80 random bits, so they sort by age.
+- **Fan-out is a snapshot at write time.** An endpoint created later gets no past event; one disabled later keeps its deliveries, and W-05 decides whether to send them.
+- **One event per payment and type.** The dedupe key is `<type>:<payment id>`, enforced by the table, not only by the code.
+
