@@ -53,9 +53,9 @@ describe.skipIf(!shouldRunDatabaseTests)("no query without a TenantContext", { t
     expect(() => service.forTenant({} as TenantContext)).toThrow(/TenantContext is required/);
   });
 
-  it("exposes only the seven tenant-owned models: no raw SQL, no transactions, no tenants, no global tables", () => {
+  it("exposes only the eight tenant-owned models: no raw SQL, no transactions, no tenants, no global tables", () => {
     const client = service.forTenant(a) as unknown as Record<string, unknown>;
-    expect(Object.keys(client).sort()).toEqual(["apiKey", "customer", "destination", "payment", "posting", "vault", "webhookEndpoint"]);
+    expect(Object.keys(client).sort()).toEqual(["apiKey", "customer", "destination", "idempotencyKey", "payment", "posting", "vault", "webhookEndpoint"]);
     for (const forbidden of ["$queryRaw", "$executeRaw", "$queryRawUnsafe", "$transaction", "tenant", "asset", "vaultAsset", "vaultMuxCounter"]) {
       expect(client[forbidden], forbidden).toBeUndefined();
     }
