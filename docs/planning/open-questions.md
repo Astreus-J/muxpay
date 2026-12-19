@@ -16,5 +16,5 @@ Format follows the KZ planning method: each question states impact on the plan a
 | Q-10 | License and copyright holder. Apache-2.0 proposed. | Legal notice in LICENSE and README | Apache-2.0, "MuxPay contributors" | F-01 |
 | Q-11 | Demo asset: self-issued testnet asset or a real testnet stablecoin? | Setup complexity and realism | Self-issued `MUXUSD` | C-06 |
 | Q-12 | Is a hosted public demo needed, or is a recording plus reproducible repository enough? | Deployment work | Recording plus repository | none |
-| Q-13 | May the `gh` token be refreshed with the `project` scope to create the board? | F-11 | Board deferred | F-11 |
+| Q-13 | May the `gh` token be refreshed with the `project` scope to create the board? | F-11 | **Resolved 2026-12-19**: token refreshed with `project`; the org refused project creation, so the board lives in a public personal project (`wallace-mht`), see [GitHub setup](github-setup.md#project-board) | F-11 |
 | Q-14 | Are there constraints on third-party services (RPC provider accounts, GitHub Actions secrets for testnet keys)? | CI testnet job | Public testnet RPC; manual testnet workflow | QA-03 |
