@@ -474,9 +474,12 @@ model WebhookDelivery {
   deliveredAt    DateTime?             @map("delivered_at") @db.Timestamptz(3)
   createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  event    WebhookEvent    @relation(fields: [tenantId, eventId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  endpoint WebhookEndpoint @relation(fields: [tenantId, endpointId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  event    WebhookEvent     @relation(fields: [tenantId, eventId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  endpoint WebhookEndpoint  @relation(fields: [tenantId, endpointId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  attempts WebhookAttempt[]
 
+  // Target of the composite foreign key from webhook_attempts.
+  @@unique([tenantId, id])
   // An event goes to an endpoint at most once.
   @@unique([eventId, endpointId])
   // What the delivery worker asks: the pending ones that are due.
@@ -504,4 +507,24 @@ model IdempotencyKey {
   @@id([tenantId, key])
   @@index([createdAt])
   @@map("idempotency_keys")
+}
+
+/// One try at one delivery (W-05): what was sent to the endpoint and what came back. Append-only; the delivery log
+/// the tenant reads (W-06) is made of these. `attempt_number` is the delivery's `attempt_count` when it was claimed.
+model WebhookAttempt {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  deliveryId    String   @map("delivery_id") @db.Uuid
+  attemptNumber Int      @map("attempt_number")
+  attemptedAt   DateTime @map("attempted_at") @db.Timestamptz(3)
+  /// The HTTP status the endpoint answered with; NULL when there was no answer.
+  statusCode    Int?     @map("status_code")
+  durationMs    Int      @map("duration_ms")
+  /// Why the attempt did not succeed (a short sentence, never the response body); NULL for a 2xx.
+  error         String?
+
+  delivery WebhookDelivery @relation(fields: [tenantId, deliveryId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([deliveryId, attemptNumber])
+  @@map("webhook_attempts")
 }

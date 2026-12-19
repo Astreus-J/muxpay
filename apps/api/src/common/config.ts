@@ -59,6 +59,10 @@ const schema = z.object({
   ALLOW_UNVERIFIED_VAULTS: flag,
   /** Development only: deliver webhooks to private and loopback addresses. */
   WEBHOOK_ALLOW_PRIVATE_TARGETS: flag,
+  /** Webhook deliveries in flight at once in one worker process. */
+  WEBHOOK_DELIVERY_CONCURRENCY: z.coerce.number().int().min(1).max(200).default(10),
+  /** How often the worker reads Postgres for deliveries that are due (new ones, and any the queue lost). */
+  WEBHOOK_RECONCILE_INTERVAL_MS: z.coerce.number().int().min(250).max(300_000).default(5000),
   /** Requests per minute (api-security.md). Starting points, to be measured. */
   RATE_LIMIT_KEY_PER_MINUTE: perMinute.default(120),
   RATE_LIMIT_IP_PER_MINUTE: perMinute.default(600),

@@ -52,7 +52,8 @@ export function isBlockedAddress(address: string): boolean {
   return BLOCKED.check(address, family === 4 ? "ipv4" : "ipv6");
 }
 
-function isLocalName(hostname: string): boolean {
+/** `localhost` and anything under it: names that always mean this machine, whatever the resolver says. */
+export function isLocalName(hostname: string): boolean {
   const name = hostname.replace(/\.$/, "").toLowerCase();
   return name === "localhost" || name.endsWith(".localhost");
 }
