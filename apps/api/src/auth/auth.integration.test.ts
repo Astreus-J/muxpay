@@ -64,8 +64,8 @@ class TestController {
   }
 }
 
-/** Routes that are deliberately reachable without a key. Anything else under /v1 must answer 401. */
-const PUBLIC_ROUTES = new Set(["GET /v1/test-auth/public"]);
+/** Routes that are deliberately reachable without a key. Anything else must answer 401. */
+const PUBLIC_ROUTES = new Set(["GET /v1/test-auth/public", "GET /health/live", "GET /health/ready"]);
 
 let db: TestDatabase;
 let app: INestApplication;
@@ -261,6 +261,8 @@ describe.skipIf(!shouldRunDatabaseTests)("every /v1 route requires a key", { tag
     }
     expect(checked.length).toBeGreaterThanOrEqual(6); // the test controller's routes are in the document
     expect(checked).toContain("GET /v1/test-auth/public");
+    expect(checked).toContain("GET /health/live");
+    expect(checked).toContain("GET /health/ready");
   });
 
   it("keeps the unversioned health probes open", async () => {

@@ -48,7 +48,7 @@ Configuration: `src/common/config.ts` validates the environment at start; every 
 - **Request id**: `X-Request-Id` is accepted when it matches `[A-Za-z0-9._-]{8,64}`, otherwise generated; it is echoed on the response and added to every log line of the request.
 - **Logs** are pino JSON. The request logger writes method, path (no query string), status and duration, never headers or bodies. `authorization`, `x-api-key`, `cookie`, `password`, `secret`, `signingSecret` and `apiKey` are redacted as a second line of defence.
 - **Health**: `GET /health/live` never touches dependencies; `GET /health/ready` pings Postgres and Redis (2 s timeout each) and answers 503 with `{ status, checks }`, never the underlying error.
-- **OpenAPI** is generated from the Zod schemas and served at `/v1/openapi.json`; the `/docs` UI is off in production.
+- **OpenAPI** is generated from the Zod schemas and served at `/v1/openapi.json`; the `/docs` UI is off in production. The committed snapshot lives at `docs/api/openapi.json`; `npm run openapi:snapshot` updates it and `npm run openapi:lint` validates it with Redocly (see [API reference](../../docs/api/README.md#openapi)). Public `/health/live` and `/health/ready` probes are documented with `security: []`.
 
 ## Writing code here
 

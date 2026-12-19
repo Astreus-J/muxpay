@@ -1,12 +1,14 @@
 import { Controller, Get, Inject, Module, type OnModuleInit, Res } from "@nestjs/common";
-import { ApiExcludeController } from "@nestjs/swagger";
+import { ApiOkResponse, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import type { ServerResponse } from "node:http";
 import type { Redis } from "ioredis";
 import type { Pool } from "pg";
 import type { Logger } from "pino";
 import { Public } from "../auth/decorators.js";
+import { responseHeaders } from "../common/api-docs.js";
 import { HEALTH_PROBES, LOGGER, PG_POOL, REDIS_CLIENT } from "../common/tokens.js";
 import { SkipIpRateLimit } from "../rate-limit/rate-limit.js";
+import { HealthLiveDto, HealthReadyDto, type HealthLiveView, type HealthReadyView } from "./health.dto.js";
 
 export type HealthProbes = Record<string, () => Promise<unknown>>;
 
@@ -22,7 +24,7 @@ function withTimeout<T>(work: Promise<T>): Promise<T> {
 
 @Public()
 @SkipIpRateLimit()
-@ApiExcludeController()
+@ApiTags("health")
 @Controller("health")
 export class HealthController implements OnModuleInit {
   constructor(
@@ -36,13 +38,32 @@ export class HealthController implements OnModuleInit {
 
   /** Process is up. Never touches dependencies, so an orchestrator does not restart on a Redis blip. */
   @Get("live")
-  live(): { status: "ok" } {
+  @ApiOperation({
+    operationId: "healthLive",
+    summary: "Liveness probe",
+    description: "Public, unversioned probe. Answers 200 while the process is up and never touches dependencies.",
+  })
+  @ApiOkResponse({ description: "The process is up.", type: HealthLiveDto, headers: responseHeaders() })
+  live(): HealthLiveView {
     return { status: "ok" };
   }
 
   /** Dependencies are reachable. 503 when any probe fails; the body names the probe, never the error. */
   @Get("ready")
-  async ready(@Res({ passthrough: true }) res: ServerResponse): Promise<{ status: "ok" | "unavailable"; checks: Record<string, "ok" | "fail"> }> {
+  @ApiOperation({
+    operationId: "healthReady",
+    summary: "Readiness probe",
+    description:
+      "Public, unversioned probe. Pings Postgres and Redis (2 s timeout each) and answers 503 with the same body when any probe fails; the body names each probe's state and never the underlying error.",
+  })
+  @ApiOkResponse({ description: "Every dependency is reachable.", type: HealthReadyDto, headers: responseHeaders() })
+  @ApiResponse({
+    status: 503,
+    description: "At least one dependency is unreachable. The body is `HealthReadyDto`, not a problem details document.",
+    type: HealthReadyDto,
+    headers: responseHeaders(),
+  })
+  async ready(@Res({ passthrough: true }) res: ServerResponse): Promise<HealthReadyView> {
     const entries = await Promise.all(
       Object.entries(this.probes).map(async ([name, probe]): Promise<[string, "ok" | "fail"]> => {
         try {

@@ -2,8 +2,7 @@ import "reflect-metadata";
 import type { INestApplication, Type } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { ExpressAdapter } from "@nestjs/platform-express";
-import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
-import { cleanupOpenApiDoc, ZodValidationPipe } from "nestjs-zod";
+import { ZodValidationPipe } from "nestjs-zod";
 import type { Logger } from "pino";
 import { PinoLoggerService, createRequestLogging } from "./common/logging.js";
 import { ProblemDetailsFilter } from "./common/problem-details.filter.js";
@@ -12,6 +11,7 @@ import { ShutdownController, type ShutdownRequest } from "./common/shutdown.js";
 import type { AppConfig } from "./common/config.js";
 import { APP_CONFIG, LOGGER } from "./common/tokens.js";
 import { AppModule } from "./app.module.js";
+import { setupOpenApi } from "./openapi.js";
 
 /**
  * Everything that makes an HTTP app a MuxPay app, in one place so tests exercise the
@@ -30,11 +30,7 @@ export function configureApp(app: INestApplication): void {
   app.useGlobalPipes(new ZodValidationPipe());
   app.setGlobalPrefix("v1", { exclude: ["health/live", "health/ready"] });
 
-  const document = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle("MuxPay API").setVersion("0.0.0").addBearerAuth().build());
-  SwaggerModule.setup("docs", app, cleanupOpenApiDoc(document), {
-    jsonDocumentUrl: "v1/openapi.json",
-    ui: config.NODE_ENV !== "production",
-  });
+  setupOpenApi(app, config.NODE_ENV);
 
   app.enableShutdownHooks();
 }
