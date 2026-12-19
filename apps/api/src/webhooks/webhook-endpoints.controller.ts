@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Post } from "@nestjs/common";
 import { RequireScope, Tenant } from "../auth/decorators.js";
+import { IdempotencyUnsupported } from "../idempotency/idempotency.decorators.js";
 import type { TenantContext } from "../auth/tenant-context.js";
 import { StrictRateLimit } from "../rate-limit/rate-limit.js";
 import { CreateWebhookEndpointDto, type CreatedWebhookEndpointView, type WebhookEndpointView } from "./webhook-endpoint.dto.js";
@@ -14,6 +15,7 @@ export class WebhookEndpointsController {
 
   /** The response carries the signing secret; it is never shown again, so no cache may keep it. */
   @Post()
+  @IdempotencyUnsupported()
   @HttpCode(201)
   @Header("Cache-Control", "no-store")
   create(@Tenant() ctx: TenantContext, @Body() body: CreateWebhookEndpointDto): Promise<CreatedWebhookEndpointView> {

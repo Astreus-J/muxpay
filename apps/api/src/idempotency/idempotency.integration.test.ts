@@ -11,6 +11,7 @@ import { createLogger } from "../common/logging.js";
 import { testConfig } from "../common/test-config.js";
 import { APP_CONFIG, LOGGER, PG_POOL, REDIS_CLIENT } from "../common/tokens.js";
 import { createTestDatabase, shouldRunDatabaseTests, type TestDatabase } from "../database/test-database.js";
+import { IdempotencyUnsupported } from "./idempotency.decorators.js";
 import { IDEMPOTENCY_CLOCK, IDEMPOTENCY_TTL_MS, IN_PROGRESS_TIMEOUT_MS, IdempotencyService } from "./idempotency.service.js";
 import { requestHash } from "./request-hash.js";
 
@@ -44,6 +45,13 @@ class TestController {
     runs.set(body.label, ran(body.label) + 1);
     if (failuresLeft-- > 0) throw new HttpException("not yet", 400);
     return { label: body.label };
+  }
+
+  @Post("secret")
+  @IdempotencyUnsupported()
+  secret(@Body() body: { label: string }) {
+    runs.set(body.label, ran(body.label) + 1);
+    return { label: body.label, secret: "whsec_test" };
   }
 
   @Patch("orders")
@@ -308,6 +316,38 @@ describe.skipIf(!shouldRunDatabaseTests)("Idempotency-Key", { tags: ["integratio
       expect(mine["label"]).toBe("tenant-a");
       expect(await db.prisma.idempotencyKey.count({ where: { key: idempotencyKey } })).toBe(2);
     });
+
+    it("replays each tenant its own response when both used the same key", async () => {
+      const idempotencyKey = uniqueKey();
+      const mine = await json(await post("both-a", idempotencyKey));
+      const theirs = await json(await post("both-b", idempotencyKey, { key: keys["b"]?.key ?? "" }));
+
+      const mineAgain = await post("both-a", idempotencyKey);
+      const theirsAgain = await post("both-b", idempotencyKey, { key: keys["b"]?.key ?? "" });
+      expect([mineAgain.headers.get("idempotent-replayed"), theirsAgain.headers.get("idempotent-replayed")]).toEqual(["true", "true"]);
+      expect(await json(mineAgain)).toEqual(mine);
+      expect(await json(theirsAgain)).toEqual(theirs);
+      expect([ran("both-a"), ran("both-b")]).toEqual([1, 1]);
+
+      // The same body under the other tenant's key is the other tenant's request, not a reuse of this one.
+      expect((await post("both-a", idempotencyKey, { key: keys["b"]?.key ?? "" })).status).toBe(422);
+    });
+  });
+
+  describe("routes that must not store their response", () => {
+    it("refuses the header with 400, runs nothing and stores nothing", async () => {
+      const idempotencyKey = uniqueKey();
+      const res = await post("secret", idempotencyKey, { path: "/v1/test-idem/secret" });
+      expect(res.status).toBe(400);
+      expect(await json(res)).toMatchObject({ code: "validation_failed" });
+      expect(ran("secret")).toBe(0);
+      expect(await rowFor(idempotencyKey)).toBeNull();
+    });
+
+    it("runs normally without the header, and still ignores the decorator on safe reads", async () => {
+      expect((await post("secret-plain", undefined, { path: "/v1/test-idem/secret" })).status).toBe(201);
+      expect(ran("secret-plain")).toBe(1);
+    });
   });
 
   describe("retention and abandoned requests", () => {
@@ -356,6 +396,25 @@ describe.skipIf(!shouldRunDatabaseTests)("Idempotency-Key", { tags: ["integratio
       expect(res.status).toBe(201);
       expect(ran("crashed")).toBe(1);
       expect((await rowFor(idempotencyKey))?.responseStatus).toBe(201);
+    });
+
+    it("lets only one of several retries take over a dead request, and holds the key while it runs", async () => {
+      const idempotencyKey = uniqueKey();
+      const hash = requestHash("POST", "/v1/test-idem/slow", { label: "dead" });
+      await db.prisma.idempotencyKey.create({
+        data: { tenantId: keys["a"]?.tenantId ?? "", key: idempotencyKey, requestHash: hash, lockedAt: new Date(Date.now() - IN_PROGRESS_TIMEOUT_MS - 5_000) },
+      });
+      const retries = Array.from({ length: 8 }, () => post("dead", idempotencyKey, { path: "/v1/test-idem/slow" }));
+      await vi.waitFor(() => expect(ran("dead")).toBe(1));
+      // The one that won has moved the lock, so a late retry sees a running request, not a dead one.
+      expect((await post("dead", idempotencyKey, { path: "/v1/test-idem/slow" })).status).toBe(409);
+      expect((await rowFor(idempotencyKey))?.lockedAt.getTime()).toBe(now.getTime());
+
+      openGate();
+      const statuses = (await Promise.all(retries)).map((res) => res.status).sort();
+      expect(statuses.filter((status) => status === 201)).toHaveLength(1);
+      expect(statuses.every((status) => status === 201 || status === 409)).toBe(true);
+      expect(ran("dead")).toBe(1);
     });
 
     it("never erases or overwrites a response that was already stored, even if a slower attempt finishes or fails afterwards", async () => {

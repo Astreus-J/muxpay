@@ -78,7 +78,7 @@ Pagination: `?limit=` (1 to 100, default 20) and `?cursor=`; response `{ data: [
 
 ### Idempotency-Key
 
-Send `Idempotency-Key: <value>` (1 to 255 visible ASCII characters, for example a UUID) on a `POST`, `PATCH`, `PUT` or `DELETE` to make a retry safe. The header is optional, and a `GET` ignores it. Keys belong to the tenant: two tenants can use the same value.
+Send `Idempotency-Key: <value>` (1 to 255 visible ASCII characters, for example a UUID) on a `POST`, `PATCH`, `PUT` or `DELETE` to make a retry safe. The header is optional, and a `GET` ignores it. Keys belong to the tenant: two tenants can use the same value. `POST /v1/webhook-endpoints` refuses the header with `400`: its response carries the signing secret, and a stored response would keep it in plain text for 24 hours.
 
 | Situation | Answer |
 |---|---|

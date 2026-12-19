@@ -205,6 +205,20 @@ describe.skipIf(!shouldRunDatabaseTests)("scopes", { tags: ["integration"] }, ()
   });
 });
 
+describe.skipIf(!shouldRunDatabaseTests)("Idempotency-Key", { tags: ["integration"] }, () => {
+  it("is refused on POST, so the secret never reaches the idempotency table", async () => {
+    const before = await db.prisma.webhookEndpoint.count();
+    const res = await fetch(`${base}/v1/webhook-endpoints`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${key("a")}`, "idempotency-key": "webhook-endpoint-create" },
+      body: JSON.stringify(VALID),
+    });
+    expect(res.status).toBe(400);
+    expect(await db.prisma.webhookEndpoint.count()).toBe(before);
+    expect(await db.prisma.idempotencyKey.count({ where: { key: "webhook-endpoint-create" } })).toBe(0);
+  });
+});
+
 describe.skipIf(!shouldRunDatabaseTests)("strict rate limit", { tags: ["integration"] }, () => {
   it("allows 10 management calls per key per minute and answers the 11th with 429", async () => {
     const statuses: number[] = [];

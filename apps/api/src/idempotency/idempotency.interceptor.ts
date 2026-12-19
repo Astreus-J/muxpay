@@ -6,6 +6,7 @@ import { from, type Observable, of, throwError } from "rxjs";
 import { catchError, mergeMap } from "rxjs/operators";
 import type { AuthenticatedRequest } from "../auth/decorators.js";
 import { AppException, ErrorCode } from "../common/errors.js";
+import { IDEMPOTENCY_UNSUPPORTED } from "./idempotency.decorators.js";
 import { IdempotencyService } from "./idempotency.service.js";
 import { requestHash } from "./request-hash.js";
 
@@ -33,6 +34,13 @@ export class IdempotencyInterceptor implements NestInterceptor {
     const tenant = request.tenantContext;
     if (header === undefined || tenant === undefined || SAFE_METHODS.has(request.method)) return next.handle();
 
+    if (this.reflector.get<boolean | undefined>(IDEMPOTENCY_UNSUPPORTED, context.getHandler()) === true) {
+      throw new AppException(
+        400,
+        ErrorCode.ValidationFailed,
+        "Idempotency-Key is not supported on this route: its response carries a secret that is shown only once.",
+      );
+    }
     const key = parseKey(header);
     const hash = requestHash(request.method, request.originalUrl, request.body);
     const claim = await this.idempotency.begin(tenant, key, hash);
