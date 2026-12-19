@@ -69,7 +69,7 @@ export function scopeTo(tenantId: string) {
 }
 
 /**
- * The only way for tenant-facing code to reach tenant-owned tables. It exposes seven models and
+ * The only way for tenant-facing code to reach tenant-owned tables. It exposes eight models and
  * nothing else: no raw queries, no transactions, no tenants, no global tables.
  */
 export interface TenantDb {
@@ -80,6 +80,7 @@ export interface TenantDb {
   readonly payment: PrismaService["payment"];
   readonly posting: PrismaService["posting"];
   readonly webhookEndpoint: PrismaService["webhookEndpoint"];
+  readonly idempotencyKey: PrismaService["idempotencyKey"];
 }
 
 @Injectable()
@@ -102,6 +103,7 @@ export class TenantDbService {
         payment: { $allOperations: hook },
         posting: { $allOperations: hook },
         webhookEndpoint: { $allOperations: hook },
+        idempotencyKey: { $allOperations: hook },
       },
     });
     return {
@@ -112,6 +114,7 @@ export class TenantDbService {
       payment: scoped.payment,
       posting: scoped.posting,
       webhookEndpoint: scoped.webhookEndpoint,
+      idempotencyKey: scoped.idempotencyKey,
     } as unknown as TenantDb;
   }
 }
