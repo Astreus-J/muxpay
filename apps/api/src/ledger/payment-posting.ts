@@ -1,31 +1,16 @@
 import type { Prisma } from "../generated/prisma/client.js";
-import { assertPaymentAmount } from "./amounts.js";
-import { ensureAccount, type LedgerAccountKey } from "./ledger-account.js";
+import { ensureAccount } from "./ledger-account.js";
+import { planPaymentPostings, type PaymentPostingInput } from "./posting-plan.js";
+
+export type { PaymentPostingInput } from "./posting-plan.js";
 
 /** The handle of the caller's transaction (the indexer's page transaction), so postings commit with it. */
 export type PostingDb = Pick<Prisma.TransactionClient, "account" | "journal" | "posting">;
-
-export interface PaymentPostingInput {
-  tenantId: string;
-  paymentId: string;
-  vaultId: string;
-  assetId: string;
-  /** Base units, 1 to i128::MAX. */
-  amount: bigint;
-  /** The customer the payment is attributed to, or null when it is unattributed. */
-  customerId: string | null;
-}
 
 export interface PostedPayment {
   journalId: string;
   /** False when the payment had been posted before and nothing was written. */
   created: boolean;
-}
-
-/** The account that receives the credit: the customer's when attributed, the vault's unattributed one otherwise. */
-function creditAccountOf(input: PaymentPostingInput): LedgerAccountKey {
-  const { tenantId, vaultId, assetId, customerId } = input;
-  return customerId === null ? { type: "unattributed", tenantId, vaultId, assetId } : { type: "customer", tenantId, customerId, assetId };
 }
 
 /**
@@ -34,29 +19,35 @@ function creditAccountOf(input: PaymentPostingInput): LedgerAccountKey {
  * one, writes nothing. Run it in the transaction that inserts the payment; the balance rule is checked at its COMMIT.
  *
  * A replay is recognised by `paymentId` alone and its other fields are not compared: the caller must pass the same
- * data it passed the first time. Until I-03 adds the foreign key to `payments`, a `paymentId` posted under another
- * tenant returns that tenant's journal id.
+ * data it passed the first time. The foreign key on (tenant_id, payment_id) from I-03 keeps the tenant right.
  *
  * Needs READ COMMITTED (the default). Under REPEATABLE READ or SERIALIZABLE, concurrent replays fail with a write
  * conflict (the result stays correct: one journal), so the caller must retry.
  */
 export async function postPayment(db: PostingDb, input: PaymentPostingInput): Promise<PostedPayment> {
-  assertPaymentAmount(input.amount);
-  const { tenantId, paymentId, vaultId, assetId } = input;
-  const holdings = await ensureAccount(db, { type: "vault_holdings", tenantId, vaultId, assetId });
-  const credit = await ensureAccount(db, creditAccountOf(input));
+  const plan = planPaymentPostings(input);
+  const { tenantId, paymentId } = plan.journal;
+  const [debit, credit] = plan.legs;
+  const holdings = await ensureAccount(db, debit.account);
+  const creditAccount = await ensureAccount(db, credit.account);
 
   // DO NOTHING: a concurrent insert of the same payment makes this statement wait for its commit, then skip.
-  const { count } = await db.journal.createMany({ data: { tenantId, kind: "payment", paymentId }, skipDuplicates: true });
+  const { count } = await db.journal.createMany({ data: plan.journal, skipDuplicates: true });
   const journal = await db.journal.findUniqueOrThrow({ where: { kind_paymentId: { kind: "payment", paymentId } } });
   if (count === 0) return { journalId: journal.id, created: false };
 
-  const amount = input.amount.toString();
+  const written = [
+    { accountId: holdings.id, ...debit },
+    { accountId: creditAccount.id, ...credit },
+  ];
   await db.posting.createMany({
-    data: [
-      { tenantId, journalId: journal.id, accountId: holdings.id, assetId, amount },
-      { tenantId, journalId: journal.id, accountId: credit.id, assetId, amount: `-${amount}` },
-    ],
+    data: written.map((leg) => ({
+      tenantId,
+      journalId: journal.id,
+      accountId: leg.accountId,
+      assetId: leg.account.assetId,
+      amount: leg.amount.toString(),
+    })),
   });
   return { journalId: journal.id, created: true };
 }
