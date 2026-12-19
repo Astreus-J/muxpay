@@ -124,7 +124,13 @@ beforeAll(async () => {
   keys["aRead"] = await createTenantKey(db.prisma, PEPPER, { tenantId: keys["a"].tenantId, scopes: ["read"] });
   keys["aAdmin"] = await createTenantKey(db.prisma, PEPPER, { tenantId: keys["a"].tenantId, scopes: ["read", "write", "admin"] });
   keys["aRevoked"] = await createTenantKey(db.prisma, PEPPER, { tenantId: keys["a"].tenantId, scopes: ["read", "write"] });
-  keys["aExpired"] = await createTenantKey(db.prisma, PEPPER, { tenantId: keys["a"].tenantId, scopes: ["read", "write"], expiresInDays: 1 });
+  const aExpired = await createTenantKey(db.prisma, PEPPER, { tenantId: keys["a"].tenantId, scopes: ["read", "write"], expiresInDays: 1 });
+  // `createTenantKey` counts the days from the real clock, but the requests run on the test's own clock (`now`). A key that
+  // expires "in a day" by the real clock expires at a different time of the test's clock every day the suite runs, so the
+  // test passed on the day it was written and failed on the next. Pin the expiry to one day after the test's clock instead.
+  const expiresAt = new Date(now.getTime() + 86_400_000);
+  await db.prisma.apiKey.update({ where: { id: aExpired.keyId }, data: { expiresAt } });
+  keys["aExpired"] = { ...aExpired, expiresAt };
   keys["b"] = await createTenantKey(db.prisma, PEPPER, { name: "tenant-b", scopes: ["read", "write"] });
   keys["suspended"] = await createTenantKey(db.prisma, PEPPER, { name: "tenant-suspended", scopes: ["read", "write"] });
   await db.prisma.apiKey.update({ where: { id: keys["aRevoked"].keyId }, data: { revokedAt: new Date("2026-12-01T00:00:00Z") } });
