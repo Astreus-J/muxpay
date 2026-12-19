@@ -11,7 +11,7 @@
 
 ## Authorization
 
-Scopes: `read` (GET, HEAD, OPTIONS), `write` (POST/PATCH/PUT/DELETE on tenant resources), `admin` (key and endpoint management, via `@RequireScope("admin")`). Scopes are explicit and do not imply each other: a key that should write and read has both. Tenant is derived from the key, never from a request parameter.
+Scopes: `read` (GET, HEAD, OPTIONS), `write` (POST/PATCH/PUT/DELETE on tenant resources), `admin` (key, webhook endpoint, asset and vault management, via `@RequireScope("admin")`; it comes on top of `write`). Scopes are explicit and do not imply each other: a key that should write and read has both. Tenant is derived from the key, never from a request parameter.
 
 The guard is global (`APP_GUARD`): every HTTP route needs a valid key unless it is marked `@Public()`. Today the public routes are `/health/live`, `/health/ready` and the OpenAPI document at `/v1/openapi.json` (served by the Swagger module outside Nest's guards; it holds no tenant data, but it is the one `/v1` URL without a key).
 
