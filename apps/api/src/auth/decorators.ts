@@ -23,3 +23,8 @@ export const Tenant = createParamDecorator((_data: unknown, context: ExecutionCo
   }
   return request.tenantContext;
 });
+
+/** The address the request came from, as the server saw it (the same one the IP rate limit counts). */
+export const ClientIp = createParamDecorator((_data: unknown, context: ExecutionContext): string | null => {
+  return context.switchToHttp().getRequest<AuthenticatedRequest>().socket.remoteAddress ?? null;
+});

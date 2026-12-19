@@ -90,6 +90,7 @@ model Tenant {
   webhookEndpoints WebhookEndpoint[]
   webhookEvents    WebhookEvent[]
   idempotencyKeys  IdempotencyKey[]
+  auditLog         AuditLog[]
 
   @@map("tenants")
 }
@@ -106,8 +107,11 @@ model ApiKey {
   revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tenant   Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  auditLog AuditLog[]
 
+  // What lets audit_log name an actor of its own tenant only (composite foreign key).
+  @@unique([tenantId, id])
   @@index([tenantId])
   @@map("api_keys")
 }
@@ -527,4 +531,28 @@ model WebhookAttempt {
 
   @@unique([deliveryId, attemptNumber])
   @@map("webhook_attempts")
+}
+
+/// Who changed what, for the actions that matter to security (B-11). Append-only: a trigger refuses UPDATE, DELETE and
+/// TRUNCATE. `details` never holds a secret: ids, names, scopes and counts only.
+model AuditLog {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  /// The API key that made the request; NULL when an operator acted from the command line.
+  actorKeyId   String?  @map("actor_key_id") @db.Uuid
+  /// What happened, `<resource>.<verb>`: `api_key.created`, `api_key.revoked`, `webhook_endpoint.created`, ...
+  action       String
+  resourceType String   @map("resource_type")
+  resourceId   String   @map("resource_id")
+  /// The caller's address as the server saw it; NULL for the command line.
+  ip           String?
+  details      Json     @default("{}")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorKey ApiKey? @relation(fields: [tenantId, actorKeyId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, resourceType, resourceId])
+  @@map("audit_log")
 }

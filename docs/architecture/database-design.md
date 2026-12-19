@@ -151,6 +151,12 @@ The interceptor (`src/idempotency/`) is insert-first: `createMany(skipDuplicates
 
 Limits to know: the handler's own writes and the stored response are not one transaction, so a crash between the two re-runs the handler after the 60 s (handlers that write money must also be idempotent by their own keys, as P-02 is). A takeover can run a handler twice if the first attempt was merely slower than 60 s. A handler that answers `null` replays as an empty body. The replayed status is the one the route declares, which is what the first answer used.
 
+## What B-11 implemented
+
+`audit_log` (migration `20261219160000_audit_log`) follows the row above, with `resource_id` as text (an id of any table) and three constraints: `action` is `<resource>.<verb>` in lower case, the two resource columns are not empty, and `details` is a JSON object. `actor_key_id` is nullable (an operator at the command line) and is a composite foreign key `(tenant_id, actor_key_id)` to `api_keys`, which gets a `UNIQUE (tenant_id, id)` for it, so an entry cannot name a key of another tenant. Both foreign keys are `RESTRICT`.
+
+Append-only is a `BEFORE UPDATE OR DELETE` row trigger plus a `BEFORE TRUNCATE` statement trigger that raise `integrity_constraint_violation`. `resource_id` has no foreign key on purpose: the entry has to outlive what it describes. The indexes are `(tenant_id, created_at DESC)` for the trail of a tenant and `(tenant_id, resource_type, resource_id)` for the history of one thing. There is no read route yet.
+
 ## Migration policy
 
 Forward-only. Destructive changes need an ADR note. Constraints and triggers live in hand-written SQL appended to the generated migration under `apps/api/prisma/migrations`. CI applies the migrations to a clean database (`prisma migrate deploy`) and fails if `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma` finds differences, so a hand-written object that Prisma would try to undo is caught.
