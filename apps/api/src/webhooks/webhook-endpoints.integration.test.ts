@@ -342,3 +342,58 @@ describe.skipIf(!shouldRunDatabaseTests)("database rules", { tags: ["integration
     await expect(db.prisma.webhookEndpoint.create({ data: { ...row(), ...patch } })).rejects.toThrow(/check constraint|violates/i);
   });
 });
+
+// Last: these tests create endpoints for both tenants, and the listing tests above expect a tenant without any.
+describe.skipIf(!shouldRunDatabaseTests)("audit log", { tags: ["integration"] }, () => {
+  const trail = (tenantKey: string) =>
+    db.prisma.auditLog.findMany({ where: { tenantId: keys[tenantKey]?.tenantId ?? "", resourceType: "webhook_endpoint" }, orderBy: { createdAt: "asc" } });
+
+  it("logs the creation: who, from where, which endpoint, and no secret", async () => {
+    const before = (await trail("a")).length;
+    const body = await create("a");
+    const rows = (await trail("a")).slice(before);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      actorKeyId: keys["a"]?.keyId,
+      action: "webhook_endpoint.created",
+      resourceId: body["id"],
+      ip: expect.stringMatching(/^(::ffff:)?127\.0\.0\.1$/) as string,
+      details: { url: VALID.url, events: VALID.events },
+    });
+    expect(JSON.stringify(rows[0])).not.toContain(body["secret"] as string);
+    expect(JSON.stringify(rows[0])).not.toContain("whsec_");
+  });
+
+  it("logs the disabling, once: disabling again writes nothing", async () => {
+    const id = (await create("a"))["id"] as string;
+    const before = (await trail("a")).length;
+    expect((await call(`/${id}`, { method: "DELETE", key: key("a") })).status).toBe(200);
+    expect((await call(`/${id}`, { method: "DELETE", key: key("a") })).status).toBe(200);
+    const rows = (await trail("a")).slice(before);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      actorKeyId: keys["a"]?.keyId,
+      action: "webhook_endpoint.disabled",
+      resourceId: id,
+      details: { url: VALID.url },
+    });
+  });
+
+  it("writes nothing for a request that was refused or that failed", async () => {
+    const id = (await create("a"))["id"] as string;
+    const before = await db.prisma.auditLog.count();
+    expect((await call("", { method: "POST", key: key("aWrite"), body: VALID })).status).toBe(403);
+    expect((await call("", { method: "POST", key: key("a"), body: { url: "http://hooks.example.com", events: ["payment.confirmed"] } })).status).toBe(400);
+    expect((await call(`/${id}`, { method: "DELETE", key: key("b") })).status).toBe(404);
+    expect((await call("", { method: "POST", body: VALID })).status).toBe(401);
+    expect(await db.prisma.auditLog.count()).toBe(before);
+  });
+
+  it("keeps each tenant's entries under its own tenant", async () => {
+    const mine = await create("a");
+    const theirs = await create("b");
+    expect((await trail("a")).map((row) => row.resourceId)).toContain(mine["id"]);
+    expect((await trail("a")).map((row) => row.resourceId)).not.toContain(theirs["id"]);
+    expect((await trail("b")).map((row) => row.resourceId)).toContain(theirs["id"]);
+  });
+});

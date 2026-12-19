@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type { WebhookEventType } from "@muxpay/shared";
+import { AuditService } from "../audit/audit.service.js";
 import type { TenantContext } from "../auth/tenant-context.js";
 import type { AppConfig } from "../common/config.js";
 import { AppException, ErrorCode } from "../common/errors.js";
@@ -51,9 +52,10 @@ export class WebhookEndpointsService {
     @Inject(TenantDbService) private readonly db: TenantDbService,
     @Inject(SECRET_BOX) private readonly secrets: SecretBox,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
-  async create(ctx: TenantContext, input: { url: string; events: readonly WebhookEventType[] }): Promise<CreatedWebhookEndpointView> {
+  async create(ctx: TenantContext, input: { url: string; events: readonly WebhookEventType[] }, ip: string | null): Promise<CreatedWebhookEndpointView> {
     const checked = validateWebhookUrl(input.url, { allowPrivateTargets: this.config.WEBHOOK_ALLOW_PRIVATE_TARGETS });
     if (!checked.ok) throw new AppException(400, ErrorCode.ValidationFailed, `url ${checked.reason}.`);
 
@@ -69,6 +71,14 @@ export class WebhookEndpointsService {
       },
       select: VIEW_FIELDS,
     });
+    // The secret is not a detail: the trail says that an endpoint was made, never how to sign for it.
+    await this.audit.record(ctx, {
+      action: "webhook_endpoint.created",
+      resourceType: "webhook_endpoint",
+      resourceId: row.id,
+      ip,
+      details: { url: row.url, events: row.events },
+    });
     return { ...toView(row), secret };
   }
 
@@ -78,13 +88,14 @@ export class WebhookEndpointsService {
   }
 
   /** Disables an endpoint; disabling a disabled one changes nothing. Another tenant's id is "not found". */
-  async disable(ctx: TenantContext, id: string): Promise<WebhookEndpointView> {
+  async disable(ctx: TenantContext, id: string, ip: string | null): Promise<WebhookEndpointView> {
     if (!UUID.test(id)) throw new AppException(404, ErrorCode.NotFound, NOT_FOUND);
     const endpoints = this.db.forTenant(ctx).webhookEndpoint;
     const row = await endpoints.findUnique({ where: { id }, select: VIEW_FIELDS });
     if (row === null) throw new AppException(404, ErrorCode.NotFound, NOT_FOUND);
     if (row.status === "disabled") return toView(row);
     const updated = await endpoints.update({ where: { id }, data: { status: "disabled", disabledAt: new Date() }, select: VIEW_FIELDS });
+    await this.audit.record(ctx, { action: "webhook_endpoint.disabled", resourceType: "webhook_endpoint", resourceId: id, ip, details: { url: updated.url } });
     return toView(updated);
   }
 }

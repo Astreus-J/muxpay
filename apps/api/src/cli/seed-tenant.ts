@@ -4,9 +4,10 @@ import { SCOPES, type Scope } from "../auth/tenant-context.js";
 import { loadConfig } from "../common/config.js";
 import { PrismaService } from "../database/prisma.service.js";
 
-const USAGE = `Usage: node dist/cli/seed-tenant.js [--name <tenant name> | --tenant-id <uuid>] [--scopes read,write] [--expires-in-days <n>]
+const USAGE = `Usage: node dist/cli/seed-tenant.js [--name <tenant name> | --tenant-id <uuid>] [--scopes read,write] [--expires-in-days <n>] [--operator <name>]
 
 Creates a tenant (or adds a key to an existing one) and prints the API key ONCE.
+The creation is written to the audit log; --operator says who ran it.
 Needs DATABASE_URL and API_KEY_PEPPER in the environment.`;
 
 const { values } = parseArgs({
@@ -15,6 +16,7 @@ const { values } = parseArgs({
     "tenant-id": { type: "string" },
     scopes: { type: "string" },
     "expires-in-days": { type: "string" },
+    operator: { type: "string" },
     help: { type: "boolean", short: "h" },
   },
 });
@@ -46,6 +48,7 @@ try {
     ...(values.name === undefined ? {} : { name: values.name }),
     ...(values["tenant-id"] === undefined ? {} : { tenantId: values["tenant-id"] }),
     scopes: scopes as Scope[],
+    ...(values.operator === undefined ? {} : { operator: values.operator }),
     ...(days === undefined ? {} : { expiresInDays: days }),
   });
   // Plain stdout on purpose: this is the one moment the secret exists. It is not logged.
