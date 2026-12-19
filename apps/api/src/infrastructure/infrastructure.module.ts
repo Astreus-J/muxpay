@@ -54,6 +54,8 @@ export class InfrastructureModule implements OnApplicationShutdown {
   ) {}
 
   async onApplicationShutdown(): Promise<void> {
-    await Promise.allSettled([this.pool.end(), this.redis.quit()]);
+    // QUIT needs a live connection. With Redis down it fails at once (no offline queue), and a client that is left
+    // reconnecting keeps the process alive for ever, so a failed QUIT is followed by a plain disconnect.
+    await Promise.allSettled([this.pool.end(), this.redis.quit().catch(() => this.redis.disconnect())]);
   }
 }

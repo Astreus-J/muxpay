@@ -45,6 +45,8 @@ Every process validates its environment at start with `apps/api/src/common/confi
 | `MUXPAY_VAULT_WASM_HASHES` | no | empty | comma-separated 64-character lowercase hex hashes, allow-list for vault registration |
 | `ALLOW_UNVERIFIED_VAULTS` | no | `false` | `true`/`false`; development only, refused in production |
 | `WEBHOOK_ALLOW_PRIVATE_TARGETS` | no | `false` | `true`/`false`; development only, refused in production |
+| `WEBHOOK_DELIVERY_CONCURRENCY` | no | `10` | 1 to 200, deliveries in flight at once in one worker process |
+| `WEBHOOK_RECONCILE_INTERVAL_MS` | no | `5000` | 250 to 300,000, how often the worker reads Postgres for due deliveries |
 | `RATE_LIMIT_KEY_PER_MINUTE` | no | `120` | requests per minute per API key |
 | `RATE_LIMIT_IP_PER_MINUTE` | no | `600` | requests per minute per client IP |
 | `RATE_LIMIT_STRICT_PER_MINUTE` | no | `10` | per key on key and endpoint management routes |

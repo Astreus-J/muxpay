@@ -8,6 +8,7 @@ import { IndexerModule } from "./indexer/indexer.module.js";
 import { IdempotencyModule } from "./idempotency/idempotency.module.js";
 import { InfrastructureModule } from "./infrastructure/infrastructure.module.js";
 import { PaymentsModule } from "./payments/payments.module.js";
+import { WebhookDeliveryModule } from "./webhooks/delivery/delivery.module.js";
 import { WebhooksModule } from "./webhooks/webhooks.module.js";
 
 /** HTTP API entry point (`main.ts`). Feature modules are added here as they land. */
@@ -20,6 +21,6 @@ export class AppModule {}
 @Module({ imports: [CommonModule, InfrastructureModule, DatabaseModule, IndexerModule] })
 export class IndexerAppModule {}
 
-/** Webhook worker entry point (`worker.ts`): no HTTP, W-01 adds the delivery queue. */
-@Module({ imports: [CommonModule, InfrastructureModule, DatabaseModule] })
+/** Webhook worker entry point (`worker.ts`): no HTTP, the delivery queue and its reconciler (W-05). */
+@Module({ imports: [CommonModule, InfrastructureModule, DatabaseModule, WebhookDeliveryModule] })
 export class WorkerAppModule {}
