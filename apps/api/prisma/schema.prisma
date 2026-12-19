@@ -41,6 +41,14 @@ enum WebhookEndpointStatus {
   @@map("webhook_endpoint_status")
 }
 
+enum WebhookDeliveryStatus {
+  pending
+  delivered
+  failed
+
+  @@map("webhook_delivery_status")
+}
+
 enum AccountType {
   vault_holdings
   customer
@@ -80,6 +88,7 @@ model Tenant {
   journals         Journal[]
   postings         Posting[]
   webhookEndpoints WebhookEndpoint[]
+  webhookEvents    WebhookEvent[]
 
   @@map("tenants")
 }
@@ -390,6 +399,7 @@ model Payment {
   destination  Destination? @relation(fields: [destinationId, tenantId, vaultId, customerId], references: [id, tenantId, vaultId, customerId], onDelete: Restrict, onUpdate: Restrict)
   rawEvent     RawEvent     @relation(fields: [network, eventId], references: [network, eventId], onDelete: Restrict, onUpdate: Restrict)
   journals     Journal[]
+  webhookEvents WebhookEvent[]
 
   // The idempotency key of the payment layer: an event is a payment at most once.
   @@unique([network, eventId])
@@ -414,8 +424,62 @@ model WebhookEndpoint {
   createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   disabledAt       DateTime?             @map("disabled_at") @db.Timestamptz(3)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  deliveries WebhookDelivery[]
 
+  // Target of the composite foreign key from webhook_deliveries: a delivery's endpoint is its event's tenant's.
+  @@unique([tenantId, id])
   @@index([tenantId, createdAt])
   @@map("webhook_endpoints")
+}
+
+/// The outbox (W-03, ADR-0004): one row per notification that must reach a tenant, written in the same transaction
+/// as what it announces. `payload` is the complete envelope, so every attempt and every retry sends the same bytes
+/// and the same `id`. Never updated (trigger).
+model WebhookEvent {
+  /// `evt_` and 32 hex characters; the tenant's deduplication key, stable across retries.
+  id        String   @id
+  tenantId  String   @map("tenant_id") @db.Uuid
+  type      String
+  /// The payment a `payment.*` event announces; NULL for the other kinds.
+  paymentId String?  @map("payment_id") @db.Uuid
+  /// `<type>:<payment id>`; the only thing that makes a replay create nothing.
+  dedupeKey String   @unique @map("dedupe_key")
+  payload   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  payment    Payment?          @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  deliveries WebhookDelivery[]
+
+  // Target of the composite foreign key from webhook_deliveries.
+  @@unique([tenantId, id])
+  @@index([paymentId])
+  @@map("webhook_events")
+}
+
+/// One event for one endpoint (W-03 writes it, W-05 delivers it). The row says what is left to do: `next_attempt_at`
+/// is set exactly while the delivery is pending.
+model WebhookDelivery {
+  id             String                @id @default(uuid(7)) @db.Uuid
+  tenantId       String                @map("tenant_id") @db.Uuid
+  eventId        String                @map("event_id")
+  endpointId     String                @map("endpoint_id") @db.Uuid
+  status         WebhookDeliveryStatus @default(pending)
+  attemptCount   Int                   @default(0) @map("attempt_count")
+  nextAttemptAt  DateTime?             @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lastStatusCode Int?                  @map("last_status_code")
+  lastError      String?               @map("last_error")
+  deliveredAt    DateTime?             @map("delivered_at") @db.Timestamptz(3)
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  event    WebhookEvent    @relation(fields: [tenantId, eventId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  endpoint WebhookEndpoint @relation(fields: [tenantId, endpointId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  // An event goes to an endpoint at most once.
+  @@unique([eventId, endpointId])
+  // What the delivery worker asks: the pending ones that are due.
+  @@index([status, nextAttemptAt])
+  @@index([endpointId])
+  @@map("webhook_deliveries")
 }

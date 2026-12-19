@@ -53,7 +53,8 @@ const paymentDetails = {
   vaultId: uuidSchema,
   assetId: uuidSchema,
   amount: amountSchema,
-  from: fromAddressSchema,
+  /** `null` for a mint, which has no sender: the payments API says the same (`from`). */
+  from: fromAddressSchema.nullable(),
   txHash: txHashSchema,
   ledger: ledgerSchema,
   eventId: rpcEventIdSchema,

@@ -109,6 +109,21 @@ describe("each field is validated, and the error names it", () => {
     expect(rejection(withData(confirmed, { [field]: value }))).toContain(`data.${field}:`);
   });
 
+  it.each([
+    ["payment-confirmed.json", "payment.confirmed"],
+    ["payment-unattributed.json", "payment.unattributed"],
+  ])("accepts a mint (no sender, from = null) in %s", (name, type) => {
+    const event = WebhookEventSchema.parse(withData(name, { from: null }));
+    expect(event.type).toBe(type);
+    expect((event.data as { from: string | null }).from).toBeNull();
+  });
+
+  it("still needs the sender to be present: leaving `from` out is not a mint", () => {
+    const fixture = JSON.parse(JSON.stringify(readFixture("payment-confirmed.json"))) as { data: Record<string, unknown> };
+    delete fixture.data["from"];
+    expect(rejection(fixture)).toContain("data.from:");
+  });
+
   it("rejects an attributed payment.unattributed", () => {
     const customerId = (readFixture(confirmed) as { data: Json }).data.customerId;
     expect(rejection(withData(unattributed, { customerId }))).toContain("data.customerId:");
