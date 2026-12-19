@@ -30,6 +30,8 @@
     "test:testnet": "vitest run --mode testnet --tags-filter=testnet",
     "pretest:coverage": "npm run prisma:generate -w @muxpay/api",
     "test:coverage": "vitest run --coverage --tags-filter=\"!testnet\"",
+    "openapi:snapshot": "node scripts/openapi-snapshot.mjs",
+    "openapi:lint": "redocly lint docs/api/openapi.json",
     "check:docs": "python3 -I scripts/check_docs.py",
     "plan:validate": "python3 -I scripts/planning/github_planning.py validate",
     "plan:stats": "python3 -I scripts/planning/github_planning.py stats",
@@ -37,6 +39,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@redocly/cli": "2.97.0",
     "@types/node": "^24.19.5",
     "@typescript/native": "npm:typescript@7.1.2",
     "@vitest/coverage-v8": "5.1.2",

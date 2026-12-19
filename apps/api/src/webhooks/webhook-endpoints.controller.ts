@@ -1,12 +1,34 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Post } from "@nestjs/common";
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
 import { RequireScope, Tenant } from "../auth/decorators.js";
+import {
+  ApiCommonErrors,
+  ApiConflictProblem,
+  ApiIdempotencyKey,
+  ApiNotFoundProblem,
+  ApiServiceUnavailableProblem,
+  ApiUnprocessableProblem,
+  IDEMPOTENT_REPLAYED_HEADER,
+  responseHeaders,
+} from "../common/api-docs.js";
 import { IdempotencyUnsupported } from "../idempotency/idempotency.decorators.js";
 import type { TenantContext } from "../auth/tenant-context.js";
 import { StrictRateLimit } from "../rate-limit/rate-limit.js";
-import { CreateWebhookEndpointDto, type CreatedWebhookEndpointView, type WebhookEndpointView } from "./webhook-endpoint.dto.js";
+import {
+  CreateWebhookEndpointDto,
+  CreatedWebhookEndpointDto,
+  WebhookEndpointDto,
+  WebhookEndpointListDto,
+  type CreatedWebhookEndpointView,
+  type WebhookEndpointView,
+} from "./webhook-endpoint.dto.js";
 import { WebhookEndpointsService } from "./webhook-endpoints.service.js";
 
+const STRICT_RATE_LIMIT_NOTE = "Requires the `admin` scope and the strict rate limit (10 requests per minute per key; Redis failures answer 503).";
+
 /** Endpoint management needs the admin scope on top of read or write, and gets the strict rate limit (api-security.md). */
+@ApiTags("webhooks")
+@ApiCommonErrors()
 @RequireScope("admin")
 @StrictRateLimit()
 @Controller("webhook-endpoints")
@@ -18,17 +40,51 @@ export class WebhookEndpointsController {
   @IdempotencyUnsupported()
   @HttpCode(201)
   @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    operationId: "createWebhookEndpoint",
+    summary: "Register a webhook endpoint",
+    description: `${STRICT_RATE_LIMIT_NOTE} The response carries the signing secret once and is sent with Cache-Control: no-store. Sending Idempotency-Key is refused with 400 validation_failed because a stored response would keep the secret.`,
+  })
+  @ApiCreatedResponse({
+    description: "The endpoint was created. The signing secret is shown only in this response.",
+    type: CreatedWebhookEndpointDto,
+    headers: responseHeaders({ "Cache-Control": { description: "Always `no-store`.", schema: { type: "string", enum: ["no-store"] } } }),
+  })
+  @ApiServiceUnavailableProblem("The strict rate limiter cannot reach Redis (`service_unavailable`).")
   create(@Tenant() ctx: TenantContext, @Body() body: CreateWebhookEndpointDto): Promise<CreatedWebhookEndpointView> {
     return this.endpoints.create(ctx, body);
   }
 
   @Get()
+  @ApiOperation({
+    operationId: "listWebhookEndpoints",
+    summary: "List webhook endpoints",
+    description: `${STRICT_RATE_LIMIT_NOTE} Endpoints are returned oldest first without pagination.`,
+  })
+  @ApiOkResponse({ description: "The caller's webhook endpoints, oldest first.", type: WebhookEndpointListDto, headers: responseHeaders() })
+  @ApiServiceUnavailableProblem("The strict rate limiter cannot reach Redis (`service_unavailable`).")
   async list(@Tenant() ctx: TenantContext): Promise<{ data: WebhookEndpointView[] }> {
     return { data: await this.endpoints.list(ctx) };
   }
 
   /** Disables the endpoint: no further deliveries. The row stays for the delivery log. */
   @Delete(":id")
+  @ApiOperation({
+    operationId: "disableWebhookEndpoint",
+    summary: "Disable a webhook endpoint",
+    description: `${STRICT_RATE_LIMIT_NOTE} Disabling is idempotent: a disabled endpoint stays disabled and the row stays for the delivery log. An unknown or another tenant's id answers 404 not_found. Accepts an optional Idempotency-Key.`,
+  })
+  @ApiParam({ name: "id", description: "Webhook endpoint id (UUID).", schema: { type: "string", format: "uuid" } })
+  @ApiIdempotencyKey()
+  @ApiOkResponse({
+    description: "The endpoint is disabled.",
+    type: WebhookEndpointDto,
+    headers: responseHeaders(IDEMPOTENT_REPLAYED_HEADER),
+  })
+  @ApiNotFoundProblem("Webhook endpoint not found (`not_found`).")
+  @ApiConflictProblem("The same Idempotency-Key is still being processed (`conflict`); retry shortly.")
+  @ApiUnprocessableProblem()
+  @ApiServiceUnavailableProblem("The strict rate limiter cannot reach Redis (`service_unavailable`).")
   disable(@Tenant() ctx: TenantContext, @Param("id") id: string): Promise<WebhookEndpointView> {
     return this.endpoints.disable(ctx, id);
   }

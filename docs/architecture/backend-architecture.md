@@ -57,7 +57,7 @@ An `ApiKeyGuard` resolves the key to `{ tenantId, scopes, keyId }` and attaches 
 - Ids: UUIDv7 for MuxPay entities; Stellar ids are strings.
 - Idempotency: `Idempotency-Key` header on `POST` mutations.
 - Request id: `X-Request-Id` accepted or generated; logged and returned.
-- OpenAPI: generated from Zod schemas (`nestjs-zod`) and served at `/v1/openapi.json`; `/docs` UI in non-production only.
+- OpenAPI 3.0.0 generated from Zod schemas (`nestjs-zod`) and served at `/v1/openapi.json`; `/docs` UI in non-production only. The committed snapshot `docs/api/openapi.json` is checked by the snapshot test and validated with Redocly (`npm run openapi:snapshot`, `npm run openapi:lint`); public `/health/live` and `/health/ready` probes are documented as unversioned operations.
 
 ## Validation (ADR-0005)
 

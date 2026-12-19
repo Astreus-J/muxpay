@@ -1,6 +1,6 @@
 # API Reference (draft)
 
-Status: **design draft**. Implemented so far: customers (B-04, `POST`, `GET`, `PATCH`, list) the payment reads (B-07: `GET /v1/payments`, `GET /v1/payments/{id}`, `GET /v1/customers/{id}/balances`) and `GET /v1/vaults/{id}/balances` (I-04). The authoritative contract will be the generated OpenAPI document at `/v1/openapi.json`.
+Status: **implemented for the routes below**. Implemented so far: customers (B-04, `POST`, `GET`, `PATCH`, list), the payment reads (B-07: `GET /v1/payments`, `GET /v1/payments/{id}`, `GET /v1/customers/{id}/balances`), `GET /v1/vaults/{id}/balances` (I-04) and webhook endpoint management. The authoritative contract is the generated OpenAPI document served at `/v1/openapi.json`, with a committed snapshot at [`docs/api/openapi.json`](openapi.json).
 
 Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids that exceed 53 bits are **strings**. Errors are `application/problem+json`.
 
@@ -71,6 +71,17 @@ The three `/v1/webhook-endpoints` routes also need the `admin` scope and share t
 Envelope: `{ "id": "evt_…", "type": "payment.confirmed", "api_version": "v1", "created_at": "…", "data": { <payment object> } }`. See [webhook-security](../security/webhook-security.md) and ADR-0012. The Zod schemas, fixtures and `parseWebhookEvent` helper are in [`@muxpay/shared`](../../packages/shared/README.md); unknown event types are rejected, and new fields are additive within `api_version: "v1"`.
 
 `data` is the payment object above, field for field (`from` is `null` for a mint). The event is queued in the same transaction that books the payment, so a payment that exists always has its notification queued and a replay never queues a second one. An endpoint receives the events that happen after it is created, never earlier ones. Delivery is at least once, so deduplicate on the event `id`.
+
+## OpenAPI
+
+The spec is generated from the Nest controllers and their Zod DTOs (`apps/api/src/openapi.ts`) as OpenAPI 3.0.0 and served at `/v1/openapi.json` in every environment. The Swagger UI is mounted at `/docs` outside production only; production answers 404 there. The public, unversioned `/health/live` and `/health/ready` probes are included as operations that override the global bearer requirement.
+
+[`docs/api/openapi.json`](openapi.json) is the committed snapshot of the generated document, kept for review and SDK contract tests. `apps/api/src/openapi.test.ts` fails when the live document differs from the snapshot, when an implemented public endpoint is missing or an operation lacks auth/response metadata, or when `/docs` is reachable in production.
+
+- `npm run openapi:snapshot` regenerates `docs/api/openapi.json` after an intended contract change; review the diff before committing.
+- `npm run openapi:lint` validates the snapshot with Redocly (`redocly.yaml`); CI runs it in the lint job.
+
+Every `/v1` operation documents `X-Request-Id`, the common 400/401/403/429/500 `application/problem+json` responses, plus any route-specific status. `Idempotency-Key` is documented on routes that support it, and their success responses include `Idempotent-Replayed`. `POST /v1/webhook-endpoints` documents `Cache-Control: no-store` on its response.
 
 ## Conventions
 

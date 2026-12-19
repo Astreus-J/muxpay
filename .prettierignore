@@ -7,6 +7,7 @@ apps/api/src/generated
 
 # Generated or recorded artifacts
 contracts/vault/test_snapshots
+docs/api/openapi.json
 docs/research/measurements
 
 # Prose is checked by scripts/check_docs.py; Markdown tables are kept hand-formatted
