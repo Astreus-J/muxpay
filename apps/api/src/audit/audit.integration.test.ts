@@ -191,6 +191,24 @@ describe.skipIf(!shouldRunDatabaseTests)("API key actions", { tags: ["integratio
     expect(await entries({ action: "api_key.revoked" })).toHaveLength(1);
   });
 
+  it("refuses an id that is not a UUID before it asks the database", async () => {
+    await expect(revokeApiKey(prisma(), "../../etc/passwd")).rejects.toThrow("--key-id must be a UUID");
+    await expect(revokeApiKey(prisma(), "")).rejects.toThrow("--key-id must be a UUID");
+  });
+
+  it("creates no key when its audit entry cannot be written", async () => {
+    const first = await createTenantKey(prisma(), PEPPER, { name: "tenant-a" });
+    const before = await db.prisma.apiKey.count();
+    await db.pool.query(`ALTER TABLE audit_log ADD CONSTRAINT never_created CHECK (action <> 'api_key.created') NOT VALID`);
+    try {
+      await expect(createTenantKey(prisma(), PEPPER, { tenantId: first.tenantId })).rejects.toThrow();
+    } finally {
+      await db.pool.query(`ALTER TABLE audit_log DROP CONSTRAINT never_created`);
+    }
+    expect(await db.prisma.apiKey.count()).toBe(before);
+    expect(await entries({ action: "api_key.created" })).toHaveLength(1);
+  });
+
   it("refuses a key that does not exist, and writes nothing", async () => {
     await expect(revokeApiKey(prisma(), "00000000-0000-4000-8000-000000000000")).rejects.toThrow("no API key");
     expect(await entries()).toHaveLength(0);

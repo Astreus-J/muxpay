@@ -59,6 +59,8 @@ export async function createTenantKey(prisma: Pick<PrismaService, "tenant" | "$t
   throw new Error("could not allocate a unique API key prefix");
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export interface RevokedKey {
   tenantId: string;
   keyId: string;
@@ -68,6 +70,7 @@ export interface RevokedKey {
 
 /** Revokes a key and writes `api_key.revoked` in the same transaction. Revoking a revoked key changes nothing. */
 export async function revokeApiKey(prisma: Pick<PrismaService, "$transaction">, keyId: string, operator: string | null = null): Promise<RevokedKey> {
+  if (!UUID.test(keyId)) throw new Error("--key-id must be a UUID");
   return prisma.$transaction(async (tx) => {
     const key = await tx.apiKey.findUnique({ where: { id: keyId }, select: { tenantId: true, prefix: true, revokedAt: true } });
     if (key === null) throw new Error(`no API key with id ${keyId}`);

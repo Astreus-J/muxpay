@@ -358,10 +358,22 @@ describe.skipIf(!shouldRunDatabaseTests)("audit log", { tags: ["integration"] },
       action: "webhook_endpoint.created",
       resourceId: body["id"],
       ip: expect.stringMatching(/^(::ffff:)?127\.0\.0\.1$/) as string,
-      details: { url: VALID.url, events: VALID.events },
+      details: { host: "hooks.example.com", events: VALID.events },
     });
     expect(JSON.stringify(rows[0])).not.toContain(body["secret"] as string);
     expect(JSON.stringify(rows[0])).not.toContain("whsec_");
+  });
+
+  it("keeps the path and query of the address out of the trail", async () => {
+    const before = (await trail("a")).length;
+    const url = "https://hooks.example.com/services/T0001/B0002/PATHTOKEN?token=QUERYTOKEN";
+    const id = (await create("a", { url, events: VALID.events }))["id"] as string;
+    expect((await call(`/${id}`, { method: "DELETE", key: key("a") })).status).toBe(200);
+    const rows = (await trail("a")).slice(before);
+    expect(rows).toHaveLength(2);
+    const text = JSON.stringify(rows);
+    for (const piece of ["PATHTOKEN", "QUERYTOKEN", "/services/"]) expect(text).not.toContain(piece);
+    expect(rows.map((row) => row.details)).toEqual([{ host: "hooks.example.com", events: VALID.events }, { host: "hooks.example.com" }]);
   });
 
   it("logs the disabling, once: disabling again writes nothing", async () => {
@@ -375,7 +387,8 @@ describe.skipIf(!shouldRunDatabaseTests)("audit log", { tags: ["integration"] },
       actorKeyId: keys["a"]?.keyId,
       action: "webhook_endpoint.disabled",
       resourceId: id,
-      details: { url: VALID.url },
+      ip: expect.stringMatching(/^(::ffff:)?127\.0\.0\.1$/) as string,
+      details: { host: "hooks.example.com" },
     });
   });
 

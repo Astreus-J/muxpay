@@ -71,13 +71,14 @@ export class WebhookEndpointsService {
       },
       select: VIEW_FIELDS,
     });
-    // The secret is not a detail: the trail says that an endpoint was made, never how to sign for it.
+    // Neither the secret nor the address goes in: a URL often carries a token in its path or query, and the trail can
+    // never be edited afterwards. The host says where, and the resource id leads to the endpoint's own row.
     await this.audit.record(ctx, {
       action: "webhook_endpoint.created",
       resourceType: "webhook_endpoint",
       resourceId: row.id,
       ip,
-      details: { url: row.url, events: row.events },
+      details: { host: new URL(row.url).host, events: row.events },
     });
     return { ...toView(row), secret };
   }
@@ -95,7 +96,13 @@ export class WebhookEndpointsService {
     if (row === null) throw new AppException(404, ErrorCode.NotFound, NOT_FOUND);
     if (row.status === "disabled") return toView(row);
     const updated = await endpoints.update({ where: { id }, data: { status: "disabled", disabledAt: new Date() }, select: VIEW_FIELDS });
-    await this.audit.record(ctx, { action: "webhook_endpoint.disabled", resourceType: "webhook_endpoint", resourceId: id, ip, details: { url: updated.url } });
+    await this.audit.record(ctx, {
+      action: "webhook_endpoint.disabled",
+      resourceType: "webhook_endpoint",
+      resourceId: id,
+      ip,
+      details: { host: new URL(updated.url).host },
+    });
     return toView(updated);
   }
 }
