@@ -1,13 +1,13 @@
 # GitHub Setup
 
-Status: **prepared locally; nothing has been created on GitHub.** The authenticated account, available organizations, and name conflicts were inspected on 2026-12-17; the owner has not chosen where the repository goes (Q-01).
+Status: **published.** The repository is `Astreus-J/muxpay`; labels, milestones and issues are created by `apply`, and the project board by `board` (F-11). Owner, visibility and name were settled on 2026-12-17 (Q-01, Q-02).
 
 ## What was verified
 
 | Check | Result |
 |---|---|
 | `gh` authentication | Logged in as a **user account** (the login differs from the local git identity), with scopes `repo`, `workflow`, `read:org`, `gist` |
-| `project` scope | **Absent**: creating a Projects board requires `gh auth refresh -s project` by the owner |
+| `project` scope | **Present** since 2026-12-19 (`gh auth refresh -s project`); required by `board` (F-11) |
 | Organizations (admin role) | Several, including one used by a sibling project in the same working tree |
 | Repository named `muxpay` under the user account | Does not exist |
 | Repository named `muxpay` under the sibling project's organization | Does not exist |
@@ -28,6 +28,9 @@ gh repo create <OWNER>/muxpay --public --description "Developer-first payment id
 # 2. dry run, then apply labels, milestones and issues
 python3 scripts/planning/github_planning.py apply --repo <OWNER>/muxpay --dry-run
 python3 scripts/planning/github_planning.py apply --repo <OWNER>/muxpay --yes
+# 3. dry run, then create the project board and add the issues
+python3 scripts/planning/github_planning.py board --repo <OWNER>/muxpay --dry-run
+python3 scripts/planning/github_planning.py board --repo <OWNER>/muxpay --yes
 ```
 
 The apply step is idempotent (issues matched by `[ID]` title prefix) and **reads back** labels, milestones and issue counts to verify. Verify the output; do not assume success.
@@ -44,9 +47,26 @@ Nine, from `planning/milestones.toml`, with due dates inside the hackathon windo
 
 101 issues, each with description, context, objective, scope checklist, acceptance criteria, technical considerations, dependencies (and downstream), priority, milestone, labels and Definition of Done. Dependencies are rendered as issue references after creation. GitHub's native "blocked by" relationship is **not** used automatically: its API was not verified in this environment, so references live in the issue body.
 
-## Project board (needs the `project` scope)
+## Project board
 
-Columns: Backlog, Ready, In progress, In review, Done. Fields: Priority, Milestone, Estimate, Track (A/B/C). Views: by milestone, by priority, blocked. Issue F-11 tracks this.
+**Board: <https://github.com/users/wallace-mht/projects/1>** (public, owner `wallace-mht`, created 2026-12-19).
+
+- Fields: `Status` (Backlog, Ready, In progress, In review, Done), `Priority` (P0–P3), the built-in `Milestone`, and `Estimate` (ideal days).
+- Views: `Board` (board layout, grouped by Status), `By priority`, `By milestone`.
+- All **101 manifest issues** are on the board with Priority, Milestone and Estimate set; closed issues get `Done`. The command reads the items back and fails unless the count, fields and views match the manifest.
+
+Generate or update it (idempotent; reuses the project by title or `--project-number`):
+
+```bash
+python3 scripts/planning/github_planning.py board --repo Astreus-J/muxpay --owner wallace-mht --dry-run
+python3 scripts/planning/github_planning.py board --repo Astreus-J/muxpay --owner wallace-mht --yes
+```
+
+`--owner` is needed because the project belongs to the user account, not the repository owner. The token must have the `project` scope; without it the command prints the `gh auth refresh -s project` hint.
+
+**Known limitation:** GitHub refuses to create a project under the organization for this account (`wallace-mht does not have permission to create projects on ownerId O_kgDOD0BpAQ`) and refuses to link a personal project to the org repository (`'Astreus-J/muxpay' has different owner from 'wallace-mht'`). The board therefore lives in a public personal project and issues are added by URL with `gh project item-add`; the repository's *Projects* tab and the "add to project" automation do not include it. If an organization project is required later, an org owner must create it and rerun `board --owner Astreus-J --project-number <n>`.
+
+Board helpers are covered by `scripts/planning/test_github_planning_board.py` (no network), run by the `docs-and-structure` CI job.
 
 ## Branch protection (applied to `main` and `develop`, see ADR-0014)
 
@@ -63,7 +83,7 @@ Every check runs the same command a developer runs locally, so a red check repro
 
 | Check | Workflow | Runs on | Required | Local equivalent |
 |---|---|---|---|---|
-| `docs-and-structure` | `ci.yml` | every PR, push to `main`/`develop` | yes | `python3 -I scripts/planning/github_planning.py validate`, `python3 -I scripts/check_docs.py`, `python3 -I scripts/planning/github_planning.py index` |
+| `docs-and-structure` | `ci.yml` | every PR, push to `main`/`develop` | yes | `python3 -I scripts/planning/github_planning.py validate`, `python3 -I -m unittest discover -s scripts/planning -p 'test_*.py'`, `python3 -I scripts/check_docs.py`, `python3 -I scripts/planning/github_planning.py index` |
 | `secrets` | `ci.yml` | same, over every commit of every branch | yes | `gitleaks git . --redact` (see [secret scanning](../development/conventions.md#secret-scanning)) |
 | `typecheck` | `ci.yml` | same | yes | `npm run typecheck` |
 | `test` | `ci.yml` | same, with Postgres and Redis service containers | yes | `npm test`, then `npm run test:coverage` with `DATABASE_URL` and `REDIS_URL` set (`docker compose up -d postgres redis`) |
