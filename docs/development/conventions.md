@@ -33,7 +33,7 @@ Controllers: HTTP only. Services: use cases and transactions. Repositories: only
 | Testnet | Vitest tag `@testnet`, manual workflow | CAP-84 flow with real transactions |
 | E2E | Scripted demo scenario | Whole stack from clean state |
 
-**Coverage**: reported in CI, not used as a merge gate. What is required instead is that every invariant listed in the architecture docs (idempotency layers, ledger balance, tenant isolation, signature verification) has at least one test that fails when the invariant is broken. Reviewers check this on PRs touching those areas.
+**Coverage**: reported in CI, not used as a merge gate. What is required instead is that every invariant listed in the architecture docs (idempotency layers, ledger balance, tenant isolation, signature verification) has at least one test that fails when the invariant is broken. Reviewers check this on PRs touching those areas. The mapping from invariant to test is kept in the [invariant checklist](invariant-checklist.md).
 
 ### Running tests
 

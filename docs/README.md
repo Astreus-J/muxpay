@@ -21,7 +21,7 @@ Status labels: **Planned** (designed, not built), **Validated** (confirmed by ex
 | Operations | [deployment](operations/deployment.md), [monitoring](operations/monitoring.md), [backup-and-recovery](operations/backup-and-recovery.md), [incident-response](operations/incident-response.md) |
 | API | [api draft](api/README.md) |
 | Demo | [demo plan](demo/demo-plan.md) |
-| Development | [conventions](development/conventions.md), [planning workflow](development/planning-workflow.md) |
+| Development | [conventions](development/conventions.md), [invariant checklist](development/invariant-checklist.md), [planning workflow](development/planning-workflow.md) |
 | Planning | [execution plan](planning/execution-plan.md), [issue index](planning/issue-index.md), [GitHub setup](planning/github-setup.md), [open questions](planning/open-questions.md), [ownership and merge rule](planning/ownership.md) |
 
 ## Identifier legend
