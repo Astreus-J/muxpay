@@ -131,6 +131,38 @@ describe.skipIf(!shouldRunDatabaseTests)("rows of another tenant", { tags: ["int
     expect(await c.customer.count({ where: { id: bCustomer } })).toBe(0);
   });
 
+  it("hide the delivery log and its attempts, even when the attempts are asked for by delivery id", async () => {
+    const endpoint = await db.prisma.webhookEndpoint.create({
+      data: {
+        tenantId: b.tenantId,
+        url: "https://hooks.example.test/b",
+        events: ["reconciliation.mismatch"],
+        secretCiphertext: new Uint8Array(32),
+        secretKeyId: `k_${"0".repeat(16)}`,
+      },
+    });
+    const eventId = `evt_${"b".repeat(32)}`;
+    await db.prisma.webhookEvent.create({
+      data: { id: eventId, tenantId: b.tenantId, type: "reconciliation.mismatch", dedupeKey: `k:${eventId}`, payload: { id: eventId } },
+    });
+    const delivery = await db.prisma.webhookDelivery.create({
+      data: { tenantId: b.tenantId, eventId, endpointId: endpoint.id, status: "failed", attemptCount: 1, nextAttemptAt: null },
+    });
+    await db.prisma.webhookAttempt.create({
+      data: { tenantId: b.tenantId, deliveryId: delivery.id, attemptNumber: 1, attemptedAt: new Date(), statusCode: 500, durationMs: 12, error: "HTTP 500" },
+    });
+
+    const mine = service.forTenant(a);
+    expect(await mine.webhookDelivery.findMany()).toEqual([]);
+    expect(await mine.webhookAttempt.findMany()).toEqual([]);
+    expect(await mine.webhookAttempt.findMany({ where: { deliveryId: delivery.id } })).toEqual([]);
+    expect(await mine.webhookAttempt.count()).toBe(0);
+
+    const theirs = service.forTenant(b);
+    expect(await theirs.webhookDelivery.findMany()).toHaveLength(1);
+    expect(await theirs.webhookAttempt.findMany({ where: { deliveryId: delivery.id } })).toHaveLength(1);
+  });
+
   it("cannot be updated, deleted or upserted over", async () => {
     const c = service.forTenant(a);
     await expect(c.customer.update({ where: { id: bCustomer }, data: { name: "hacked" } })).rejects.toMatchObject({ code: "P2025" });
