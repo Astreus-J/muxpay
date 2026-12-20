@@ -25,7 +25,10 @@ Create a tenant and a key (printed once; needs `DATABASE_URL` and `API_KEY_PEPPE
 node dist/cli/seed-tenant.js --name demo --scopes read,write --expires-in-days 30   # new tenant
 node dist/cli/seed-tenant.js --tenant-id <uuid> --scopes read                       # extra key for a tenant
 docker compose --profile app run --rm --no-deps api node dist/cli/seed-tenant.js --name demo   # inside compose
+node dist/cli/revoke-key.js --key-id <uuid> --operator maria                       # revoke a key at once
 ```
+
+Creating and revoking a key are written to the audit log, in the same transaction as the change; `--operator` says who ran the command. Revoking a revoked key changes nothing.
 
 ## Indexer gap
 

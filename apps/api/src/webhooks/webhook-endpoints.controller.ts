@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Post } from "@nestjs/common";
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
-import { RequireScope, Tenant } from "../auth/decorators.js";
+import { ClientIp, RequireScope, Tenant } from "../auth/decorators.js";
 import {
   ApiCommonErrors,
   ApiConflictProblem,
@@ -51,8 +51,8 @@ export class WebhookEndpointsController {
     headers: responseHeaders({ "Cache-Control": { description: "Always `no-store`.", schema: { type: "string", enum: ["no-store"] } } }),
   })
   @ApiServiceUnavailableProblem("The strict rate limiter cannot reach Redis (`service_unavailable`).")
-  create(@Tenant() ctx: TenantContext, @Body() body: CreateWebhookEndpointDto): Promise<CreatedWebhookEndpointView> {
-    return this.endpoints.create(ctx, body);
+  create(@Tenant() ctx: TenantContext, @Body() body: CreateWebhookEndpointDto, @ClientIp() ip: string | null): Promise<CreatedWebhookEndpointView> {
+    return this.endpoints.create(ctx, body, ip);
   }
 
   @Get()
@@ -85,7 +85,7 @@ export class WebhookEndpointsController {
   @ApiConflictProblem("The same Idempotency-Key is still being processed (`conflict`); retry shortly.")
   @ApiUnprocessableProblem()
   @ApiServiceUnavailableProblem("The strict rate limiter cannot reach Redis (`service_unavailable`).")
-  disable(@Tenant() ctx: TenantContext, @Param("id") id: string): Promise<WebhookEndpointView> {
-    return this.endpoints.disable(ctx, id);
+  disable(@Tenant() ctx: TenantContext, @Param("id") id: string, @ClientIp() ip: string | null): Promise<WebhookEndpointView> {
+    return this.endpoints.disable(ctx, id, ip);
   }
 }
