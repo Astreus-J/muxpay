@@ -114,6 +114,45 @@ describe.skipIf(!shouldRunDatabaseTests)("payment status transitions in the data
     expect(await statusOf(id)).toMatchObject({ status: "confirmed", customer_id: w.customerId });
   });
 
+  it("does not let a confirmed or reversed payment change its destination either, whatever the status does", async () => {
+    const w = await world();
+    const destinationId = await insertedId(
+      `INSERT INTO destinations (id, tenant_id, customer_id, vault_id, mux_id, w_address) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5) RETURNING id`,
+      [w.tenantId, w.customerId, w.vaultId, String(next()), fakeStrkey("W", next())],
+    );
+    const destinationOf = async (id: string) =>
+      (await q<{ destination_id: string | null }>(`SELECT destination_id FROM payments WHERE id = $1`, [id])).rows[0]?.destination_id;
+    const confirmed = await insertPaymentRow(db.pool, {
+      tenantId: w.tenantId,
+      vaultId: w.vaultId,
+      assetId: w.assetId,
+      status: "confirmed",
+      customerId: w.customerId,
+      destinationId,
+    });
+
+    const sameStatus = await failure(q(`UPDATE payments SET destination_id = NULL WHERE id = $1`, [confirmed]));
+    expect(sameStatus).toMatchObject({ code: "23000" });
+    expect(sameStatus?.message).toContain("only when an unattributed payment is confirmed");
+    const reversing = await failure(q(`UPDATE payments SET status = 'reversed', destination_id = NULL WHERE id = $1`, [confirmed]));
+    expect(reversing).toMatchObject({ code: "23000" });
+    expect(reversing?.message).toContain("keeps its customer and destination");
+    expect(await destinationOf(confirmed)).toBe(destinationId);
+
+    await q(`UPDATE payments SET status = 'reversed' WHERE id = $1`, [confirmed]);
+    const afterReversal = await failure(q(`UPDATE payments SET destination_id = NULL WHERE id = $1`, [confirmed]));
+    expect(afterReversal).toMatchObject({ code: "23000" });
+    expect(await destinationOf(confirmed)).toBe(destinationId);
+  });
+
+  it("refuses a change of customer with the integrity-constraint code on every path", async () => {
+    const w = await world();
+    const confirmed = await paymentIn(w, "confirmed");
+    const sameStatus = await failure(q(`UPDATE payments SET customer_id = $2 WHERE id = $1`, [confirmed, w.otherCustomerId]));
+    const reversing = await failure(q(`UPDATE payments SET status = 'reversed', customer_id = $2 WHERE id = $1`, [confirmed, w.otherCustomerId]));
+    expect([sameStatus?.code, reversing?.code]).toEqual(["23000", "23000"]);
+  });
+
   it("does not let an unattributed payment get a customer without being confirmed", async () => {
     const w = await world();
     const id = await paymentIn(w, "unattributed");
