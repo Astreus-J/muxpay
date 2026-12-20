@@ -1,4 +1,4 @@
-import type { NormalizedTransfer } from "@muxpay/stellar";
+import type { NormalizedRemoval, NormalizedTransfer } from "@muxpay/stellar";
 
 /**
  * The matching rules of the indexer architecture, as a function of what is already known about the transfer, the
@@ -8,6 +8,11 @@ import type { NormalizedTransfer } from "@muxpay/stellar";
  *   2. the transfer carries no mux id                                          -> unattributed.
  *   3. (vault, mux id) is a destination                                        -> confirmed, with its customer.
  *   4. (vault, mux id) is not a destination                                    -> unattributed.
+ *
+ * What leaves a vault (I-09) is decided apart, by `decideMovement`:
+ *   1. the sender (a transfer) or the address burned from or clawed back from is not a followed vault -> ignore.
+ *   2. the vault does not hold the asset, or the amount is zero                                        -> ignore.
+ *   3. otherwise                                                                                       -> a movement of that vault.
  */
 
 /** A vault the indexer follows: verified, on the indexer's network. */
@@ -78,4 +83,40 @@ export function decideMatch(
     throw new TenantMismatchError(`destination ${destination.id} belongs to another tenant than vault ${vault.id}`);
   }
   return { ...base, status: "confirmed", destinationId: destination.id, customerId: destination.customerId };
+}
+
+/** What takes an amount out of a vault: a transfer it sends, or a burn or clawback of its balance. */
+export interface MovementCandidate {
+  kind: "outflow" | "burn" | "clawback";
+  /** The address the amount left. */
+  from: string;
+  /** The SAC that emitted the event. */
+  contractId: string;
+  amount: bigint;
+}
+
+export type MovementDecision = { outcome: "ignore"; reason: IgnoreReason } | { outcome: "movement"; tenantId: string; vaultId: string; assetId: string };
+
+/** A transfer whose sender is `from`, read as an outflow of the vault of that address if it is one we follow. */
+export const outflowOf = (transfer: NormalizedTransfer): MovementCandidate | null =>
+  transfer.from === null ? null : { kind: "outflow", from: transfer.from, contractId: transfer.contractId, amount: transfer.amount };
+
+export const removalOf = (removal: NormalizedRemoval): MovementCandidate => ({
+  kind: removal.kind,
+  from: removal.from,
+  contractId: removal.contractId,
+  amount: removal.amount,
+});
+
+/**
+ * Whether something that left an address is a movement of a vault we follow. The vault must hold the asset, enabled,
+ * as for a payment: the books of an asset the tenant never accepted are not kept.
+ */
+export function decideMovement(candidate: MovementCandidate, vaults: ReadonlyMap<string, MatchVault>): MovementDecision {
+  const vault = vaults.get(candidate.from);
+  if (vault === undefined) return { outcome: "ignore", reason: "not_a_vault" };
+  const assetId = vault.assets.get(candidate.contractId);
+  if (assetId === undefined) return { outcome: "ignore", reason: "asset_not_held" };
+  if (candidate.amount <= 0n) return { outcome: "ignore", reason: "zero_amount" };
+  return { outcome: "movement", tenantId: vault.tenantId, vaultId: vault.id, assetId };
 }

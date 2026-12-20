@@ -471,13 +471,13 @@ describe("the registry", () => {
     expect(h.sink.events.map((e) => e.ledger)).toEqual([10, 11, 12]);
   });
 
-  it("asks for transfer and mint of the registered contracts, at most five contracts per filter", async () => {
+  it("asks for transfer, mint, burn and clawback of the registered contracts, at most five contracts per filter", async () => {
     const ids = Array.from({ length: 12 }, (_, i) => contract(i + 1));
     const h = harness({ tip: 100, ids });
     await runUntilSleeps(h, 1);
     const filters = h.node.requests[0]?.filters ?? [];
     expect(filters.map((f) => f.contractIds?.length)).toEqual([5, 5, 2]);
-    expect(filters.every((f) => f.topics?.length === 2)).toBe(true);
+    expect(filters.every((f) => f.topics?.length === 4)).toBe(true);
   });
 
   it("does nothing while no asset is registered: no request, no cursor change", async () => {

@@ -58,3 +58,29 @@ export function sacEvent(spec: SacEventSpec): RpcContractEvent {
     value: b64(value),
   };
 }
+
+export interface RemovalEventSpec {
+  sac: string;
+  /** The address whose balance goes down. */
+  from: string;
+  amount: bigint;
+  ledger: number;
+  index?: number;
+  kind: "burn" | "clawback";
+  txHash?: string;
+  closedAt?: string;
+}
+
+/** A `burn` or `clawback` event of a SAC: `[name, from, asset]` and an i128, like the real ones (VF-47). */
+export function removalEvent(spec: RemovalEventSpec): RpcContractEvent {
+  return {
+    id: eventIdAt(spec.ledger, spec.index ?? 0),
+    type: "contract",
+    ledger: spec.ledger,
+    ledgerClosedAt: spec.closedAt ?? "2026-12-18T10:00:00Z",
+    contractId: spec.sac,
+    txHash: spec.txHash ?? "ab".repeat(32),
+    topic: [xdr.ScVal.scvSymbol(spec.kind), new Address(spec.from).toScVal(), xdr.ScVal.scvString("MUXUSD:GISSUER")].map(b64),
+    value: b64(i128(spec.amount)),
+  };
+}

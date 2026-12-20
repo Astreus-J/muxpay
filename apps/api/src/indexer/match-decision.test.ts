@@ -1,6 +1,16 @@
-import type { NormalizedTransfer } from "@muxpay/stellar";
+import type { NormalizedRemoval, NormalizedTransfer } from "@muxpay/stellar";
 import { describe, expect, it } from "vitest";
-import { decideMatch, destinationKey, TenantMismatchError, type MatchDecision, type MatchDestination, type MatchVault } from "./match-decision.js";
+import {
+  decideMatch,
+  decideMovement,
+  destinationKey,
+  outflowOf,
+  removalOf,
+  TenantMismatchError,
+  type MatchDecision,
+  type MatchDestination,
+  type MatchVault,
+} from "./match-decision.js";
 
 const SAC = "CSAC1";
 const OTHER_SAC = "CSAC2";
@@ -127,5 +137,55 @@ describe("decideMatch", () => {
   it("a destination key does not collide for ids that share a prefix", () => {
     expect(destinationKey("va", 1n)).not.toBe(destinationKey("va", 11n));
     expect(destinationKey("v", 11n)).not.toBe(destinationKey("v1", 1n));
+  });
+});
+
+describe("decideMovement", () => {
+  const outflow = (over: Partial<NormalizedTransfer>) => {
+    const candidate = outflowOf(transfer({ from: VAULT_A, to: "GWALLET", ...over }));
+    if (candidate === null) throw new Error("no candidate");
+    return candidate;
+  };
+  const removal = (over: Partial<NormalizedRemoval>): NormalizedRemoval => ({
+    kind: "clawback",
+    eventId: "0000000000000000001-0000000000",
+    ledger: 1,
+    ledgerClosedAt: "2026-12-18T10:00:00Z",
+    txHash: "ab".repeat(32),
+    contractId: SAC,
+    asset: "MUXUSD:GISSUER",
+    from: VAULT_A,
+    amount: 40n,
+    ...over,
+  });
+
+  it("is a movement of the vault the amount left", () => {
+    expect(decideMovement(outflow({}), vaults)).toEqual({ outcome: "movement", tenantId: "tenant-1", vaultId: "va", assetId: "asset-1" });
+    expect(decideMovement(outflow({ from: VAULT_B }), vaults)).toEqual({ outcome: "movement", tenantId: "tenant-2", vaultId: "vb", assetId: "asset-1" });
+  });
+
+  it("reads a transfer as an outflow, and a burn or a clawback as what they are", () => {
+    expect(outflow({}).kind).toBe("outflow");
+    expect(removalOf(removal({ kind: "burn" })).kind).toBe("burn");
+    expect(removalOf(removal({ kind: "clawback" }))).toEqual({ kind: "clawback", from: VAULT_A, contractId: SAC, amount: 40n });
+    expect(decideMovement(removalOf(removal({})), vaults)).toMatchObject({ outcome: "movement", vaultId: "va" });
+  });
+
+  it("has no outflow in a mint, which has no sender", () => {
+    expect(outflowOf(transfer({ kind: "mint", from: null }))).toBeNull();
+  });
+
+  it("ignores an address that is not a vault we follow", () => {
+    expect(decideMovement(outflow({ from: "GWALLET" }), vaults)).toEqual({ outcome: "ignore", reason: "not_a_vault" });
+    expect(decideMovement(removalOf(removal({ from: "CSOMEONE" })), vaults)).toEqual({ outcome: "ignore", reason: "not_a_vault" });
+  });
+
+  it("ignores an asset the vault does not hold", () => {
+    expect(decideMovement(outflow({ contractId: OTHER_SAC }), vaults)).toEqual({ outcome: "ignore", reason: "asset_not_held" });
+    expect(decideMovement(removalOf(removal({ contractId: OTHER_SAC })), vaults)).toEqual({ outcome: "ignore", reason: "asset_not_held" });
+  });
+
+  it("ignores an amount of zero", () => {
+    expect(decideMovement(outflow({ amount: 0n }), vaults)).toEqual({ outcome: "ignore", reason: "zero_amount" });
   });
 });
