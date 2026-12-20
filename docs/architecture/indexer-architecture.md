@@ -14,12 +14,12 @@ Per network, one **stream**. The stream subscribes to the union of SAC contract 
 
 ```
 filters (per request, up to 5 filters x 5 contract ids = 25 SACs):
-  { type: "contract", contractIds: [sac1..sac5], topics: [["transfer","*","*","**"], ["mint","*","**"]] }
-  { type: "contract", contractIds: [sac6..sac10], topics: [same two patterns] }
+  { type: "contract", contractIds: [sac1..sac5], topics: [["transfer","*","*","**"], ["mint","*","**"], ["burn","*","**"], ["clawback","*","**"]] }
+  { type: "contract", contractIds: [sac6..sac10], topics: [same four patterns] }
   ...
 ```
 
-(Topic segments are base64 `ScVal`s; `*` matches one segment, `**` matches zero or more. A filter with several patterns matches an event that fits any of them, measured in VF-49.) The filter cannot enumerate tenants' vaults because of the 5-contract limit; the **match on `to` is done in process** against an in-memory set of registered vault ids refreshed from Postgres. Event volume per asset is unmeasured (H-02).
+(Topic segments are base64 `ScVal`s; `*` matches one segment, `**` matches zero or more. A filter with several patterns matches an event that fits any of them, measured in VF-49.) The filter cannot enumerate tenants' vaults because of the 5-contract limit; the **match on `to` (and on the sender, for what leaves a vault) is done in process** against an in-memory set of registered vault ids refreshed from Postgres. Event volume per asset is unmeasured (H-02).
 
 More than 25 registered SACs do not fit one request, and one cursor cannot serve several requests with different filters. The indexer therefore **refuses to start with more than 25** (`SacFilterError`, exit code 1) instead of following some and ignoring others. Splitting the registry across streams is post-MVP (one demo asset in the MVP). A SAC registered after the cursor passed its first events is followed only from the cursor on; the vault's `registered_from_ledger` is how a later backfill finds the gap (I-06).
 
