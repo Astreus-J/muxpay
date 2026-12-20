@@ -157,6 +157,15 @@ Limits to know: the handler's own writes and the stored response are not one tra
 
 Append-only is a `BEFORE UPDATE OR DELETE` row trigger plus a `BEFORE TRUNCATE` statement trigger that raise `integrity_constraint_violation`. `resource_id` has no foreign key on purpose: the entry has to outlive what it describes. The indexes are `(tenant_id, created_at DESC)` for the trail of a tenant and `(tenant_id, resource_type, resource_id)` for the history of one thing. There is no read route yet.
 
+## What P-03 implemented
+
+No new column: P-03 adds the rule for how `payments.status` moves (migration `20261219170000_payment_status_transitions`).
+
+- The edges are `unattributed → confirmed` (manual assignment, P-07), `unattributed → reversed` and `confirmed → reversed` (corrections, P-05). `reversed` is final and a confirmed payment never becomes unattributed again.
+- A trigger (`payments_status_transitions`, `BEFORE UPDATE`) enforces them whatever writes to the table, and also keeps the customer and the destination fixed: they change only in the move `unattributed → confirmed`. Together with the CHECKs of the payments migration (a confirmed payment has a customer, an unattributed one has none) a payment cannot be in a state the model does not describe. Every refusal is `integrity_constraint_violation` (`23000`).
+- `src/payments/payment-status.ts` holds the same table for the code that will move payments (`canTransition`, `assertTransition`), so it can fail with a clear error before the database does. A test runs every pair of statuses through both and requires them to agree.
+- The trigger is not the whole of P-05 or P-07: moving a payment also needs its journal (a reversal or an assignment), which those issues add.
+
 ## Migration policy
 
 Forward-only. Destructive changes need an ADR note. Constraints and triggers live in hand-written SQL appended to the generated migration under `apps/api/prisma/migrations`. CI applies the migrations to a clean database (`prisma migrate deploy`) and fails if `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma` finds differences, so a hand-written object that Prisma would try to undo is caught.
