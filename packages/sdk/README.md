@@ -1,14 +1,15 @@
 # @muxpay/sdk
 
-Status: **In progress** (K-01 package scaffold and typed errors).
+Status: **In progress** (K-01 package scaffold and typed errors, K-07 sender helper).
 
 TypeScript client SDK with typed errors, retries, idempotency keys and webhook verification. See [SDK architecture](../../docs/architecture/sdk-architecture.md).
 
 ## Package
 
 - Dual build: `npm run build -w @muxpay/sdk` writes ES modules to `dist/esm` and CommonJS to `dist/cjs` (marked `"type": "commonjs"`), each with `.d.ts`. The `exports` map serves `import` and `require` from the right one.
-- **No runtime dependencies** (ADR-0009): only the platform's `fetch` and `crypto`. The API and webhook types are re-exported from `@muxpay/shared` as types only and erased at build time. `@muxpay/shared` is a dev dependency: the package is consumed from the workspace until it is published (Q-02), when the declarations will be bundled.
-- Samples: `examples/esm.mjs` and `examples/cjs.cjs` import the built package by name; `src/package.test.ts` runs them.
+- **No runtime dependencies** at the root (ADR-0009): only the platform's `fetch` and `crypto`. The API and webhook types are re-exported from `@muxpay/shared` as types only and erased at build time. `@muxpay/shared` is a dev dependency: the package is consumed from the workspace until it is published (Q-02), when the declarations will be bundled.
+- The optional `@muxpay/sdk/stellar` subpath is the only part that imports `@stellar/stellar-sdk`. It is an optional peer dependency (`>=17.3.0`), so consumers that only use the API client need neither install nor load it.
+- Samples: `examples/esm.mjs`, `examples/cjs.cjs`, `examples/stellar.mjs` and `examples/stellar.cjs` import the built package by name; `src/package.test.ts` runs them.
 
 ## Errors
 
@@ -22,5 +23,33 @@ MuxPayError
 ```
 
 `apiErrorFor({ status, problem, requestId, retryAfter })` returns the most specific class. `code` is one of the API's stable codes (`API_ERROR_CODES` in `@muxpay/shared`); without a problem body it is derived from the status as the API does. Switch on `code`, never on the message.
+
+## Sender helper (`@muxpay/sdk/stellar`)
+
+Builds an unsigned Stellar transaction with one SAC `transfer` operation to a `W...` muxed contract address, wrapping `TransactionBuilder.addSacTransferOperation` (VF-12). It **never signs and never receives or stores a secret key**: the caller signs the returned transaction (or XDR) with its own key and submits it.
+
+```ts
+import { Asset, Networks } from "@stellar/stellar-sdk";
+import { buildSacTransfer } from "@muxpay/sdk/stellar";
+
+const { transaction, xdr } = buildSacTransfer({
+  source: payer.publicKey(),            // G... public account, never S...
+  sequence: account.sequenceNumber(),   // current sequence from RPC getAccount
+  destination: "WD2Z...F55Y",           // W... muxed contract address
+  asset: new Asset("MUXUSD", issuer),   // any SAC asset, or Asset.native()
+  amount: 25_0000000n,                  // bigint or decimal string, in base units
+  networkPassphrase: Networks.TESTNET,  // required; there is no default
+});
+
+transaction.sign(payerKeypair);         // the caller's own signing step, outside the helper
+const result = await server.sendTransaction(transaction);
+```
+
+- Returns `{ transaction, xdr }`, both unsigned and with no signatures. `xdr` is the same transaction in base64 XDR; decode it with `TransactionBuilder.fromXDR(xdr, networkPassphrase)` to sign there instead.
+- Validated before building: `source` is a `G...` public key (a secret `S...` key or a muxed `M...` account is refused); `destination` is a valid `W...` address; `amount` is a positive integer up to 2^63 - 1 as a `bigint` or decimal string, never a JavaScript `number`; `sequence` is a non-negative integer string up to 2^63 - 1; `networkPassphrase` is non-empty; `fee` is a positive integer string up to 2^32 - 1 (`BASE_FEE` by default); `timeoutSeconds` is a positive integer (`120` by default); `sorobanFees` optionally overrides the resource limits and fee of `addSacTransferOperation`.
+- Refusals throw `SacTransferError`, a `MuxPayError` with a stable `code`: `invalid_input`, `invalid_source_account`, `invalid_sequence`, `invalid_destination`, `invalid_asset`, `invalid_amount`, `invalid_network_passphrase`, `invalid_fee`, `invalid_timeout` or `invalid_transaction`. Messages never repeat the rejected input.
+- The default fee is `BASE_FEE` plus the Soroban resource fee (5,000,100 stroops with the SDK defaults); the transaction's `maxTime` is now plus the timeout.
+- Testnet acceptance test: `src/stellar/sac-transfer.testnet.test.ts` is tagged `testnet`, skipped by `npm test`. It builds an unsigned transaction, has the caller sign it, submits it to testnet and waits for `SUCCESS`. Run `npm run test:testnet` with `MUXPAY_TESTNET_PAYER_SECRET` set to a funded testnet account secret (never commit it); `MUXPAY_TESTNET_RPC_URL` defaults to `https://soroban-testnet.stellar.org`.
+- Samples `examples/stellar.mjs` and `examples/stellar.cjs` use public addresses only and generate no keys.
 
 Related issues: K-01..K-07

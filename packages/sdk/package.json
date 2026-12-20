@@ -17,6 +17,16 @@
         "default": "./dist/cjs/index.js"
       }
     },
+    "./stellar": {
+      "import": {
+        "types": "./dist/esm/stellar/index.d.ts",
+        "default": "./dist/esm/stellar/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/stellar/index.d.ts",
+        "default": "./dist/cjs/stellar/index.js"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -30,9 +40,18 @@
     "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.build.cjs.json && node scripts/mark-cjs.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
+  "peerDependencies": {
+    "@stellar/stellar-sdk": ">=17.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@stellar/stellar-sdk": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@muxpay/config": "*",
     "@muxpay/shared": "*",
+    "@stellar/stellar-sdk": "^17.5.0",
     "vitest": "5.1.2"
   }
 }
