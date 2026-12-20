@@ -21,7 +21,7 @@ export interface PaymentPostingInput {
 /** One side of a payment journal: the account and the signed base units posted to it. */
 export interface PostingLeg {
   readonly account: LedgerAccountKey;
-  /** Signed base units: positive debits the vault's holdings, negative credits the customer or unattributed account. */
+  /** Signed base units: a payment debits the vault's holdings (positive) and credits the customer or unattributed account (negative); a movement does the reverse. */
   readonly amount: bigint;
 }
 
@@ -49,6 +49,38 @@ export function planPaymentPostings(input: PaymentPostingInput): PaymentPostingP
     legs: [
       { account: { type: "vault_holdings", tenantId, vaultId, assetId }, amount },
       { account: creditAccountOf(input), amount: -amount },
+    ],
+  };
+}
+
+export interface MovementPostingInput {
+  tenantId: string;
+  movementId: string;
+  vaultId: string;
+  assetId: string;
+  /** Base units, 1 to i128::MAX. */
+  amount: bigint;
+}
+
+export interface MovementPostingPlan {
+  readonly journal: { readonly tenantId: string; readonly kind: "movement"; readonly movementId: string };
+  /** The vault holdings credit first, then the outflows debit; their amounts sum to zero. */
+  readonly legs: readonly [PostingLeg, PostingLeg];
+}
+
+/**
+ * Plans one vault movement's journal (I-09): credit the vault holdings `-X`, debit the vault's outflows account `+X`.
+ * The outflows account is the other side because no customer is behind the money that left: customers keep what they
+ * were credited, and the vault holds less. Reconciliation compares the holdings with the chain.
+ */
+export function planMovementPostings(input: MovementPostingInput): MovementPostingPlan {
+  assertPaymentAmount(input.amount);
+  const { tenantId, movementId, vaultId, assetId, amount } = input;
+  return {
+    journal: { tenantId, kind: "movement", movementId },
+    legs: [
+      { account: { type: "vault_holdings", tenantId, vaultId, assetId }, amount: -amount },
+      { account: { type: "vault_outflows", tenantId, vaultId, assetId }, amount },
     ],
   };
 }

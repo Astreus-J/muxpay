@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_I128 } from "./amounts.js";
-import { planPaymentPostings, type PaymentPostingInput, type PostingLeg } from "./posting-plan.js";
+import { planMovementPostings, planPaymentPostings, type MovementPostingInput, type PaymentPostingInput, type PostingLeg } from "./posting-plan.js";
 
 const TENANT = "0192f1b0-1111-7111-8111-111111111111";
 const PAYMENT = "0192f1c0-6666-7666-8666-666666666666";
@@ -93,5 +93,40 @@ describe("planPaymentPostings", () => {
 
   it.each([5, 5.5, 2 ** 53 + 1, "5"])("rejects non-bigint amount %s instead of rounding it", (amount) => {
     expect(() => planPaymentPostings(input({ amount: amount as unknown as bigint }))).toThrow(TypeError);
+  });
+});
+
+describe("planMovementPostings", () => {
+  const MOVEMENT = "0192f1d0-7777-7777-8777-777777777777";
+  const movement = (over: Partial<MovementPostingInput> = {}): MovementPostingInput => ({
+    tenantId: TENANT,
+    movementId: MOVEMENT,
+    vaultId: VAULT,
+    assetId: ASSET,
+    amount: 400n,
+    ...over,
+  });
+
+  it("credits the vault holdings and debits the vault's outflows, for the same amount", () => {
+    const plan = planMovementPostings(movement());
+    expect(plan.journal).toEqual({ tenantId: TENANT, kind: "movement", movementId: MOVEMENT });
+    expect(plan.legs).toEqual([
+      { account: { type: "vault_holdings", tenantId: TENANT, vaultId: VAULT, assetId: ASSET }, amount: -400n },
+      { account: { type: "vault_outflows", tenantId: TENANT, vaultId: VAULT, assetId: ASSET }, amount: 400n },
+    ]);
+  });
+
+  it("balances to zero for every asset, also for the largest i128", () => {
+    for (const amount of [1n, 2_500n, MAX_I128]) {
+      for (const total of sumByAsset(planMovementPostings(movement({ amount })).legs).values()) expect(total).toBe(0n);
+    }
+  });
+
+  it("names no customer: nothing a customer holds changes", () => {
+    for (const leg of planMovementPostings(movement()).legs) expect(leg.account.type).not.toBe("customer");
+  });
+
+  it.each([0n, -1n, MAX_I128 + 1n])("refuses the amount %s before anything is written", (amount) => {
+    expect(() => planMovementPostings(movement({ amount }))).toThrow(RangeError);
   });
 });

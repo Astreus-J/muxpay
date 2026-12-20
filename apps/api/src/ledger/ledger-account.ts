@@ -7,7 +7,7 @@ type AccountDb = Pick<Prisma.TransactionClient, "account">;
  * accounts per customer and asset; the union makes the invalid combinations unrepresentable.
  */
 export type LedgerAccountKey =
-  | { type: "vault_holdings" | "unattributed"; tenantId: string; vaultId: string; assetId: string }
+  | { type: "vault_holdings" | "unattributed" | "vault_outflows"; tenantId: string; vaultId: string; assetId: string }
   | { type: "customer"; tenantId: string; customerId: string; assetId: string };
 
 /** The columns of an account row: usable both to create the row and to look it up. */
