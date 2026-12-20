@@ -24,7 +24,7 @@ const symbolOf = (segment: string): string => {
 };
 
 describe("buildSacEventFilters", () => {
-  it("makes one filter for up to five contracts, with a transfer and a mint pattern", () => {
+  it("makes one filter for up to five contracts, with a pattern for each of transfer, mint, burn and clawback", () => {
     const ids = contracts(5);
     const filters = buildSacEventFilters(ids);
 
@@ -32,10 +32,12 @@ describe("buildSacEventFilters", () => {
     expect(filters[0]?.type).toBe("contract");
     expect([...(filters[0]?.contractIds ?? [])].sort()).toEqual([...ids].sort());
     const patterns = filters[0]?.topics ?? [];
-    expect(patterns).toHaveLength(2);
+    expect(patterns).toHaveLength(4);
     expect(patterns.map((p) => [symbolOf(p[0] ?? ""), ...p.slice(1)])).toEqual([
       ["transfer", "*", "*", "**"],
       ["mint", "*", "**"],
+      ["burn", "*", "**"],
+      ["clawback", "*", "**"],
     ]);
   });
 
@@ -87,23 +89,24 @@ describe("buildSacEventFilters", () => {
     first[0]?.topics?.[0]?.push("tampered");
     first[0]?.topics?.pop();
     const second = buildSacEventFilters(contracts(2));
-    expect(second[0]?.topics).toHaveLength(2);
+    expect(second[0]?.topics).toHaveLength(4);
     expect(second[0]?.topics?.[0]).toHaveLength(4);
   });
 
-  it("fits the real events: the filter keeps registered SAC transfers and mints and nothing else", () => {
+  it("fits the real events: the filter keeps registered SAC transfers, mints, burns and clawbacks and nothing else", () => {
     const events = realEvents();
-    const registered = new Set(events.filter((e) => ["transfer", "mint"].includes(symbolOf(e.topic[0] ?? ""))).map((e) => e.contractId));
+    const wanted = ["transfer", "mint", "burn", "clawback"];
+    const registered = new Set(events.filter((e) => wanted.includes(symbolOf(e.topic[0] ?? ""))).map((e) => e.contractId));
     const filters = buildSacEventFilters([...registered].slice(0, 5));
     const matched = events.filter((event) => matchesAny(event, filters));
     expect(matched.length).toBeGreaterThan(0);
     for (const event of matched) {
       expect(filters.flatMap((f) => f.contractIds ?? [])).toContain(event.contractId);
-      expect(["transfer", "mint"]).toContain(symbolOf(event.topic[0] ?? ""));
+      expect(wanted).toContain(symbolOf(event.topic[0] ?? ""));
     }
-    // burn and clawback of the same contracts are not requested
-    expect(events.some((e) => ["burn", "clawback"].includes(symbolOf(e.topic[0] ?? "")))).toBe(true);
-    expect(matched.every((e) => !["burn", "clawback"].includes(symbolOf(e.topic[0] ?? "")))).toBe(true);
+    // I-09: what takes a balance out of a vault without a transfer is requested too
+    expect(matched.some((e) => symbolOf(e.topic[0] ?? "") === "burn")).toBe(true);
+    expect(matched.some((e) => symbolOf(e.topic[0] ?? "") === "clawback")).toBe(true);
   });
 });
 
