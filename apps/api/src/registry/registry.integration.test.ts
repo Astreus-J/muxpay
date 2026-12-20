@@ -39,9 +39,9 @@ class FakeChain {
     return Promise.resolve(lookup);
   };
 
-  sac(asset: { code: string; issuer: string } | "native" = { code: "USDC", issuer: issuer() }): string {
+  sac(asset: { code: string; issuer: string } | "native" = { code: "USDC", issuer: issuer() }, decimals = 7): string {
     const id = newContractId();
-    this.contracts.set(id, { kind: "stellar_asset", asset: asset === "native" ? { type: "native" } : { type: "credit", ...asset }, decimals: 7 });
+    this.contracts.set(id, { kind: "stellar_asset", asset: asset === "native" ? { type: "native" } : { type: "credit", ...asset }, decimals });
     return id;
   }
 
@@ -57,6 +57,8 @@ interface Running {
   base: string;
   chain: FakeChain;
   logs: string[];
+  /** Every rate-limit bucket a request was counted in, in order. */
+  buckets: string[];
   keys: Record<string, SeededKey>;
 }
 
@@ -67,6 +69,7 @@ let lenient: Running;
 async function start(overrides: { ALLOW_UNVERIFIED_VAULTS: boolean }): Promise<Running> {
   const chain = new FakeChain();
   const logs: string[] = [];
+  const buckets: string[] = [];
   const config = testConfig({
     PORT: 0,
     LOG_LEVEL: "debug",
@@ -91,7 +94,12 @@ async function start(overrides: { ALLOW_UNVERIFIED_VAULTS: boolean }): Promise<R
     .overrideProvider(REDIS_CLIENT)
     .useValue({ ping: vi.fn().mockResolvedValue("PONG"), quit: vi.fn() })
     .overrideProvider(RATE_LIMIT_STORE)
-    .useValue({ hit: (_bucket: string, windowMs: number) => Promise.resolve({ count: 1, resetMs: windowMs }) })
+    .useValue({
+      hit: (bucket: string, windowMs: number) => {
+        buckets.push(bucket);
+        return Promise.resolve({ count: 1, resetMs: windowMs });
+      },
+    })
     .overrideProvider(READ_CONTRACT)
     .useValue(chain.read)
     .compile();
@@ -104,7 +112,7 @@ async function start(overrides: { ALLOW_UNVERIFIED_VAULTS: boolean }): Promise<R
   keys["aWrite"] = await createTenantKey(db.prisma, PEPPER, { tenantId: keys["a"].tenantId, scopes: ["read", "write"] });
   keys["aRead"] = await createTenantKey(db.prisma, PEPPER, { tenantId: keys["a"].tenantId, scopes: ["read"] });
   keys["b"] = await createTenantKey(db.prisma, PEPPER, { name: "tenant-b", scopes: ["read", "write", "admin"] });
-  return { app, base, chain, logs, keys };
+  return { app, base, chain, logs, buckets, keys };
 }
 
 beforeAll(async () => {
@@ -142,6 +150,27 @@ const registerVault = (running: Running, contractId: string, as = "a") =>
 const enable = (running: Running, vaultId: string, assetId: string, as = "a") =>
   call(running, `/vaults/${vaultId}/assets`, { method: "POST", as, body: { assetId } });
 
+describe.skipIf(!shouldRunDatabaseTests)("rate limit of the routes that read the chain", { tags: ["integration"] }, () => {
+  const strictBuckets = (): string[] => strict.buckets.filter((bucket) => bucket.startsWith("strict:"));
+
+  it("counts POST /v1/assets and POST /v1/vaults against the strict per-key limit", async () => {
+    strict.buckets.length = 0;
+    expect((await registerAsset(strict, strict.chain.sac())).status).toBe(201);
+    expect(strictBuckets()).toEqual([`strict:${strict.keys["a"]?.keyId}`]);
+
+    strict.buckets.length = 0;
+    expect((await registerVault(strict, strict.chain.vault())).status).toBe(201);
+    expect(strictBuckets()).toEqual([`strict:${strict.keys["a"]?.keyId}`]);
+  });
+
+  it("does not put a plain read of the list under the strict limit", async () => {
+    strict.buckets.length = 0;
+    expect((await call(strict, "/assets", { as: "aRead" })).status).toBe(200);
+    expect(strict.buckets.length).toBeGreaterThan(0);
+    expect(strictBuckets()).toEqual([]);
+  });
+});
+
 describe.skipIf(!shouldRunDatabaseTests)("POST /v1/assets", { tags: ["integration"] }, () => {
   it("registers a SAC and takes its code, issuer and decimals from the chain, not from the request", async () => {
     const asset = { code: "EURC", issuer: issuer() };
@@ -153,6 +182,13 @@ describe.skipIf(!shouldRunDatabaseTests)("POST /v1/assets", { tags: ["integratio
     });
     expect(res.status).toBe(201);
     expect(await json(res)).toMatchObject({ network: "testnet", sacContractId: id, code: "EURC", issuer: asset.issuer, decimals: 7 });
+  });
+
+  it("takes the decimals from the contract, whatever they are", async () => {
+    const id = strict.chain.sac({ code: "SIXD", issuer: issuer() }, 6);
+    expect(await json(await registerAsset(strict, id))).toMatchObject({ sacContractId: id, decimals: 6 });
+    const stored = await db.prisma.asset.findFirst({ where: { sacContractId: id } });
+    expect(stored?.decimals).toBe(6);
   });
 
   it("registers the native asset as XLM with no issuer", async () => {
