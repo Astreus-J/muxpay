@@ -13,7 +13,7 @@ Status: plan. **The flow depends on experiments E-01 to E-03** ([technical-valid
 7. **Identify**: each payment attributed to the right customer.
 8. **Record**: three `confirmed` payments; three ledger entries.
 9. **Update records**: balances per customer correct.
-10. **Webhooks**: local receiver gets three signed `payment.confirmed`; signature verified with the SDK helper.
+10. **Webhooks**: local receiver gets three signed `payment.confirmed`; signature verified with the SDK helper (the shared `verifyWebhook` helper). Flip the receiver's tamper switch to show a delivery rejected in the printed output.
 11. **Query history through the SDK**: `payments.list({ customerId })`.
 12. **Resilience beats** (what the vault-only projects do not show):
     - **Unattributed**: send a transfer to the plain `C…` and to an unissued id; two `unattributed` records and webhooks.
@@ -68,7 +68,7 @@ If the vault asset has `AUTH_REQUIRED`, the script calls `set_authorized` for th
 
 ## Runbook
 
-[`docs/operations/deployment.md`](../operations/deployment.md) holds environment setup; the scenario script lives in `tests/e2e/` and `scripts/demo/` (issue DM-01).
+[`docs/operations/deployment.md`](../operations/deployment.md) holds environment setup and the local webhook receiver ([DM-02](../operations/deployment.md#local-webhook-receiver-dm-02)); the scenario script lives in `tests/e2e/` and `scripts/demo/` (issue DM-01).
 
 ## Running the setup (C-06)
 
