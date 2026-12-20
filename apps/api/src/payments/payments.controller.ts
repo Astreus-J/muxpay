@@ -81,7 +81,7 @@ export class VaultBalancesController {
     operationId: "getVaultBalances",
     summary: "What a vault holds per asset, with the unattributed part shown apart",
     description:
-      "One entry per asset the vault has received. `total` is what the subledger says the vault holds; `unattributed` is the part that arrived without a known destination and waits for an owner; `attributed` is the rest. An unknown or another tenant's vault answers 404 not_found.",
+      "One entry per asset the vault has received. `total` is what the subledger says the vault holds, after what left it; `unattributed` is the part that arrived without a known destination and waits for an owner; `attributed` is what customers were credited; `outflows` is what left the vault with no customer behind it (sweeps, withdrawals, burns and clawbacks), so `total = attributed + unattributed - outflows`. An unknown or another tenant's vault answers 404 not_found.",
   })
   @ApiOkResponse({ description: "The vault's holdings per asset.", type: VaultBalancesDto, headers: responseHeaders() })
   @ApiNotFoundProblem("Vault not found (`not_found`).")
