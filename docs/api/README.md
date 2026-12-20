@@ -1,6 +1,6 @@
 # API Reference (draft)
 
-Status: **implemented for the routes below**. Implemented so far: customers (B-04, `POST`, `GET`, `PATCH`, list), the payment reads (B-07: `GET /v1/payments`, `GET /v1/payments/{id}`, `GET /v1/customers/{id}/balances`), `GET /v1/vaults/{id}/balances` (I-04) and webhook endpoint management. The authoritative contract is the generated OpenAPI document served at `/v1/openapi.json`, with a committed snapshot at [`docs/api/openapi.json`](openapi.json).
+Status: **implemented for the routes below**. Implemented so far: customers (B-04, `POST`, `GET`, `PATCH`, list), the payment reads (B-07: `GET /v1/payments`, `GET /v1/payments/{id}`, `GET /v1/customers/{id}/balances`), `GET /v1/vaults/{id}/balances` (I-04), webhook endpoint management and the delivery log (`GET /v1/webhook-deliveries`, W-06). The authoritative contract is the generated OpenAPI document served at `/v1/openapi.json`, with a committed snapshot at [`docs/api/openapi.json`](openapi.json).
 
 Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids that exceed 53 bits are **strings**. Errors are `application/problem+json`.
 
@@ -25,12 +25,12 @@ Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids 
 | POST | `/v1/webhook-endpoints` | Register `{ url, events[] }` → returns secret once | P0 |
 | GET | `/v1/webhook-endpoints` | List | P0 |
 | DELETE | `/v1/webhook-endpoints/{id}` | Disable (idempotent; the row stays for the delivery log) | P0 |
-
-The three `/v1/webhook-endpoints` routes also need the `admin` scope and share the strict rate limit (10 per minute per key).
-| GET | `/v1/webhook-deliveries` | Delivery log with attempts | P1 |
+| GET | `/v1/webhook-deliveries` | Delivery log with attempts; filters `endpointId`, `status`; cursor pagination | P1 (done) |
 | POST | `/v1/reconciliations` | Run reconciliation `{ vaultId, assetId }` | P1 |
 | GET | `/v1/api-keys`, POST, DELETE | Key management | P1 |
 | GET | `/health/live`, `/health/ready` | Probes (unversioned) | P0 |
+
+The three `/v1/webhook-endpoints` routes also need the `admin` scope and share the strict rate limit (10 per minute per key).
 
 ## Payment object (shape)
 
@@ -71,6 +71,12 @@ The three `/v1/webhook-endpoints` routes also need the `admin` scope and share t
 Envelope: `{ "id": "evt_…", "type": "payment.confirmed", "api_version": "v1", "created_at": "…", "data": { <payment object> } }`. See [webhook-security](../security/webhook-security.md) and ADR-0012. The Zod schemas, fixtures and `parseWebhookEvent` helper are in [`@muxpay/shared`](../../packages/shared/README.md); unknown event types are rejected, and new fields are additive within `api_version: "v1"`.
 
 `data` is the payment object above, field for field (`from` is `null` for a mint). The event is queued in the same transaction that books the payment, so a payment that exists always has its notification queued and a replay never queues a second one. An endpoint receives the events that happen after it is created, never earlier ones. Delivery is at least once, so deduplicate on the event `id`.
+
+## Webhook delivery log
+
+`GET /v1/webhook-deliveries` reads the caller's tenant's delivery log, oldest first by id, with cursor pagination. It needs the `read` scope. Filters `endpointId` and `status` (`pending`, `delivered`, `failed`) combine with AND and keep working across pages.
+
+Each delivery carries its `attempts` ordered by `attemptNumber`, with `statusCode` (null when nothing answered), `durationMs` and a short `error` (null for a 2xx). Event payloads and response bodies are never stored in or returned by the log: an attempt says only how the endpoint answered, how long it took and why it failed. Foreign tenants' deliveries and attempts are invisible, even when their ids appear in the filters.
 
 ## OpenAPI
 
