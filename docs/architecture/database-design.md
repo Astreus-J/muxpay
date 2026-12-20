@@ -72,8 +72,9 @@ erDiagram
 
 | Table | Key columns | Constraints |
 |---|---|---|
-| `accounts` | `id`, `tenant_id`, `type` (`VAULT_HOLDINGS`, `CUSTOMER`, `UNATTRIBUTED`), `vault_id`, `customer_id`, `asset_id` | `UNIQUE(type, vault_id, customer_id, asset_id)` with `NULLS NOT DISTINCT` |
-| `journals` | `id`, `tenant_id`, `kind` (`payment`, `reversal`, `adjustment`), `payment_id`, `created_at` | `UNIQUE(kind, payment_id)` |
+| `accounts` | `id`, `tenant_id`, `type` (`VAULT_HOLDINGS`, `CUSTOMER`, `UNATTRIBUTED`, `VAULT_OUTFLOWS`), `vault_id`, `customer_id`, `asset_id` | `UNIQUE(type, vault_id, customer_id, asset_id)` with `NULLS NOT DISTINCT` |
+| `journals` | `id`, `tenant_id`, `kind` (`payment`, `reversal`, `adjustment`, `movement`), `payment_id`, `movement_id`, `created_at` | `UNIQUE(kind, payment_id)`, `UNIQUE(kind, movement_id)` |
+| `vault_movements` (I-09) | `id`, `tenant_id`, `network`, `event_id`, `vault_id`, `asset_id`, `kind` (`outflow`, `burn`, `clawback`), `amount numeric(39,0)`, `counterparty`, `tx_hash`, `ledger`, `occurred_at`, `created_at` | `UNIQUE(network, event_id)`; `CHECK(amount > 0)`; append-only (trigger) |
 | `postings` | `id bigserial`, `journal_id`, `account_id`, `asset_id`, `amount numeric(39,0)` signed (debit +, credit −) | Deferred constraint trigger: `SUM(amount) = 0` per journal. `BEFORE UPDATE OR DELETE` trigger raises: **append-only** |
 
 A confirmed payment of `X` posts `+X` to `VAULT_HOLDINGS(vault, asset)` and `−X` to `CUSTOMER(customer, asset)`. An unattributed one credits `UNATTRIBUTED(vault, asset)` instead. Customer balance = `−SUM(postings)` on the customer account. Corrections are new journals, never edits.
@@ -174,6 +175,15 @@ No new column: P-03 adds the rule for how `payments.status` moves (migration `20
 - A trigger (`payments_status_transitions`, `BEFORE UPDATE`) enforces them whatever writes to the table, and also keeps the customer and the destination fixed: they change only in the move `unattributed → confirmed`. Together with the CHECKs of the payments migration (a confirmed payment has a customer, an unattributed one has none) a payment cannot be in a state the model does not describe. Every refusal is `integrity_constraint_violation` (`23000`).
 - `src/payments/payment-status.ts` holds the same table for the code that will move payments (`canTransition`, `assertTransition`), so it can fail with a clear error before the database does. A test runs every pair of statuses through both and requires them to agree.
 - The trigger is not the whole of P-05 or P-07: moving a payment also needs its journal (a reversal or an assignment), which those issues add.
+
+## What I-09 implemented
+
+Two migrations: `20261219180000_vault_movement_enums` adds the enum values `account_type.vault_outflows` and `journal_kind.movement` and nothing else (Postgres does not let a value be used in the transaction that adds it), and `20261219180100_vault_movements` uses them.
+
+- `vault_movements` follows `payments`: one row per raw event (`UNIQUE(network, event_id)`, foreign key to `raw_events`), composite foreign keys that keep it on its vault's tenant and network and on an asset the vault holds, `amount` from 1 to i128::MAX, `tx_hash` and `ledger` shaped like a payment's. `counterparty` is the `G...` or `C...` an `outflow` went to and is NULL for a `burn` and a `clawback` (CHECK, written so that a NULL outflow address is refused). Append-only: a trigger refuses `UPDATE` and `DELETE`, and one refuses `TRUNCATE ... CASCADE` (a plain `TRUNCATE` is already refused, the journals refer to the table).
+- A movement's journal is `kind = 'movement'` with `movement_id` set and `payment_id` NULL; any other kind has no `movement_id` (CHECK `journals_movement_link`). A composite foreign key `(tenant_id, movement_id)` keeps it on the movement's tenant.
+- `VAULT_OUTFLOWS` is the other side of a movement: `-X` on `VAULT_HOLDINGS`, `+X` on `VAULT_OUTFLOWS(vault, asset)`. It is an account of a vault like the holdings one (the CHECK `accounts_type_columns` lists it with them), never negative, and it keeps customers' balances from changing when money leaves. ADR-0015 lists three account types; this adds a fourth for the reason above.
+- `GET /v1/vaults/{id}/balances` gains `outflows`. `total` is what the subledger says the vault holds, so it falls by what left; `attributed` (what customers were credited) does not. `total` can be below zero when more left than the subledger saw arrive, so its pattern allows a sign.
 
 ## Migration policy
 
