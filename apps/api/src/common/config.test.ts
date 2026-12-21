@@ -30,6 +30,27 @@ describe("webhook delivery settings", () => {
   });
 });
 
+describe("indexer lag and metrics settings", () => {
+  it("default to the thresholds of monitoring.md and no metrics listener", () => {
+    expect(load({})()).toMatchObject({ INDEXER_LAG_DEGRADED_LEDGERS: 20, INDEXER_STALE_AFTER_SECONDS: 120, METRICS_HOST: "127.0.0.1" });
+    expect(load({})().METRICS_PORT).toBeUndefined();
+  });
+
+  it("bound the thresholds and the port", () => {
+    expect(load({ INDEXER_LAG_DEGRADED_LEDGERS: "0" })().INDEXER_LAG_DEGRADED_LEDGERS).toBe(0);
+    for (const bad of ["-1", "1.5", "1000001", "lots"]) expect(load({ INDEXER_LAG_DEGRADED_LEDGERS: bad }), bad).toThrow("INDEXER_LAG_DEGRADED_LEDGERS");
+    expect(load({ INDEXER_STALE_AFTER_SECONDS: "1" })).not.toThrow();
+    for (const bad of ["0", "86401", "soon"]) expect(load({ INDEXER_STALE_AFTER_SECONDS: bad }), bad).toThrow("INDEXER_STALE_AFTER_SECONDS");
+    expect(load({ METRICS_PORT: "9464" })().METRICS_PORT).toBe(9464);
+    for (const bad of ["0", "65536", "http"]) expect(load({ METRICS_PORT: bad }), bad).toThrow("METRICS_PORT");
+  });
+
+  it("refuse a metrics port that is the public one", () => {
+    expect(load({ PORT: "3000", METRICS_PORT: "3000" })).toThrow(/METRICS_PORT/);
+    expect(load({ PORT: "3000", METRICS_PORT: "3001" })).not.toThrow();
+  });
+});
+
 describe("loadConfig", () => {
   it("applies defaults and coerces numbers", () => {
     const config = loadConfig({ ...TEST_ENV, NODE_ENV: undefined, PORT: "8080" });

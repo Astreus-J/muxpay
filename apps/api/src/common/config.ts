@@ -53,6 +53,14 @@ const schema = z.object({
   INDEXER_START_LEDGER: z.coerce.number().int().positive().optional(),
   INDEXER_POLL_INTERVAL_MS: z.coerce.number().int().min(MIN_POLL_INTERVAL_MS).default(2000),
   INDEXER_PAGE_LIMIT: z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).default(1000),
+  /** Indexer lag above this many ledgers makes readiness report `degraded` (monitoring.md: warn above 20). */
+  INDEXER_LAG_DEGRADED_LEDGERS: z.coerce.number().int().min(0).max(1_000_000).default(20),
+  /** A cursor that has not advanced for this long makes readiness report `degraded`, whatever the last lag was. */
+  INDEXER_STALE_AFTER_SECONDS: z.coerce.number().int().min(1).max(86_400).default(120),
+  /** Port of the internal metrics listener (I-08). Unset: no listener. Never the public `PORT`. */
+  METRICS_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  /** Interface of the metrics listener. Loopback by default; widen it only on a private network. */
+  METRICS_HOST: z.string().min(1).default("127.0.0.1"),
   /** Allow-list of vault Wasm hashes for vault registration. */
   MUXPAY_VAULT_WASM_HASHES: list.pipe(z.array(z.string().regex(WASM_HASH))).default([]),
   /** Development only: register vaults whose Wasm hash is not in the allow-list. */
@@ -89,6 +97,7 @@ function checkRules(env: ParsedEnv, ctx: z.RefinementCtx): void {
   if (passphrase !== undefined && passphrase !== NETWORK_PASSPHRASES[env.STELLAR_NETWORK]) {
     fail("STELLAR_NETWORK_PASSPHRASE", "does not match STELLAR_NETWORK");
   }
+  if (env.METRICS_PORT !== undefined && env.METRICS_PORT === env.PORT) fail("METRICS_PORT", "must differ from PORT: metrics are not public");
   if (env.NODE_ENV !== "production") return;
   if (env.API_KEY_PEPPER.includes(PLACEHOLDER)) fail("API_KEY_PEPPER", "placeholder value in production");
   if (isPlaceholderKey(env.APP_ENCRYPTION_KEY)) fail("APP_ENCRYPTION_KEY", "placeholder value in production");
