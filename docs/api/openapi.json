@@ -46,7 +46,7 @@
     },
     "/health/ready": {
       "get": {
-        "description": "Public, unversioned probe. Pings Postgres and Redis (2 s timeout each) and answers 503 with the same body when any probe fails; the body names each probe's state and never the underlying error.",
+        "description": "Public, unversioned probe. Pings Postgres and Redis (2 s timeout each) and answers 503 with the same body when any probe fails; the body names each probe's state and never the underlying error. `indexer` reports how far the indexer is behind the network; it is informational and never changes the status code.",
         "operationId": "healthReady",
         "parameters": [
           {
@@ -4293,11 +4293,70 @@
               ]
             },
             "description": "State of each dependency probe."
+          },
+          "indexer": {
+            "type": "object",
+            "properties": {
+              "health": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "degraded",
+                  "down",
+                  "unknown"
+                ],
+                "description": "`degraded` when the indexer lags or has stalled, `down` on an unaccepted gap, `unknown` before the first page or when it cannot be read."
+              },
+              "lagLedgers": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Ledgers between the node's tip and the last applied event; null when unknown.",
+                "nullable": true
+              },
+              "lastLedger": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Ledger of the last event the indexer applied; null before the first page.",
+                "nullable": true
+              },
+              "latestLedger": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The node's tip when the indexer last read a page; null when unknown.",
+                "nullable": true
+              },
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gap",
+                    "lag",
+                    "stale",
+                    "no_cursor",
+                    "no_tip"
+                  ]
+                },
+                "description": "Why `health` is not `ok`."
+              }
+            },
+            "required": [
+              "health",
+              "lagLedgers",
+              "lastLedger",
+              "latestLedger",
+              "reasons"
+            ],
+            "description": "Informational: a lagging or stopped indexer does not make the API unready, since reads and writes still work."
           }
         },
         "required": [
           "status",
-          "checks"
+          "checks",
+          "indexer"
         ]
       },
       "CreateCustomerDto__schema0": {
