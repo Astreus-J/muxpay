@@ -18,6 +18,8 @@ export interface RequestOptions {
   method?: string;
   key?: string;
   body?: unknown;
+  /** Extra request headers, for example `idempotency-key`. */
+  headers?: Record<string, string>;
 }
 
 export interface TestApp {
@@ -51,10 +53,14 @@ export async function createTestApp(databaseUrl: string, prisma: PrismaClient): 
   return {
     app,
     prisma,
-    call: (path, { method = "GET", key, body } = {}) =>
+    call: (path, { method = "GET", key, body, headers = {} } = {}) =>
       fetch(base + path, {
         method,
-        headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(key === undefined ? {} : { authorization: `Bearer ${key}` }) },
+        headers: {
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+          ...(key === undefined ? {} : { authorization: `Bearer ${key}` }),
+          ...headers,
+        },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     tenantKey: (name, scopes = ["read", "write"]) => createTenantKey(prisma, PEPPER, { name, scopes }),
