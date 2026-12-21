@@ -5,6 +5,8 @@ export {
   parseWebhookEvent,
   PaymentConfirmedDataSchema,
   PaymentConfirmedEventSchema,
+  PaymentReversedDataSchema,
+  PaymentReversedEventSchema,
   PaymentUnattributedDataSchema,
   PaymentUnattributedEventSchema,
   ReconciliationMismatchCauseSchema,
@@ -24,6 +26,8 @@ export {
 export type {
   PaymentConfirmedData,
   PaymentConfirmedEvent,
+  PaymentReversedData,
+  PaymentReversedEvent,
   PaymentUnattributedData,
   PaymentUnattributedEvent,
   ReconciliationMismatchCause,
