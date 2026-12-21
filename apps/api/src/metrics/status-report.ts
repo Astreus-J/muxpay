@@ -1,4 +1,8 @@
+import type { IndexerHealth } from "./indexer-assessment.js";
 import type { IndexerStatusReport } from "./indexer-status.reader.js";
+
+/** What `node dist/cli/status.js` exits with, so a script can act on it: 0 healthy, 1 degraded or down, 2 cannot tell. */
+export const statusExitCode = (health: IndexerHealth): 0 | 1 | 2 => (health === "ok" ? 0 : health === "unknown" ? 2 : 1);
 
 const pad = (label: string): string => label.padEnd(16);
 const orUnknown = (value: number | null, unit = ""): string => (value === null ? "unknown" : `${value}${unit}`);

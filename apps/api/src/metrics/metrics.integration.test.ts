@@ -1,5 +1,5 @@
 import type { Logger } from "pino";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDatabase, failure, shouldRunDatabaseTests, type TestDatabase } from "../database/test-database.js";
 import type { EventPage } from "../indexer/indexer-loop.js";
 import type { NewEventsHandler } from "../indexer/new-events-handler.js";
@@ -189,6 +189,7 @@ describe.skipIf(!shouldRunDatabaseTests)("indexer lag and outbox backlog", { tag
       const first = await fetch(`${base}/internal/metrics`);
       expect(first.status).toBe(200);
       expect(first.headers.get("content-type")).toBe("text/plain; version=0.0.4; charset=utf-8");
+      expect(first.headers.get("cache-control")).toBe("no-store");
       const firstText = await first.text();
       expect(firstText).toContain("\nindexer_last_ledger 100\n");
       expect(firstText).toContain("\nnetwork_latest_ledger 160\n");
@@ -228,10 +229,23 @@ describe.skipIf(!shouldRunDatabaseTests)("indexer lag and outbox backlog", { tag
       }
     });
 
-    it("does not listen at all while METRICS_PORT is unset", async () => {
-      await expect(
-        new MetricsServer({ METRICS_PORT: undefined, METRICS_HOST: "127.0.0.1" }, silent as unknown as Logger, reader).onApplicationBootstrap(),
-      ).resolves.toBeUndefined();
+    it("does not listen at all while METRICS_PORT is unset, and listens on the port and host it is given", async () => {
+      const unset = new MetricsServer({ METRICS_PORT: undefined, METRICS_HOST: "127.0.0.1" }, silent as unknown as Logger, reader);
+      const listenUnset = vi.spyOn(unset, "listen").mockResolvedValue(0);
+      await unset.onApplicationBootstrap();
+      expect(listenUnset).not.toHaveBeenCalled();
+
+      const set = new MetricsServer({ METRICS_PORT: 9464, METRICS_HOST: "127.0.0.1" }, silent as unknown as Logger, reader);
+      const listenSet = vi.spyOn(set, "listen").mockResolvedValue(9464);
+      await set.onApplicationBootstrap();
+      expect(listenSet).toHaveBeenCalledWith(9464, "127.0.0.1");
+    });
+
+    it("stops listening on shutdown", async () => {
+      const url = `${base}/internal/metrics`;
+      expect((await fetch(url)).status).toBe(200);
+      await server.onApplicationShutdown();
+      await expect(fetch(url)).rejects.toThrow();
     });
   });
 });

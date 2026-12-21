@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assessIndexer } from "./indexer-assessment.js";
 import type { IndexerStatusReport } from "./indexer-status.reader.js";
 import { renderMetrics } from "./prometheus.js";
-import { formatStatus } from "./status-report.js";
+import { formatStatus, statusExitCode } from "./status-report.js";
 
 const NOW = new Date("2026-12-21T12:00:00Z");
 const THRESHOLDS = { lagDegradedLedgers: 20, staleAfterSeconds: 120 };
@@ -49,6 +49,17 @@ describe("renderMetrics", () => {
       expect(text).not.toMatch(new RegExp(`^${name} `, "m"));
     }
     expect(text).toContain("\nindexer_health -1\n");
+  });
+});
+
+describe("statusExitCode", () => {
+  it.each([
+    ["ok", 0],
+    ["degraded", 1],
+    ["down", 1],
+    ["unknown", 2],
+  ] as const)("exits %s with %i", (health, code) => {
+    expect(statusExitCode(health)).toBe(code);
   });
 });
 
