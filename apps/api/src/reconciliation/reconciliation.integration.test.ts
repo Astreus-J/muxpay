@@ -72,7 +72,12 @@ beforeAll(async () => {
     .overrideProvider(REDIS_CLIENT)
     .useValue({ ping: vi.fn().mockResolvedValue("PONG"), quit: vi.fn() })
     .overrideProvider(RATE_LIMIT_STORE)
-    .useValue({ hit: (_bucket: string, windowMs: number) => Promise.resolve({ count: 1, resetMs: windowMs }) })
+    .useValue({
+      hit: (bucket: string, windowMs: number) => {
+        buckets.push(bucket);
+        return Promise.resolve({ count: 1, resetMs: windowMs });
+      },
+    })
     .overrideProvider(READ_TOKEN_BALANCE)
     .useValue(chain.read)
     .compile();
@@ -200,6 +205,9 @@ async function run(
   });
   return { status: res.status, body: (await res.json()) as Result };
 }
+
+/** The rate-limit buckets the API has counted against, in order. */
+const buckets: string[] = [];
 
 const eventsOf = (tenantId: string) => db.prisma.webhookEvent.findMany({ where: { tenantId, type: "reconciliation.mismatch" }, orderBy: { id: "asc" } });
 
@@ -434,6 +442,23 @@ describe.skipIf(!shouldRunDatabaseTests)("POST /v1/reconciliations", { tags: ["i
       expect((await eventsOf(w.t.tenantId)).length).toBe(3);
     });
 
+    it("announces each asset of a vault on its own, even with the same difference at the same chain ledger", async () => {
+      const w = await world(await tenant("webhook-assets"));
+      await endpoint(w.t.tenantId, ["reconciliation.mismatch"]);
+      const second = await db.prisma.asset.create({
+        data: { network: "testnet", sacContractId: contractAddress(next() + 2_000_000), code: "MUXEUR", issuer: accountAddress(next()), decimals: 7 },
+      });
+      await db.prisma.vaultAsset.create({ data: { vaultId: w.vaultId, assetId: second.id } });
+      await indexedAt(1_000);
+      onChain(w, 500n, { ledger: 1_000 });
+      chain.balances.set(`${second.sacContractId}:${w.vaultContract}`, { amount: 500n, clawback: false });
+
+      expect((await run(w)).body.webhookQueued).toBe(true);
+      expect((await run(w, { assetId: second.id })).body.webhookQueued).toBe(true);
+      const assetsAnnounced = (await eventsOf(w.t.tenantId)).map((event) => (event.payload as { data: { assetId: string } }).data.assetId).sort();
+      expect(assetsAnnounced).toEqual([w.assetId, second.id].sort());
+    });
+
     it("announces a mismatch of i128 size, within the published contract", async () => {
       const w = await world(await tenant("webhook-max"));
       await indexedAt(1_000);
@@ -502,6 +527,13 @@ describe.skipIf(!shouldRunDatabaseTests)("POST /v1/reconciliations", { tags: ["i
       });
       expect(res.status).toBe(400);
       expect(((await res.json()) as { code: string }).code).toBe("validation_failed");
+    });
+
+    it("counts every run against the strict per-key limit, since each one asks the node", async () => {
+      const w = await world(await tenant("strict-limit"));
+      buckets.length = 0;
+      expect((await run(w)).status).toBe(200);
+      expect(buckets.filter((bucket) => bucket.startsWith("strict:"))).toHaveLength(1);
     });
 
     it("answers 403 to a key that can only read, and 401 without a key", async () => {
