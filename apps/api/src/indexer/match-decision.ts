@@ -4,6 +4,7 @@ import type { NormalizedRemoval, NormalizedTransfer } from "@muxpay/stellar";
  * The matching rules of the indexer architecture, as a function of what is already known about the transfer, the
  * vaults and the destinations. No I/O: the matcher reads the facts, this decides, and a table of cases tests it.
  *
+ *   0. `from` is `to` (a vault sending to itself)                             -> ignore: nothing came in and nothing left.
  *   1. `to` is not a registered vault, or the vault does not hold the asset  -> ignore (the raw event stays).
  *   2. the transfer carries no mux id                                          -> unattributed.
  *   3. (vault, mux id) is a destination                                        -> confirmed, with its customer.
@@ -36,7 +37,9 @@ export type IgnoreReason =
   /** The vault does not hold this asset, or holds it disabled. Without that, anyone could fill a tenant's books with tokens it never accepted. */
   | "asset_not_held"
   /** A zero-value transfer moved nothing, so there is no payment to record. */
-  | "zero_amount";
+  | "zero_amount"
+  /** A vault sending to itself moved nothing in or out of it: no payment arrived and nothing left (I-09). */
+  | "self_transfer";
 
 export type MatchDecision =
   | { outcome: "ignore"; reason: IgnoreReason }
@@ -66,6 +69,9 @@ export function decideMatch(
 ): MatchDecision {
   const vault = vaults.get(transfer.to);
   if (vault === undefined) return { outcome: "ignore", reason: "not_a_vault" };
+  // Not a deposit, and not an outflow either (`movementsOf`): the vault holds what it held. Booked as a payment it would
+  // credit a customer, with a mux id, or leave a phantom unattributed payment that a manual assignment could give away.
+  if (transfer.from === transfer.to) return { outcome: "ignore", reason: "self_transfer" };
   const assetId = vault.assets.get(transfer.contractId);
   if (assetId === undefined) return { outcome: "ignore", reason: "asset_not_held" };
   if (transfer.amount <= 0n) return { outcome: "ignore", reason: "zero_amount" };

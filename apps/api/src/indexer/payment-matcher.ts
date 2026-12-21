@@ -117,8 +117,8 @@ export class PaymentMatcher implements NewEventsHandler {
     const found: { eventId: string; ledger: number; txHash: string; ledgerClosedAt: string; counterparty: string | null; candidate: MovementCandidate }[] = [];
     for (const t of transfers) {
       const candidate = outflowOf(t);
-      // A transfer from an address that is not a contract cannot be a vault's: look no further.
-      if (candidate !== null && vaults.has(candidate.from)) {
+      // A transfer from an address that is not a contract cannot be a vault's: look no further. One a vault sends to itself leaves nothing.
+      if (candidate !== null && t.from !== t.to && vaults.has(candidate.from)) {
         found.push({ eventId: t.eventId, ledger: t.ledger, txHash: t.txHash, ledgerClosedAt: t.ledgerClosedAt, counterparty: t.to, candidate });
       }
     }

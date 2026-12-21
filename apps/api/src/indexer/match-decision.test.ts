@@ -86,6 +86,14 @@ describe("decideMatch", () => {
       expected: { outcome: "ignore", reason: "asset_not_held" },
     },
     { name: "ignores a transfer that moved nothing", transfer: { amount: 0n, muxedId: 7n }, expected: { outcome: "ignore", reason: "zero_amount" } },
+    // a vault sending to itself: nothing came in, with or without a mux id
+    { name: "ignores a vault sending to itself", transfer: { from: VAULT_A }, expected: { outcome: "ignore", reason: "self_transfer" } },
+    {
+      name: "ignores a vault sending to itself with a mux id of one of its customers",
+      transfer: { from: VAULT_A, muxedId: 7n },
+      expected: { outcome: "ignore", reason: "self_transfer" },
+    },
+    { name: "a vault sending to another vault is still a payment of the receiver", transfer: { from: VAULT_B, to: VAULT_A }, expected: unattributed(vaultA) },
     // rule 2: plain transfer
     { name: "a plain transfer into a vault is unattributed", transfer: {}, expected: unattributed(vaultA) },
     { name: "a mint into a vault, with no sender, is unattributed", transfer: { kind: "mint", from: null }, expected: unattributed(vaultA) },
