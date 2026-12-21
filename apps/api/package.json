@@ -44,6 +44,7 @@
     "start:api": "node dist/main.js",
     "start:indexer": "node dist/indexer.js",
     "start:worker": "node dist/worker.js",
+    "status": "node dist/cli/status.js",
     "webhook-receiver": "node dist/cli/webhook-receiver.js"
   }
 }
