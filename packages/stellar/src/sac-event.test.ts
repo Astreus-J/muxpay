@@ -176,6 +176,10 @@ describe("real testnet events", () => {
       const topics = event.topic.map((t) => scValToNative(xdr.ScVal.fromXdr(t, "base64")) as unknown);
       const value = scValToNative(xdr.ScVal.fromXdr(event.value, "base64")) as unknown;
       const name = topics[0];
+      if (name === "burn" || name === "clawback") {
+        expect(result.status, `${name} ${event.id}`).toBe("removal");
+        continue;
+      }
       if (name !== "transfer" && name !== "mint") {
         expect(result).toEqual({ status: "ignored", reason: "other_event_type" });
         continue;
@@ -218,10 +222,27 @@ describe("real testnet events", () => {
     for (const { event } of foreign) expect(parseSacEvent(event, SACS)).toEqual({ status: "ignored", reason: "unregistered_contract" });
   });
 
-  it("ignores burn and clawback of a registered SAC for now (I-09 will record them)", () => {
-    const others = realEvents.filter((e) => SACS.has(e.event.contractId) && (e.symbol === "burn" || e.symbol === "clawback"));
-    expect(others.length).toBeGreaterThanOrEqual(2);
-    for (const { event } of others) expect(parseSacEvent(event, SACS)).toEqual({ status: "ignored", reason: "other_event_type" });
+  it("reads the real burn and clawback events of a registered SAC as removals, with the exact amount and the address they took it from", () => {
+    const removals = realEvents.filter((e) => SACS.has(e.event.contractId) && (e.symbol === "burn" || e.symbol === "clawback"));
+    expect(removals.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(removals.map((e) => e.symbol))).toEqual(new Set(["burn", "clawback"]));
+    for (const { event, symbol } of removals) {
+      const result = parseSacEvent(event, SACS);
+      if (result.status !== "removal") throw new Error(`expected removal, got ${JSON.stringify(result)}`);
+      const [name, from, asset] = event.topic.map((t) => scValToNative(xdr.ScVal.fromXdr(t, "base64")) as unknown);
+      expect(name).toBe(symbol);
+      expect(result.removal).toEqual({
+        kind: symbol,
+        eventId: event.id,
+        ledger: event.ledger,
+        ledgerClosedAt: event.ledgerClosedAt,
+        txHash: event.txHash,
+        contractId: event.contractId,
+        asset,
+        from,
+        amount: BigInt(scValToNative(xdr.ScVal.fromXdr(event.value, "base64")) as bigint),
+      });
+    }
   });
 
   it("never throws and never mis-parses when every contract is treated as registered", () => {
@@ -236,6 +257,55 @@ describe("real testnet events", () => {
 
   it("is deterministic: the same event gives the same result", () => {
     for (const { event } of realEvents) expect(parseSacEvent(event, SACS)).toEqual(parseSacEvent(structuredClone(event), SACS));
+  });
+});
+
+describe("burn and clawback", () => {
+  const removal = (kind: "burn" | "clawback", over: Synthetic = {}) =>
+    synthetic({ topic: [sym(kind), addr(CA), xdr.ScVal.scvString("USDC:GISSUER")], value: i128(40n), ...over });
+
+  it.each(["burn", "clawback"] as const)("reads a synthetic %s", (kind) => {
+    expect(parseSacEvent(removal(kind), registry)).toEqual({
+      status: "removal",
+      removal: {
+        kind,
+        eventId: "0027091945033576448-0000000000",
+        ledger: 6307835,
+        ledgerClosedAt: "2026-12-18T11:00:00Z",
+        txHash: "ab".repeat(32),
+        contractId: SYNTHETIC_SAC,
+        asset: "USDC:GISSUER",
+        from: CA,
+        amount: 40n,
+      },
+    });
+  });
+
+  it.each(["burn", "clawback"] as const)("keeps the whole i128 of a %s", (kind) => {
+    const max = 2n ** 127n - 1n;
+    const result = parseSacEvent(removal(kind, { value: i128(max) }), registry);
+    expect(result).toMatchObject({ status: "removal", removal: { amount: max } });
+  });
+
+  it.each(["burn", "clawback"] as const)("reports a %s that is not the known shape instead of guessing", (kind) => {
+    const cases: [string, Synthetic, string][] = [
+      ["four topics", { topic: [sym(kind), addr(GA), addr(CA), xdr.ScVal.scvString("native")] }, "unexpected_topic_count"],
+      ["two topics", { topic: [sym(kind), addr(GA)] }, "unexpected_topic_count"],
+      ["a sender that is not an address", { topic: [sym(kind), xdr.ScVal.scvU32(1), xdr.ScVal.scvString("native")] }, "unexpected_topic_type"],
+      ["an asset that is not a string", { topic: [sym(kind), addr(GA), xdr.ScVal.scvU32(1)] }, "unexpected_topic_type"],
+      ["an empty asset", { topic: [sym(kind), addr(GA), xdr.ScVal.scvString("")] }, "unexpected_topic_type"],
+      ["a muxed value", { value: xdr.ScVal.scvMap([]) }, "unexpected_value_shape"],
+      ["a value that is not an i128", { value: xdr.ScVal.scvU64(xdr.Uint64.fromString("5")) }, "unexpected_value_shape"],
+      ["a negative amount", { value: i128(-1n) }, "negative_amount"],
+    ];
+    for (const [label, over, reason] of cases) expect(unrecognizedReason(parseSacEvent(removal(kind, over), registry)), label).toBe(reason);
+  });
+
+  it("ignores a burn of a contract that is not registered", () => {
+    expect(parseSacEvent(removal("burn", { contractId: StrKey.encodeContract(Buffer.alloc(32, 7)) }), registry)).toEqual({
+      status: "ignored",
+      reason: "unregistered_contract",
+    });
   });
 });
 
@@ -357,7 +427,7 @@ describe("shapes that are not understood are reported, never guessed", () => {
   });
 
   it("ignores other event names and non-contract events of a registered SAC", () => {
-    for (const name of ["burn", "clawback", "approve", "set_authorized", "TRANSFER", "transfer_from"]) {
+    for (const name of ["approve", "set_authorized", "TRANSFER", "BURN", "Clawback", "transfer_from"]) {
       expect(parseSacEvent(synthetic({ topic: [sym(name), addr(GA)] }), registry)).toEqual({ status: "ignored", reason: "other_event_type" });
     }
     expect(parseSacEvent(synthetic({ topic: [xdr.ScVal.scvString("transfer"), addr(GA), addr(CA), xdr.ScVal.scvString("native")] }), registry)).toEqual({
@@ -444,7 +514,7 @@ describe("malformed input never throws", () => {
       if (Math.random() < 0.5) copy.value = mutate(copy.value);
       else copy.topic[Math.floor(Math.random() * copy.topic.length)] = mutate(copy.topic[0] ?? "");
       const r = parseSacEvent(copy, () => true);
-      expect(["parsed", "ignored", "unrecognized"]).toContain(r.status);
+      expect(["parsed", "removal", "ignored", "unrecognized"]).toContain(r.status);
       if (r.status === "parsed") {
         expect(r.transfer.amount >= 0n).toBe(true);
         expect(r.transfer.to.length).toBe(56);

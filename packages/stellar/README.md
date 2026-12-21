@@ -62,7 +62,7 @@ The codec wraps the `StrKey` helpers of `@stellar/stellar-sdk` 17.3.0 and later.
 
 ## SAC event parser (S-03)
 
-Turns one RPC `getEvents` entry into a `NormalizedTransfer`, or says why it could not. Pure and synchronous: it never throws, whatever it is given.
+Turns one RPC `getEvents` entry into a `NormalizedTransfer` (or, for a `burn` and a `clawback`, a `NormalizedRemoval`), or says why it could not. Pure and synchronous: it never throws, whatever it is given.
 
 ```ts
 import { parseSacEvent } from "@muxpay/stellar";
@@ -70,17 +70,18 @@ import { parseSacEvent } from "@muxpay/stellar";
 const result = parseSacEvent(rpcEvent, registeredSacIds); // a Set of C... ids, or a predicate
 switch (result.status) {
   case "parsed": // result.transfer: { kind, eventId, ledger, contractId, asset, from, to, amount: bigint, muxedId: bigint | null, ... }
+  case "removal": // result.removal: { kind: "burn" | "clawback", eventId, ledger, contractId, asset, from, amount: bigint, ... }
   case "ignored": // result.reason: unregistered_contract | not_a_contract_event | other_event_type
   case "unrecognized": // result.reason and result.detail; store the raw event and count it, never guess
 }
 ```
 
 - **Only registered contracts are trusted.** Other contracts emit `transfer` events of other shapes; they are `ignored`.
-- **Accepted shapes** (a registered SAC, `type: "contract"`): `transfer` with 4 topics `[transfer, from, to, asset]` and `mint` with 3 topics `[mint, to, asset]`; the value is an `i128`, or a map with exactly `amount` (`i128`) and `to_muxed_id` (`u64`).
+- **Accepted shapes** (a registered SAC, `type: "contract"`): `transfer` with 4 topics `[transfer, from, to, asset]` and `mint` with 3 topics `[mint, to, asset]`; the value is an `i128`, or a map with exactly `amount` (`i128`) and `to_muxed_id` (`u64`). A `burn` (`[burn, from, asset]`) and a `clawback` (`[clawback, from, asset]`) have 3 topics and an `i128` only.
 - **Amounts** are `bigint`, exact for any i128 (tested at 2^127 - 1) and never negative. **Mux ids** are `bigint`; `0n` is a real id and differs from `null` (no mux id).
 - **`to`** is the underlying `C...` or `G...` address, never the `W...`. Rebuild the `W...` with `encodeWAddress(to, muxedId)` if you need it.
 - **Real SACs also emit `to_muxed_id` as text or bytes** (VF-47). MuxPay only allocates `u64` ids, so those events are `unrecognized` (`unsupported_muxed_id_type`). The parser does not turn them into a plain transfer, and does not fail the run.
-- `burn` and `clawback` of a registered SAC are `ignored` (`other_event_type`) until I-09.
+- `burn` and `clawback` of a registered SAC are `removal`s (I-09): the amount left the balance of `from` and nobody received it. Any other shape of them is `unrecognized`, as for a transfer. The event filters (`buildSacEventFilters`) request both names.
 - Results never contain the raw input.
 
 Fixtures in `fixtures/`: `sac-events-testnet.json` (50 real testnet events of every shape seen, captured with `scripts/spikes/s03-capture-events.mjs`) and `cap84-sac-transfer-event.json` (the E-01 transfer to a vault).

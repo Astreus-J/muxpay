@@ -42,6 +42,12 @@ export const listPaymentsQuerySchema = pageQuerySchema
     path: ["from"],
   });
 
+/** Like `amount`, for a figure that can be below zero: a vault that sent out more than the subledger saw come in. */
+const signedAmount = z
+  .string()
+  .regex(/^-?[0-9]+$/)
+  .describe("Amount in base units, as a decimal string; negative when more left than the subledger saw arrive.");
+
 export const balancesSchema = z.object({
   customerId: z.uuid(),
   balances: z.array(z.object({ assetId: z.uuid(), amount })).describe("One entry per asset the customer has been credited in, from the ledger postings."),
@@ -53,9 +59,12 @@ export const vaultBalancesSchema = z.object({
     .array(
       z.object({
         assetId: z.uuid(),
-        total: amount.describe("Everything the subledger says the vault holds in this asset: attributed plus unattributed."),
-        attributed: amount.describe("The part credited to customers."),
+        total: signedAmount.describe(
+          "What the subledger says the vault holds in this asset: attributed plus unattributed, minus what left it. Below zero when more left than the subledger saw arrive, for example funds that were there before the vault was registered.",
+        ),
+        attributed: amount.describe("The part credited to customers. What left the vault does not reduce it."),
         unattributed: amount.describe("The part that arrived without a known destination and waits for an owner."),
+        outflows: amount.describe("What left the vault with no customer behind it: sweeps, withdrawals, burns and clawbacks."),
       }),
     )
     .describe("One entry per asset the vault has received, from the ledger postings."),

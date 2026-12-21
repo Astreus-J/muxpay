@@ -1,7 +1,7 @@
 import { Address, xdr } from "@stellar/stellar-sdk";
 
 /**
- * Parser for Stellar Asset Contract (SAC) `transfer` and `mint` events as returned by RPC `getEvents`.
+ * Parser for Stellar Asset Contract (SAC) `transfer`, `mint`, `burn` and `clawback` events as returned by RPC `getEvents`.
  *
  * Misreading an event misattributes a payment (threat T-01), so the parser follows three rules:
  *  1. It only trusts contracts the caller registered. Other contracts also emit `transfer` events with
@@ -14,6 +14,12 @@ import { Address, xdr } from "@stellar/stellar-sdk";
  *   transfer: topics [Symbol "transfer", Address from, Address to, String asset]
  *   mint:     topics [Symbol "mint", Address to, String asset]
  *   value:    i128 amount, or Map { amount: i128, to_muxed_id: u64 }
+ *   burn:     topics [Symbol "burn", Address from, String asset]       (VF-06, VF-47)
+ *   clawback: topics [Symbol "clawback", Address from, String asset]   (VF-47)
+ *   value:    i128 amount only; a burn drops the muxed id (VF-06)
+ *
+ * `burn` and `clawback` take an amount out of the balance of `from` without naming a destination. They are reported
+ * as `removal`, apart from the transfers, because a removal has nobody that receives it (I-09).
  */
 
 /** One entry of the `events` array of an RPC `getEvents` response, in the RPC's own field names. */
@@ -53,6 +59,24 @@ export interface NormalizedTransfer {
   muxedId: bigint | null;
 }
 
+/** An amount taken out of the balance of `from` with no destination: a `burn`, or an issuer's `clawback` (I-09). */
+export interface NormalizedRemoval {
+  kind: "burn" | "clawback";
+  /** Unique and ordered; the idempotency key of everything derived from this event (VF-27). */
+  eventId: string;
+  ledger: number;
+  ledgerClosedAt: string;
+  txHash: string;
+  /** The SAC that emitted the event, as a `C...` strkey. */
+  contractId: string;
+  /** The asset as the SAC reports it: `native` or `CODE:ISSUER`. */
+  asset: string;
+  /** The `G...` or `C...` address whose balance went down. */
+  from: string;
+  /** In stroops, never negative. Exact for any i128. */
+  amount: bigint;
+}
+
 export type IgnoredReason = "unregistered_contract" | "not_a_contract_event" | "other_event_type";
 
 export type UnrecognizedReason =
@@ -68,6 +92,7 @@ export type UnrecognizedReason =
 
 export type SacEventResult =
   | { status: "parsed"; transfer: NormalizedTransfer }
+  | { status: "removal"; removal: NormalizedRemoval }
   | { status: "ignored"; reason: IgnoredReason }
   | { status: "unrecognized"; reason: UnrecognizedReason; detail: string };
 
@@ -109,6 +134,39 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+/** The fields every event shares, already checked by `parseSacEvent`. */
+interface EventHeader {
+  eventId: string;
+  ledger: number;
+  ledgerClosedAt: string;
+  txHash: string;
+  contractId: string;
+}
+
+/** `burn` and `clawback`: three topics (name, `from`, asset) and an i128. Like the other shapes, anything else is reported, never repaired. */
+function parseRemoval(kind: "burn" | "clawback", header: EventHeader, topic: unknown[], value: unknown): SacEventResult {
+  if (topic.length !== 3) return unrecognized("unexpected_topic_count", `A ${kind} has 3 topics, this one has ${topic.length}.`);
+  const fromValue = decodeScVal(topic[1]);
+  const assetValue = decodeScVal(topic[2]);
+  if (fromValue === undefined || assetValue === undefined) return unrecognized("malformed_xdr", `A topic of the ${kind} is not valid base64 XDR.`);
+  const from = addressOf(fromValue);
+  if (from === undefined)
+    return unrecognized(
+      fromValue.type === "scvAddress" ? "unsupported_address_type" : "unexpected_topic_type",
+      "The topic that names the address is not an account or contract address.",
+    );
+  if (assetValue.type !== "scvString") return unrecognized("unexpected_topic_type", "The asset topic is not a string.");
+  const asset = assetValue.str.toString();
+  if (asset.length === 0) return unrecognized("unexpected_topic_type", "The asset topic is empty.");
+
+  const data = decodeScVal(value);
+  if (data === undefined) return unrecognized("malformed_xdr", "The value is not valid base64 XDR.");
+  if (data.type !== "scvI128") return unrecognized("unexpected_value_shape", `The value of a ${kind} is ${data.type}; expected i128.`);
+  const amount = int128(data.i128.hi, data.i128.lo);
+  if (amount < 0n) return unrecognized("negative_amount", "The amount is negative.");
+  return { status: "removal", removal: { kind, ...header, asset, from, amount } };
+}
+
 /**
  * Parses one RPC event. `input` is typed as `unknown` on purpose: it comes from the network, so every field
  * is checked here and nothing is assumed.
@@ -133,6 +191,9 @@ export function parseSacEvent(input: unknown, registry: SacRegistry): SacEventRe
   if (first === undefined) return unrecognized("malformed_xdr", "The first topic is not valid base64 XDR.");
   if (first.type !== "scvSymbol") return { status: "ignored", reason: "other_event_type" };
   const name = first.sym.toString();
+  if (name === "burn" || name === "clawback") {
+    return parseRemoval(name, { eventId: id, ledger, ledgerClosedAt, txHash, contractId }, topic, value);
+  }
   if (name !== "transfer" && name !== "mint") return { status: "ignored", reason: "other_event_type" };
   const kind = name;
 

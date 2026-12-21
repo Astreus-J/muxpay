@@ -20,3 +20,6 @@ export async function customerBalance(db: BalanceDb, tenantId: string, customerI
 export async function unattributedBalance(db: BalanceDb, vaultId: string, assetId: string): Promise<bigint> {
   return -(await sumOf(db, { type: "unattributed", vaultId, assetId }));
 }
+
+/** What has left a vault with no customer behind it: sweeps, withdrawals, burns and clawbacks (I-09). Never negative. */
+export const vaultOutflows = (db: BalanceDb, vaultId: string, assetId: string): Promise<bigint> => sumOf(db, { type: "vault_outflows", vaultId, assetId });

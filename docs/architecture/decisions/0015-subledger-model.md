@@ -8,7 +8,7 @@ We must record payments and per-customer totals without confusing them with the 
 ## Decision
 A small double-entry journal: `accounts`, `journals`, `postings` (signed amounts, `SUM = 0` per journal enforced by a deferred constraint, rows immutable by trigger). Account types: `VAULT_HOLDINGS`, `CUSTOMER`, `UNATTRIBUTED`. A payment posts one journal. Corrections are new journals (`reversal`, `adjustment`). Payment status: `confirmed`, `unattributed`, `reversed`. A confirmed payment is final at ledger close (A-01); there is no `pending` status unless E-03 invalidates A-01.
 
-Reconciliation compares `VAULT_HOLDINGS` with the on-chain vault balance, adjusted for known outflows, and reports `matched` or a delta together with the indexed ledger.
+Reconciliation compares `VAULT_HOLDINGS` with the on-chain vault balance and reports `matched` or a delta together with the indexed ledger. Known outflows are already in `VAULT_HOLDINGS` (I-09): a fourth account type, `VAULT_OUTFLOWS`, is the other side of a vault movement (a `withdraw`, a `sweep`, a burn or a clawback), so the holdings fall and no customer's balance does. A movement posts one journal of kind `movement`.
 
 ## Alternatives considered
 - **Single `payments` table with a running balance column**: simple, but mutable balances invite lost updates and cannot prove history.

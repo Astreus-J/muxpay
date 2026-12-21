@@ -1475,7 +1475,7 @@
     },
     "/v1/vaults/{id}/balances": {
       "get": {
-        "description": "One entry per asset the vault has received. `total` is what the subledger says the vault holds; `unattributed` is the part that arrived without a known destination and waits for an owner; `attributed` is the rest. An unknown or another tenant's vault answers 404 not_found.",
+        "description": "One entry per asset the vault has received. `total` is what the subledger says the vault holds, after what left it; `unattributed` is the part that arrived without a known destination and waits for an owner; `attributed` is what customers were credited; `outflows` is what left the vault with no customer behind it (sweeps, withdrawals, burns and clawbacks), so `total = attributed + unattributed - outflows`. An unknown or another tenant's vault answers 404 not_found.",
         "operationId": "getVaultBalances",
         "parameters": [
           {
@@ -4222,25 +4222,31 @@
                 },
                 "total": {
                   "type": "string",
-                  "pattern": "^[0-9]+$",
-                  "description": "Everything the subledger says the vault holds in this asset: attributed plus unattributed."
+                  "pattern": "^-?[0-9]+$",
+                  "description": "What the subledger says the vault holds in this asset: attributed plus unattributed, minus what left it. Below zero when more left than the subledger saw arrive, for example funds that were there before the vault was registered."
                 },
                 "attributed": {
                   "type": "string",
                   "pattern": "^[0-9]+$",
-                  "description": "The part credited to customers."
+                  "description": "The part credited to customers. What left the vault does not reduce it."
                 },
                 "unattributed": {
                   "type": "string",
                   "pattern": "^[0-9]+$",
                   "description": "The part that arrived without a known destination and waits for an owner."
+                },
+                "outflows": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$",
+                  "description": "What left the vault with no customer behind it: sweeps, withdrawals, burns and clawbacks."
                 }
               },
               "required": [
                 "assetId",
                 "total",
                 "attributed",
-                "unattributed"
+                "unattributed",
+                "outflows"
               ]
             },
             "description": "One entry per asset the vault has received, from the ledger postings."

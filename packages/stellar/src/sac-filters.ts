@@ -7,9 +7,9 @@ import type { EventFilter } from "./rpc-client.js";
  * One `getEvents` call takes at most 5 filters of at most 5 contract ids each (VF-29). A filter lists several topic
  * patterns and matches an event that fits any of them (measured on the public testnet RPC, VF-49: one filter with
  * both patterns returned exactly the events of two filters with one pattern each). So one filter per group of five
- * contracts, with a `transfer` pattern and a `mint` pattern, covers 25 SACs in a single call.
+ * contracts, with a pattern for each of `transfer`, `mint`, `burn` and `clawback`, covers 25 SACs in a single call.
  *
- * The patterns end in `**` on purpose. A SAC `transfer` has 4 topics and a `mint` has 3, but matching "at least" the
+ * The patterns end in `**` on purpose. A SAC `transfer` has 4 topics and a `mint`, a `burn` and a `clawback` have 3, but matching "at least" the
  * leading ones lets an event of an unexpected shape reach the parser, which reports it as `unrecognized`. An exact
  * count would hide it at the node.
  */
@@ -36,10 +36,15 @@ export class SacFilterError extends Error {
 
 const symbol = (name: string): string => xdr.ScVal.scvSymbol(name).toXDR("base64");
 
-/** `["transfer", from, to, asset...]` and `["mint", to, asset...]`, as base64 `ScVal` segments and wildcards. */
+/**
+ * `["transfer", from, to, asset...]`, `["mint", to, asset...]`, `["burn", from, asset...]` and `["clawback", from, asset...]`,
+ * as base64 `ScVal` segments and wildcards. A burn and a clawback take from a vault what a transfer out would (I-09).
+ */
 const TOPIC_PATTERNS: readonly (readonly string[])[] = [
   [symbol("transfer"), "*", "*", "**"],
   [symbol("mint"), "*", "**"],
+  [symbol("burn"), "*", "**"],
+  [symbol("clawback"), "*", "**"],
 ];
 
 /**

@@ -200,6 +200,7 @@ describe.skipIf(!shouldRunDatabaseTests)("the payment matcher", { tags: ["integr
         transfers: 6,
         confirmed: 1,
         unattributed: 2,
+        movements: 0,
         ignored: { not_a_vault: 2, asset_not_held: 1 },
         webhookEvents: 3,
         webhookDeliveries: 0,

@@ -89,6 +89,8 @@ describe("the loop over HTTP with real node responses", () => {
         topics: [
           ["AAAADwAAAAh0cmFuc2Zlcg==", "*", "*", "**"],
           ["AAAADwAAAARtaW50", "*", "**"],
+          ["AAAADwAAAARidXJu", "*", "**"],
+          ["AAAADwAAAAhjbGF3YmFjaw==", "*", "**"],
         ],
       },
     ]);

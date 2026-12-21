@@ -79,25 +79,33 @@ export class PaymentsService {
 
   /**
    * What a vault holds per asset according to the subledger, split into what is credited to customers and what is
-   * still unattributed. Money that arrived without a known destination is part of the total (it is in the vault) and is
+   * still unattributed, and what has left it (I-09). Money that arrived without a known destination is part of the total (it is in the vault) and is
    * never left out. The chain balance is the truth; reconciliation (P-04) compares the two.
    */
   async vaultBalances(context: TenantContext, vaultId: string): Promise<VaultBalancesView> {
     const db = this.db.forTenant(context);
     if ((await db.vault.findUnique({ where: { id: vaultId }, select: { id: true } })) === null) throw notFound("Vault");
-    const sumsOf = async (type: "vault_holdings" | "unattributed"): Promise<Map<string, bigint>> => {
+    const sumsOf = async (type: "vault_holdings" | "unattributed" | "vault_outflows"): Promise<Map<string, bigint>> => {
       const rows = await db.posting.groupBy({ by: ["assetId"], where: { account: { type, vaultId } }, _sum: { amount: true } });
       return new Map(rows.map((row) => [row.assetId, row._sum.amount === null ? 0n : toAmount(row._sum.amount)]));
     };
-    const [holdings, unattributed] = [await sumsOf("vault_holdings"), await sumsOf("unattributed")];
-    const assets = [...new Set([...holdings.keys(), ...unattributed.keys()])].sort();
+    const [holdings, unattributed, outflows] = [await sumsOf("vault_holdings"), await sumsOf("unattributed"), await sumsOf("vault_outflows")];
+    const assets = [...new Set([...holdings.keys(), ...unattributed.keys(), ...outflows.keys()])].sort();
     return {
       vaultId,
       assets: assets.map((assetId) => {
         const total = holdings.get(assetId) ?? 0n;
         // The unattributed account is a credit, stored negative, like a customer's.
         const waiting = -(unattributed.get(assetId) ?? 0n);
-        return { assetId, total: total.toString(), attributed: (total - waiting).toString(), unattributed: waiting.toString() };
+        // What left the vault (I-09) lowers the total and not what customers were credited: they are the same people.
+        const left = outflows.get(assetId) ?? 0n;
+        return {
+          assetId,
+          total: total.toString(),
+          attributed: (total + left - waiting).toString(),
+          unattributed: waiting.toString(),
+          outflows: left.toString(),
+        };
       }),
     };
   }

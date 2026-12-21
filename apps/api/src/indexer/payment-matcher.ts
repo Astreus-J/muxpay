@@ -1,10 +1,21 @@
-import { parseSacEvent, type NormalizedTransfer } from "@muxpay/stellar";
+import { parseSacEvent, type NormalizedRemoval, type NormalizedTransfer } from "@muxpay/stellar";
 import type { Prisma } from "../generated/prisma/client.js";
 import { postPayment } from "../ledger/payment-posting.js";
 import { enqueuePaymentEvents, type OutboxResult, type PaymentToAnnounce } from "../webhooks/outbox.js";
 import type { IndexerLogger } from "./indexer-loop.js";
-import { decideMatch, destinationKey, type IgnoreReason, type MatchDestination, type MatchVault } from "./match-decision.js";
+import {
+  decideMatch,
+  decideMovement,
+  destinationKey,
+  outflowOf,
+  removalOf,
+  type IgnoreReason,
+  type MatchDestination,
+  type MatchVault,
+  type MovementCandidate,
+} from "./match-decision.js";
 import type { NewEvents, NewEventsHandler } from "./new-events-handler.js";
+import { writeMovements, type PendingMovement } from "./vault-movement-writer.js";
 
 export interface PaymentMatcherOptions {
   network: "testnet" | "mainnet";
@@ -37,6 +48,10 @@ interface PendingPayment {
  * deliveries to the subscribed endpoints are written in the same transaction (`enqueuePaymentEvents`), so a committed
  * payment always has its notification queued and a rolled-back page has none.
  *
+ * What leaves a vault is booked here too (I-09): a transfer the vault sends (a `withdraw` or a `sweep`), a `burn` and a
+ * `clawback` of its balance become a vault movement with a journal that lowers the vault's holdings and credits no
+ * customer. A clawback is also logged at `warn`: it is the issuer acting on a balance, and someone should know.
+ *
  * What it does not do, with their own issues: the status transitions (P-03), and the delivery itself (W-05).
  */
 export class PaymentMatcher implements NewEventsHandler {
@@ -45,10 +60,12 @@ export class PaymentMatcher implements NewEventsHandler {
   async handle(tx: Prisma.TransactionClient, batch: NewEvents): Promise<void> {
     const registry = new Set(batch.page.contractIds);
     const transfers: NormalizedTransfer[] = [];
+    const removals: NormalizedRemoval[] = [];
     const unrecognized = new Map<string, string[]>();
     for (const event of batch.events) {
       const parsed = parseSacEvent(event, registry);
       if (parsed.status === "parsed") transfers.push(parsed.transfer);
+      else if (parsed.status === "removal") removals.push(parsed.removal);
       // An unregistered contract or another event type is not ours. A registered SAC's event we cannot read is a
       // possible lost payment: it stays in raw events, and it is reported here so that someone looks (VF-47).
       else if (parsed.status === "unrecognized") unrecognized.set(parsed.reason, [...(unrecognized.get(parsed.reason) ?? []), event.id]);
@@ -59,9 +76,9 @@ export class PaymentMatcher implements NewEventsHandler {
         "unrecognized event of a registered SAC; stored raw, no payment",
       );
     }
-    if (transfers.length === 0) return;
+    if (transfers.length === 0 && removals.length === 0) return;
 
-    const vaults = await this.loadVaults(tx, transfers);
+    const vaults = await this.loadVaults(tx, [...transfers.flatMap((t) => [t.to, t.from]), ...removals.map((r) => r.from)]);
     const destinations = await this.loadDestinations(tx, transfers, vaults);
 
     const pending: PendingPayment[] = [];
@@ -73,12 +90,14 @@ export class PaymentMatcher implements NewEventsHandler {
     }
 
     const outbox = pending.length > 0 ? await this.writePayments(tx, pending) : { events: 0, deliveries: 0 };
+    const movements = await this.writeVaultMovements(tx, this.movementsOf(transfers, removals, vaults, ignored));
     this.options.logger.info(
       {
         events: batch.events.length,
         transfers: transfers.length,
         confirmed: pending.filter((p) => p.status === "confirmed").length,
         unattributed: pending.filter((p) => p.status === "unattributed").length,
+        movements: movements.length,
         ignored: Object.fromEntries(ignored),
         webhookEvents: outbox.events,
         webhookDeliveries: outbox.deliveries,
@@ -88,10 +107,70 @@ export class PaymentMatcher implements NewEventsHandler {
     );
   }
 
-  /** Vaults that are the destination of a transfer of this page, keyed by contract id. */
-  private async loadVaults(tx: Prisma.TransactionClient, transfers: NormalizedTransfer[]): Promise<Map<string, MatchVault>> {
-    // Only a contract can be a vault; most destinations on a busy network are accounts (`G...`).
-    const contractIds = [...new Set(transfers.map((t) => t.to).filter((to) => to.startsWith("C")))];
+  /** What the page takes out of an address, in the node's order: the transfers it sends and the burns and clawbacks of its balance. */
+  private movementsOf(
+    transfers: NormalizedTransfer[],
+    removals: NormalizedRemoval[],
+    vaults: ReadonlyMap<string, MatchVault>,
+    ignored: Map<IgnoreReason, number>,
+  ): PendingMovement[] {
+    const found: { eventId: string; ledger: number; txHash: string; ledgerClosedAt: string; counterparty: string | null; candidate: MovementCandidate }[] = [];
+    for (const t of transfers) {
+      const candidate = outflowOf(t);
+      // A transfer from an address that is not a contract cannot be a vault's: look no further. One a vault sends to itself leaves nothing.
+      if (candidate !== null && t.from !== t.to && vaults.has(candidate.from)) {
+        found.push({ eventId: t.eventId, ledger: t.ledger, txHash: t.txHash, ledgerClosedAt: t.ledgerClosedAt, counterparty: t.to, candidate });
+      }
+    }
+    for (const r of removals) {
+      found.push({ eventId: r.eventId, ledger: r.ledger, txHash: r.txHash, ledgerClosedAt: r.ledgerClosedAt, counterparty: null, candidate: removalOf(r) });
+    }
+    found.sort((a, b) => (a.eventId < b.eventId ? -1 : a.eventId > b.eventId ? 1 : 0));
+    const pending: PendingMovement[] = [];
+    for (const { candidate, counterparty, ...event } of found) {
+      const decision = decideMovement(candidate, vaults);
+      if (decision.outcome === "ignore") {
+        // An outflow is counted under the same reasons as an inflow, but only when it is a vault's: a transfer of a wallet is not ours to count.
+        if (vaults.has(candidate.from)) ignored.set(decision.reason, (ignored.get(decision.reason) ?? 0) + 1);
+        continue;
+      }
+      pending.push({
+        ...event,
+        kind: candidate.kind,
+        amount: candidate.amount,
+        counterparty,
+        tenantId: decision.tenantId,
+        vaultId: decision.vaultId,
+        assetId: decision.assetId,
+      });
+    }
+    return pending;
+  }
+
+  private async writeVaultMovements(tx: Prisma.TransactionClient, pending: PendingMovement[]): Promise<PendingMovement[]> {
+    if (pending.length === 0) return [];
+    const written = await writeMovements(tx, this.options.network, pending);
+    for (const { movement, movementId } of written) {
+      if (movement.kind !== "clawback") continue;
+      this.options.logger.warn(
+        {
+          movementId,
+          vaultId: movement.vaultId,
+          assetId: movement.assetId,
+          amount: movement.amount.toString(),
+          eventId: movement.eventId,
+          ledger: movement.ledger,
+        },
+        "clawback of a vault's balance recorded; the issuer took funds out of the vault",
+      );
+    }
+    return written.map((w) => w.movement);
+  }
+
+  /** Vaults among the given addresses (a transfer's destination or sender, an address a burn or a clawback hit), keyed by contract id. */
+  private async loadVaults(tx: Prisma.TransactionClient, addresses: (string | null)[]): Promise<Map<string, MatchVault>> {
+    // Only a contract can be a vault; most addresses on a busy network are accounts (`G...`).
+    const contractIds = [...new Set(addresses.filter((a): a is string => a !== null && a.startsWith("C")))];
     if (contractIds.length === 0) return new Map();
     const rows = await tx.vault.findMany({
       where: { network: this.options.network, status: "verified", contractId: { in: contractIds } },
