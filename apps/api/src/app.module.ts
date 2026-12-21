@@ -10,6 +10,7 @@ import { IndexerModule } from "./indexer/indexer.module.js";
 import { IdempotencyModule } from "./idempotency/idempotency.module.js";
 import { InfrastructureModule } from "./infrastructure/infrastructure.module.js";
 import { PaymentsModule } from "./payments/payments.module.js";
+import { ReconciliationModule } from "./reconciliation/reconciliation.module.js";
 import { RegistryModule } from "./registry/registry.module.js";
 import { WebhookDeliveryModule } from "./webhooks/delivery/delivery.module.js";
 import { WebhooksModule } from "./webhooks/webhooks.module.js";
@@ -27,6 +28,7 @@ import { WebhooksModule } from "./webhooks/webhooks.module.js";
     CustomersModule,
     DestinationsModule,
     PaymentsModule,
+    ReconciliationModule,
     RegistryModule,
     WebhooksModule,
   ],

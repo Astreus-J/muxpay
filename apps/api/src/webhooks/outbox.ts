@@ -2,9 +2,12 @@ import { randomBytes } from "node:crypto";
 import {
   PaymentConfirmedEventSchema,
   PaymentUnattributedEventSchema,
+  ReconciliationMismatchEventSchema,
   WEBHOOK_API_VERSION,
   type PaymentConfirmedEvent,
   type PaymentUnattributedEvent,
+  type ReconciliationMismatchData,
+  type ReconciliationMismatchEvent,
 } from "@muxpay/shared";
 import type { Prisma } from "../generated/prisma/client.js";
 
@@ -156,7 +159,15 @@ export async function enqueuePaymentEvents(
   }
   if (created.length === 0) return { events: 0, deliveries: 0 };
 
-  // The fan-out query: the active endpoints of the tenants of the new events. One read for the whole page.
+  return { events: created.length, deliveries: await fanOut(tx, created, batch) };
+}
+
+/**
+ * One delivery per active endpoint of the event's tenant that is subscribed to its type, at this moment. One read of the
+ * endpoints for all the events. No `skipDuplicates`: either every row goes in or the insert fails and takes the
+ * transaction with it. Returns how many deliveries it wrote.
+ */
+async function fanOut(tx: Prisma.TransactionClient, created: readonly { id: string; tenantId: string; type: string }[], batch: number): Promise<number> {
   const endpoints = await tx.webhookEndpoint.findMany({
     where: { tenantId: { in: [...new Set(created.map((event) => event.tenantId))] }, status: "active" },
     select: { id: true, tenantId: true, events: true },
@@ -167,9 +178,53 @@ export async function enqueuePaymentEvents(
       .filter((endpoint) => endpoint.tenantId === event.tenantId && endpoint.events.includes(event.type))
       .map((endpoint) => ({ tenantId: event.tenantId, eventId: event.id, endpointId: endpoint.id })),
   );
-  // No `skipDuplicates` here: either every row goes in or the insert fails and takes the transaction with it.
   for (let from = 0; from < deliveries.length; from += batch) {
     await tx.webhookDelivery.createMany({ data: deliveries.slice(from, from + batch) });
   }
-  return { events: created.length, deliveries: deliveries.length };
+  return deliveries.length;
+}
+
+/**
+ * The key a reconciliation mismatch is deduplicated on: the same vault, asset, chain ledger and difference is one event,
+ * so asking twice for the same ledger does not announce it twice.
+ */
+export function mismatchDedupeKeyOf(data: Pick<ReconciliationMismatchData, "vaultId" | "assetId" | "chainLedger" | "difference">): string {
+  return `reconciliation.mismatch:${data.vaultId}:${data.assetId}:${data.chainLedger}:${data.difference}`;
+}
+
+/** The envelope of a mismatch, checked against the published contract before it is stored. */
+export function buildMismatchEvent(data: ReconciliationMismatchData, id: string, createdAt: Date): ReconciliationMismatchEvent {
+  const parsed = ReconciliationMismatchEventSchema.safeParse({
+    id,
+    type: "reconciliation.mismatch",
+    api_version: WEBHOOK_API_VERSION,
+    created_at: createdAt.toISOString(),
+    data,
+  });
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ");
+    throw new Error(`reconciliation mismatch of vault ${data.vaultId} cannot be announced, its event does not match the webhook contract: ${problems}`);
+  }
+  return parsed.data;
+}
+
+/**
+ * Queues `reconciliation.mismatch` for a tenant, in the caller's transaction. Returns `events: 0` when this vault, asset,
+ * ledger and difference were announced before.
+ */
+export async function enqueueReconciliationMismatch(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  data: ReconciliationMismatchData,
+  options: OutboxOptions = {},
+): Promise<OutboxResult> {
+  const now = (options.now ?? (() => new Date()))();
+  const event = buildMismatchEvent(data, (options.newEventId ?? newWebhookEventId)(now), now);
+  const created = await tx.webhookEvent.createManyAndReturn({
+    data: [{ id: event.id, tenantId, type: event.type, paymentId: null, dedupeKey: mismatchDedupeKeyOf(data), payload: event, createdAt: now }],
+    skipDuplicates: true,
+    select: { id: true, tenantId: true, type: true },
+  });
+  if (created.length === 0) return { events: 0, deliveries: 0 };
+  return { events: created.length, deliveries: await fanOut(tx, created, options.rowsPerInsert ?? ROWS_PER_INSERT) };
 }

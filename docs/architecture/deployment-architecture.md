@@ -46,6 +46,7 @@ Every process validates its environment at start with `apps/api/src/common/confi
 | `INDEXER_STALE_AFTER_SECONDS` | no | `120` | a cursor that has not moved for this long is `degraded`, whatever the last lag was |
 | `METRICS_PORT` | no | unset (no listener) | port of the internal `/internal/metrics` listener, 1 to 65535, different from `PORT` |
 | `METRICS_HOST` | no | `127.0.0.1` | interface of that listener; widen it only on a private network |
+| `RECONCILIATION_TOLERANCE_LEDGERS` | no | `5` | 0 to 1000; a difference while the indexer is at most this many ledgers behind the chain is `in_flight`, not a mismatch |
 | `MUXPAY_VAULT_WASM_HASHES` | no | empty | comma-separated 64-character lowercase hex hashes, allow-list for vault registration |
 | `ALLOW_UNVERIFIED_VAULTS` | no | `false` | `true`/`false`; development only, refused in production |
 | `WEBHOOK_ALLOW_PRIVATE_TARGETS` | no | `false` | `true`/`false`; development only, refused in production |

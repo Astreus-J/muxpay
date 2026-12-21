@@ -61,6 +61,8 @@ const schema = z.object({
   METRICS_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   /** Interface of the metrics listener. Loopback by default; widen it only on a private network. */
   METRICS_HOST: z.string().min(1).default("127.0.0.1"),
+  /** Reconciliation: a difference while the indexer is behind the chain by at most this many ledgers is `in_flight`, not a mismatch (P-04). */
+  RECONCILIATION_TOLERANCE_LEDGERS: z.coerce.number().int().min(0).max(1000).default(5),
   /** Allow-list of vault Wasm hashes for vault registration. */
   MUXPAY_VAULT_WASM_HASHES: list.pipe(z.array(z.string().regex(WASM_HASH))).default([]),
   /** Development only: register vaults whose Wasm hash is not in the allow-list. */

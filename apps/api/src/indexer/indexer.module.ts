@@ -1,7 +1,8 @@
 import { Module } from "@nestjs/common";
-import { RpcClient, type RpcLogger } from "@muxpay/stellar";
+import { RpcClient } from "@muxpay/stellar";
 import type { Logger } from "pino";
 import type { AppConfig } from "../common/config.js";
+import { rpcLogger } from "../common/rpc-logger.js";
 import { APP_CONFIG, LOGGER } from "../common/tokens.js";
 import { IndexerService } from "./indexer.service.js";
 import type { NewEventsHandler } from "./new-events-handler.js";
@@ -10,13 +11,6 @@ import { PostgresPageSink } from "./postgres-page-sink.js";
 import { PrismaAssetRegistry } from "./prisma-asset-registry.js";
 import { PrismaService } from "../database/prisma.service.js";
 import { ASSET_REGISTRY, EVENT_SOURCE, NEW_EVENTS_HANDLER, PAGE_SINK } from "./tokens.js";
-
-const rpcLogger = (logger: Logger): RpcLogger => ({
-  debug: (message, fields) => logger.debug(fields ?? {}, message),
-  info: (message, fields) => logger.info(fields ?? {}, message),
-  warn: (message, fields) => logger.warn(fields ?? {}, message),
-  error: (message, fields) => logger.error(fields ?? {}, message),
-});
 
 /** The indexer: node client, SAC registry, processing step and the loop that ties them. */
 @Module({

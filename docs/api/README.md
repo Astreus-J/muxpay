@@ -26,7 +26,7 @@ Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids 
 | GET | `/v1/webhook-endpoints` | List | P0 |
 | DELETE | `/v1/webhook-endpoints/{id}` | Disable (idempotent; the row stays for the delivery log) | P0 |
 | GET | `/v1/webhook-deliveries` | Delivery log with attempts; filters `endpointId`, `status`; cursor pagination | P1 (done) |
-| POST | `/v1/reconciliations` | Run reconciliation `{ vaultId, assetId }` | P1 |
+| POST | `/v1/reconciliations` | Run reconciliation `{ vaultId, assetId }` → `{ status, onChainBalance, subledgerBalance, difference, indexedLedger, chainLedger, lagLedgers, causes, … }` (Idempotency-Key, strict rate limit). See *Reconciliation* below | P1 (done) |
 | GET | `/v1/api-keys`, POST, DELETE | Key management | P1 |
 | GET | `/health/live`, `/health/ready` | Probes (unversioned); readiness also reports the indexer's lag, informationally | P0 |
 
@@ -73,6 +73,31 @@ A tenant registers what it wants followed in three steps: the asset, the vault, 
 
 `network` must be the network this deployment is configured for (`STELLAR_NETWORK`), otherwise `400 validation_failed`. The three `POST`s need the `admin` scope on top of `write`, and the two that read the chain also take the strict rate limit: a registration can be turned into node traffic, and it decides what the indexer follows and so whose books a transfer lands on. They honour `Idempotency-Key`; a replay answers with the stored response and does not ask the node again.
 
+## Reconciliation
+
+`POST /v1/reconciliations` `{ vaultId, assetId }` compares what the vault holds of the asset **on chain** with the subledger's `VAULT_HOLDINGS` for that vault and asset (ADR-0015), and answers `200` with:
+
+| Field | Meaning |
+|---|---|
+| `status` | `matched`, `mismatch`, or `in_flight` |
+| `onChainBalance`, `subledgerBalance`, `difference` | base units as strings; `difference = onChainBalance - subledgerBalance`, above zero when the chain holds more than the books |
+| `indexedLedger`, `chainLedger`, `lagLedgers` | the ledger the indexer had scanned up to when the books were read, the ledger the chain was read at, and how far the chain is ahead (never negative) |
+| `causes` | candidates, not proofs: `unindexed_ledger`, `unattributed`, `clawback`; empty when matched or when nothing explains it |
+| `unattributedBalance`, `outflows` | the part of the books no customer owns, and what has left the vault with no customer behind it |
+| `webhookQueued` | whether this run queued `reconciliation.mismatch` |
+
+**Which ledger.** The books are read first, in one snapshot together with the ledger the indexer had reached; the chain is read after, at the node's latest ledger (a past ledger cannot be asked for). So the chain can only be ahead of the books, never behind, and both ledgers are in the answer. A chain balance is the SAC's `Balance` entry of the vault; no entry is a balance of zero.
+
+**Tolerance for in-flight ledgers.** While the indexer is behind the chain by at most `RECONCILIATION_TOLERANCE_LEDGERS` (default 5, about 25 s) a difference is `in_flight`: it may be ledgers not applied yet, ask again in a few seconds. It queues no webhook. Two things make a difference a `mismatch` whatever the lag: a stream with a gap, and being further behind than the tolerance. A balance that matches is `matched` whatever the lag.
+
+**Causes** (candidates read from facts the system holds):
+
+- `unindexed_ledger`: the indexer is behind the chain, or its stream has a gap, or ledgers were given up with `accept-gap` after the vault was registered;
+- `unattributed`: the chain holds more than the books, so money arrived that was never booked (before the vault was registered, or while the asset was switched off);
+- `clawback`: the chain holds less than the books and the balance entry says the issuer can claw it back without a transfer the vault signs.
+
+A `mismatch` queues one `reconciliation.mismatch` event for the tenant's active endpoints subscribed to it, once per vault, asset, chain ledger and difference: asking again for the same ledger does not announce it again. Nothing else is stored. Each run asks the node, so it counts against the strict rate limit, and an `Idempotency-Key` replay answers with the stored result without asking again. `404` for a vault that is not the caller's or an unknown asset, `422 asset_not_supported` for an asset the vault does not hold, `503` when the node cannot be reached.
+
 ## Webhook events (MVP)
 
 | Type | When |
@@ -80,7 +105,7 @@ A tenant registers what it wants followed in three steps: the asset, the vault, 
 | `payment.confirmed` | Payment attributed to a customer |
 | `payment.unattributed` | Transfer into a vault with no known id |
 | `payment.reversed` | (P2) |
-| `reconciliation.mismatch` | (P1) |
+| `reconciliation.mismatch` | A reconciliation found a difference (P-04); `data` is `{ vaultId, assetId, onChainBalance, subledgerBalance, difference, indexedLedger, chainLedger, causes }` |
 
 Envelope: `{ "id": "evt_…", "type": "payment.confirmed", "api_version": "v1", "created_at": "…", "data": { <payment object> } }`. See [webhook-security](../security/webhook-security.md) and ADR-0012. The Zod schemas, fixtures and `parseWebhookEvent` helper are in [`@muxpay/shared`](../../packages/shared/README.md); unknown event types are rejected, and new fields are additive within `api_version: "v1"`.
 
