@@ -28,7 +28,7 @@ apps/api/src/
   ledger/        accounts, journals, postings (write API is internal, called by indexer)
   indexer/       poller, matcher, checkpointing
   webhooks/      endpoints, outbox, signing, dispatcher, delivery log
-  reconciliation/ (P1)
+  reconciliation/ vault balance on chain versus the subledger, lag-aware (P-04)
   audit/         (P1)
   health/
 ```

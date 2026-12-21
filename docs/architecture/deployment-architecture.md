@@ -42,6 +42,7 @@ Every process validates its environment at start with `apps/api/src/common/confi
 | `INDEXER_START_LEDGER` | no | | positive integer |
 | `INDEXER_POLL_INTERVAL_MS` | no | `2000` | at least 100 |
 | `INDEXER_PAGE_LIMIT` | no | `1000` | 1 to 10,000, the RPC `getEvents` limit (VF-15) |
+| `RECONCILIATION_TOLERANCE_LEDGERS` | no | `5` | 0 to 1000; a difference while the indexer is at most this many ledgers behind the chain is `in_flight`, not a mismatch |
 | `MUXPAY_VAULT_WASM_HASHES` | no | empty | comma-separated 64-character lowercase hex hashes, allow-list for vault registration |
 | `ALLOW_UNVERIFIED_VAULTS` | no | `false` | `true`/`false`; development only, refused in production |
 | `WEBHOOK_ALLOW_PRIVATE_TARGETS` | no | `false` | `true`/`false`; development only, refused in production |
