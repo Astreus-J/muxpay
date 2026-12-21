@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "./auth/auth.module.js";
 import { CommonModule } from "./common/common.module.js";
+import { CorrectionsModule } from "./corrections/corrections.module.js";
 import { CustomersModule } from "./customers/customers.module.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { DestinationsModule } from "./destinations/destinations.module.js";
@@ -24,6 +25,7 @@ import { WebhooksModule } from "./webhooks/webhooks.module.js";
     IdempotencyModule,
     HealthModule,
     MetricsModule,
+    CorrectionsModule,
     CustomersModule,
     DestinationsModule,
     PaymentsModule,

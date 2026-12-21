@@ -1,7 +1,14 @@
 import type { Prisma } from "../generated/prisma/client.js";
 
 /** What is audited, as `<resource>.<verb>`. A new kind of action is added here, so the trail has a closed vocabulary. */
-export const AUDIT_ACTIONS = ["api_key.created", "api_key.revoked", "webhook_endpoint.created", "webhook_endpoint.disabled"] as const;
+export const AUDIT_ACTIONS = [
+  "api_key.created",
+  "api_key.revoked",
+  "webhook_endpoint.created",
+  "webhook_endpoint.disabled",
+  "payment.reversed",
+  "ledger.adjusted",
+] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export type AuditDetails = Record<string, Prisma.InputJsonValue | null>;

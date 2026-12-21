@@ -10,6 +10,7 @@ import { configureApp } from "../bootstrap.js";
 import { createLogger } from "../common/logging.js";
 import { testConfig } from "../common/test-config.js";
 import { APP_CONFIG, LOGGER, PG_POOL, REDIS_CLIENT } from "../common/tokens.js";
+import { RATE_LIMIT_STORE } from "../rate-limit/rate-limit.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 
 const PEPPER = "http-test-pepper-0123456789abcdef0123";
@@ -44,6 +45,9 @@ export async function createTestApp(databaseUrl: string, prisma: PrismaClient): 
     .useValue({ query: vi.fn().mockResolvedValue({}), end: vi.fn() })
     .overrideProvider(REDIS_CLIENT)
     .useValue({ ping: vi.fn().mockResolvedValue("PONG"), quit: vi.fn() })
+    // Redis is not running here, and the strict limit (admin routes) refuses requests when it cannot count: every request counts as the first.
+    .overrideProvider(RATE_LIMIT_STORE)
+    .useValue({ hit: (_bucket: string, windowMs: number) => Promise.resolve({ count: 1, resetMs: windowMs }) })
     .compile();
   const app = moduleRef.createNestApplication();
   configureApp(app);

@@ -7,7 +7,7 @@ import type { Payment, Prisma } from "../generated/prisma/client.js";
 import { toAmount } from "../ledger/amounts.js";
 import type { BalancesView, ListPaymentsQuery, PaymentView, VaultBalancesView } from "./payment.dto.js";
 
-const present = (row: Payment): PaymentView => ({
+export const presentPayment = (row: Payment): PaymentView => ({
   id: row.id,
   status: row.status,
   customerId: row.customerId,
@@ -49,13 +49,13 @@ export class PaymentsService {
       orderBy: { id: "asc" },
       take: query.limit + 1,
     });
-    return toPage(rows, query.limit, present);
+    return toPage(rows, query.limit, presentPayment);
   }
 
   async get(context: TenantContext, id: string): Promise<PaymentView> {
     const row = await this.db.forTenant(context).payment.findUnique({ where: { id } });
     if (row === null) throw notFound("Payment");
-    return present(row);
+    return presentPayment(row);
   }
 
   /**

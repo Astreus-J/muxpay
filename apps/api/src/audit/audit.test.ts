@@ -35,6 +35,10 @@ describe("assertNoSecrets", () => {
 });
 
 describe("AUDIT_ACTIONS", () => {
+  it("name the manual corrections of the ledger (P-05)", () => {
+    expect(AUDIT_ACTIONS).toEqual(expect.arrayContaining(["payment.reversed", "ledger.adjusted"]));
+  });
+
   it("are all `<resource>.<verb>`, the shape the table accepts", () => {
     for (const action of AUDIT_ACTIONS) expect(action).toMatch(/^[a-z_]+\.[a-z_]+$/);
   });
