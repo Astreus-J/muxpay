@@ -8,12 +8,24 @@ import { IndexerModule } from "./indexer/indexer.module.js";
 import { IdempotencyModule } from "./idempotency/idempotency.module.js";
 import { InfrastructureModule } from "./infrastructure/infrastructure.module.js";
 import { PaymentsModule } from "./payments/payments.module.js";
+import { RegistryModule } from "./registry/registry.module.js";
 import { WebhookDeliveryModule } from "./webhooks/delivery/delivery.module.js";
 import { WebhooksModule } from "./webhooks/webhooks.module.js";
 
 /** HTTP API entry point (`main.ts`). Feature modules are added here as they land. */
 @Module({
-  imports: [CommonModule, InfrastructureModule, DatabaseModule, AuthModule, IdempotencyModule, HealthModule, CustomersModule, PaymentsModule, WebhooksModule],
+  imports: [
+    CommonModule,
+    InfrastructureModule,
+    DatabaseModule,
+    AuthModule,
+    IdempotencyModule,
+    HealthModule,
+    CustomersModule,
+    PaymentsModule,
+    RegistryModule,
+    WebhooksModule,
+  ],
 })
 export class AppModule {}
 

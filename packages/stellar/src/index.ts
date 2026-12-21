@@ -12,6 +12,8 @@ export {
   SacFilterError,
 } from "./sac-filters.js";
 export type { SacFilterErrorReason } from "./sac-filters.js";
+export { contractInstanceKey, ContractInstanceError, parseContractInstance, readContractInstance } from "./contract-instance.js";
+export type { ContractInstance, ContractInstanceErrorReason, ContractInstanceLookup, LedgerEntryReader, SacAsset } from "./contract-instance.js";
 export { RpcClient } from "./rpc-client.js";
 export type {
   CallOptions,
