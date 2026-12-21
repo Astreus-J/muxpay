@@ -28,7 +28,7 @@ Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids 
 | GET | `/v1/webhook-deliveries` | Delivery log with attempts; filters `endpointId`, `status`; cursor pagination | P1 (done) |
 | POST | `/v1/reconciliations` | Run reconciliation `{ vaultId, assetId }` → `{ status, onChainBalance, subledgerBalance, difference, indexedLedger, chainLedger, lagLedgers, causes, … }` (Idempotency-Key, strict rate limit). See *Reconciliation* below | P1 (done) |
 | GET | `/v1/api-keys`, POST, DELETE | Key management | P1 |
-| GET | `/health/live`, `/health/ready` | Probes (unversioned) | P0 |
+| GET | `/health/live`, `/health/ready` | Probes (unversioned); readiness also reports the indexer's lag, informationally | P0 |
 
 The three `/v1/webhook-endpoints` routes also need the `admin` scope and share the strict rate limit (10 per minute per key).
 

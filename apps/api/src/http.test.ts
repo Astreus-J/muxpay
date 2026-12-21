@@ -99,9 +99,19 @@ afterAll(async () => {
 
 beforeEach(() => {
   logLines.length = 0;
-  pool.query.mockReset().mockResolvedValue({ rows: [{ "?column?": 1 }] });
+  answerPool();
   redis.ping.mockReset().mockResolvedValue("PONG");
 });
+
+const idle = { status: "running", last_ledger: 1000, latest_ledger: 1004 };
+
+/** Postgres answers `SELECT 1` and, for the readiness probe's `indexer` field, the cursor row. */
+function answerPool(cursor: Record<string, unknown> | null = idle): void {
+  pool.query.mockReset().mockImplementation((sql: string) => {
+    if (sql.includes("chain_cursors")) return Promise.resolve({ rows: cursor === null ? [] : [{ updated_at: new Date(), ...cursor }] });
+    return Promise.resolve({ rows: [{ "?column?": 1 }] });
+  });
+}
 
 const get = (path: string, headers: Record<string, string> = {}) => fetch(base + path, { headers });
 const json = (path: string, body: string, headers: Record<string, string> = {}) =>
@@ -210,7 +220,43 @@ describe("health", () => {
   it("ready is 200 when Postgres and Redis answer", async () => {
     const res = await get("/health/ready");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: "ok", checks: { postgres: "ok", redis: "ok" } });
+    expect(await res.json()).toEqual({
+      status: "ok",
+      checks: { postgres: "ok", redis: "ok" },
+      indexer: { health: "ok", lagLedgers: 4, lastLedger: 1000, latestLedger: 1004, reasons: [] },
+    });
+  });
+
+  it("ready shows a lagging indexer as degraded and still answers 200: the API serves reads and writes without it", async () => {
+    answerPool({ ...idle, latest_ledger: 1500 });
+    const res = await get("/health/ready");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ status: "ok", indexer: { health: "degraded", lagLedgers: 500, reasons: ["lag"] } });
+  });
+
+  it("ready shows a gap as down and still answers 200", async () => {
+    answerPool({ ...idle, status: "gap" });
+    const res = await get("/health/ready");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ status: "ok", indexer: { health: "down", reasons: ["gap"] } });
+  });
+
+  it("ready says unknown for an indexer that never ran, and for a row it cannot read", async () => {
+    answerPool(null);
+    expect(await (await get("/health/ready")).json()).toMatchObject({ status: "ok", indexer: { health: "unknown", reasons: ["no_cursor"], lagLedgers: null } });
+    answerPool({ status: "melting" });
+    expect(await (await get("/health/ready")).json()).toMatchObject({ status: "ok", indexer: { health: "unknown", reasons: [], lagLedgers: null } });
+  });
+
+  it("ready does not fail because the indexer status query fails alone", async () => {
+    pool.query.mockImplementation((sql: string) =>
+      sql.includes("chain_cursors") ? Promise.reject(new Error("relation does not exist at /srv/secret")) : Promise.resolve({ rows: [{ "?column?": 1 }] }),
+    );
+    const res = await get("/health/ready");
+    const text = await res.text();
+    expect(res.status).toBe(200);
+    expect(JSON.parse(text)).toMatchObject({ status: "ok", indexer: { health: "unknown" } });
+    expect(text).not.toContain("secret");
   });
 
   it.each([
@@ -221,7 +267,7 @@ describe("health", () => {
     const res = await get("/health/ready");
     const text = await res.text();
     expect(res.status).toBe(503);
-    expect(JSON.parse(text)).toEqual({ status: "unavailable", checks });
+    expect(JSON.parse(text)).toMatchObject({ status: "unavailable", checks });
     for (const leaked of ["password", "ECONNREFUSED", "10.0.0.5"]) expect(text).not.toContain(leaked);
   });
 

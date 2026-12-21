@@ -195,11 +195,23 @@ export class PostgresPageSink implements PageSink {
     const { network } = this.options;
     const moved =
       page.previousCursor === null
-        ? await tx.chainCursor.createMany({ data: [{ streamKey: this.streamKey, network, cursor: page.cursor, lastLedger }], skipDuplicates: true })
+        ? await tx.chainCursor.createMany({
+            data: [{ streamKey: this.streamKey, network, cursor: page.cursor, lastLedger, latestLedger: page.latestLedger }],
+            skipDuplicates: true,
+          })
         : await tx.chainCursor.updateMany({
             where: { streamKey: this.streamKey, cursor: page.previousCursor },
             // A page that applies means the node served what the stream needed: whatever gap was recorded is over.
-            data: { cursor: page.cursor, lastLedger, updatedAt: new Date(), status: "running", gapFrom: null, gapTo: null, gapDetectedAt: null },
+            data: {
+              cursor: page.cursor,
+              lastLedger,
+              latestLedger: page.latestLedger,
+              updatedAt: new Date(),
+              status: "running",
+              gapFrom: null,
+              gapTo: null,
+              gapDetectedAt: null,
+            },
           });
     if (moved.count !== 1) throw new CursorConflictError(this.streamKey, page.previousCursor);
   }

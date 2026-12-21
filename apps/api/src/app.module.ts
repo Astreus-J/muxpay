@@ -5,6 +5,7 @@ import { CustomersModule } from "./customers/customers.module.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { DestinationsModule } from "./destinations/destinations.module.js";
 import { HealthModule } from "./health/health.module.js";
+import { MetricsModule } from "./metrics/metrics.module.js";
 import { IndexerModule } from "./indexer/indexer.module.js";
 import { IdempotencyModule } from "./idempotency/idempotency.module.js";
 import { InfrastructureModule } from "./infrastructure/infrastructure.module.js";
@@ -23,6 +24,7 @@ import { WebhooksModule } from "./webhooks/webhooks.module.js";
     AuthModule,
     IdempotencyModule,
     HealthModule,
+    MetricsModule,
     CustomersModule,
     DestinationsModule,
     PaymentsModule,
