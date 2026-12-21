@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase, fakeStrkey, fakeWasmHash, shouldRunDatabaseTests, type TestDatabase } from "../database/test-database.js";
 import { MAX_I128 } from "../ledger/amounts.js";
+import { postMovement } from "../ledger/movement-posting.js";
 import { customerBalance, unattributedBalance, vaultHoldings, vaultOutflows } from "../ledger/balances.js";
 import { accountAddress, contractAddress, removalEvent, sacEvent } from "../testing/sac-events.js";
 import { createTestApp, type TestApp } from "../testing/test-app.js";
@@ -194,11 +195,22 @@ describe.skipIf(!shouldRunDatabaseTests)("vault movements", { tags: ["integratio
       expect(await db.prisma.vaultMovement.count({ where: { vaultId: b.vaultId } })).toBe(0);
     });
 
-    it("keeps the holdings right when a vault sends to itself: the payment and the outflow cancel", async () => {
-      const t = await setup("self");
-      await index([t.sac], [deposit(t, 100n), sacEvent({ sac: t.sac, ledger: ledger(), from: t.vaultAddress, to: t.vaultAddress, amount: 9n })]);
-      expect(await vaultHoldings(db.prisma, t.vaultId, t.assetId)).toBe(100n);
-      expect(await vaultOutflows(db.prisma, t.vaultId, t.assetId)).toBe(9n);
+    it.each([
+      ["without a mux id", undefined],
+      ["with a mux id", 7n],
+    ])("leaves everything as it was when a vault sends to itself, %s", async (name, muxId) => {
+      const t = await setup(`self-${name.replaceAll(" ", "-")}`);
+      await index([t.sac], [deposit(t, 100n, { muxId: 7n })]);
+      const before = await balancesOf(t);
+      await index(
+        [t.sac],
+        [sacEvent({ sac: t.sac, ledger: ledger(), from: t.vaultAddress, to: t.vaultAddress, amount: 9n, ...(muxId === undefined ? {} : { muxId }) })],
+      );
+
+      expect(await balancesOf(t)).toEqual(before);
+      expect(await customerBalance(db.prisma, t.tenantId, t.customerId, t.assetId)).toBe(100n);
+      expect(await db.prisma.payment.count({ where: { vaultId: t.vaultId } })).toBe(1);
+      expect(await movementsOf(t)).toEqual([]);
     });
 
     it("can take out more than the subledger saw come in (funds that were there before), and says so", async () => {
@@ -342,5 +354,41 @@ describe.skipIf(!shouldRunDatabaseTests)("vault movements", { tags: ["integratio
       await index([t.sac], [deposit(t, 100n, { muxId: 7n })]);
       expect(await balancesOf(t)).toEqual([{ assetId: t.assetId, total: "100", attributed: "100", unattributed: "0", outflows: "0" }]);
     });
+  });
+});
+
+describe.skipIf(!shouldRunDatabaseTests)("vault movements: gaps", { tags: ["integration"] }, () => {
+  it("books a clawback and a burn that arrive in a page with no transfer", async () => {
+    const t = await setup("alone");
+    await index([t.sac], [deposit(t, 100n, { muxId: 7n })]);
+    await index([t.sac], [removalEvent({ sac: t.sac, ledger: ledger(), from: t.vaultAddress, amount: 60n, kind: "clawback" })]);
+    await index([t.sac], [removalEvent({ sac: t.sac, ledger: ledger(), from: t.vaultAddress, amount: 5n, kind: "burn" })]);
+    expect((await movementsOf(t)).map((m) => m.kind)).toEqual(["clawback", "burn"]);
+    expect(await vaultHoldings(db.prisma, t.vaultId, t.assetId)).toBe(35n);
+  });
+
+  it("writes nothing when the same movement is posted again", async () => {
+    const t = await setup("repost");
+    await index([t.sac], [deposit(t, 100n), sweep(t, 25n)]);
+    const [movement] = await movementsOf(t);
+    if (movement === undefined) throw new Error("no movement");
+    const again = await db.prisma.$transaction((tx) =>
+      postMovement(tx, { tenantId: t.tenantId, movementId: movement.id, vaultId: t.vaultId, assetId: t.assetId, amount: 25n }),
+    );
+    expect(again.created).toBe(false);
+    expect(await vaultHoldings(db.prisma, t.vaultId, t.assetId)).toBe(75n);
+  });
+
+  it("refuses a movement journal that also names a payment", async () => {
+    const t = await setup("both");
+    await index([t.sac], [deposit(t, 100n), sweep(t, 25n)]);
+    const [movement] = await movementsOf(t);
+    if (movement === undefined) throw new Error("no movement");
+    const payment = await db.prisma.payment.findFirstOrThrow({ where: { vaultId: t.vaultId } });
+    await expect(
+      db.prisma.$executeRawUnsafe(
+        `INSERT INTO journals (id, tenant_id, kind, movement_id, payment_id) VALUES (gen_random_uuid(), '${t.tenantId}', 'movement', '${movement.id}', '${payment.id}')`,
+      ),
+    ).rejects.toThrow("journals_movement_link");
   });
 });
