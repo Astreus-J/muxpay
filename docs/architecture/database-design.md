@@ -145,7 +145,7 @@ Two caller obligations: a replay is recognised by `paymentId` alone and nothing 
 
 ## What B-08 implemented
 
-`idempotency_keys` (migration `20261219130000_idempotency_keys`) follows the table above, plus `locked_at` (when the current attempt took the key) and two constraints: the key is 1 to 255 characters, and a row either has no response yet (`response_status` and `response_body` both NULL) or a 2xx/3xx status, so an error is never stored.
+`idempotency_keys` (migration `20261219140000_idempotency_keys`) follows the table above, plus `locked_at` (when the current attempt took the key) and two constraints: the key is 1 to 255 characters, and a row either has no response yet (`response_status` and `response_body` both NULL) or a 2xx/3xx status, so an error is never stored.
 
 The interceptor (`src/idempotency/`) is insert-first: `createMany(skipDuplicates)` is an `INSERT ... ON CONFLICT DO NOTHING` on the primary key, so of any number of concurrent requests exactly one gets `count = 1` and runs. The others read the row: another `request_hash` is a 422, a stored response is replayed, and a row still running is a 409. `request_hash` is SHA-256 of the method, the target with its query and the key-sorted body. A row still running after 60 s is taken over by whoever moves `locked_at` first (a conditional update); a row older than 24 h is deleted when its key is met again, and `IdempotencyService.purgeExpired()` deletes them in bulk for a periodic job.
 
@@ -156,6 +156,24 @@ Limits to know: the handler's own writes and the stored response are not one tra
 `audit_log` (migration `20261219160000_audit_log`) follows the row above, with `resource_id` as text (an id of any table) and three constraints: `action` is `<resource>.<verb>` in lower case, the two resource columns are not empty, and `details` is a JSON object. `actor_key_id` is nullable (an operator at the command line) and is a composite foreign key `(tenant_id, actor_key_id)` to `api_keys`, which gets a `UNIQUE (tenant_id, id)` for it, so an entry cannot name a key of another tenant. Both foreign keys are `RESTRICT`.
 
 Append-only is a `BEFORE UPDATE OR DELETE` row trigger plus a `BEFORE TRUNCATE` statement trigger that raise `integrity_constraint_violation`. `resource_id` has no foreign key on purpose: the entry has to outlive what it describes. The indexes are `(tenant_id, created_at DESC)` for the trail of a tenant and `(tenant_id, resource_type, resource_id)` for the history of one thing. There is no read route yet.
+
+## What B-05 implemented
+
+No new table: B-05 writes `assets`, `vaults` and `vault_assets` as B-02 defined them.
+
+- `assets` has no tenant. A row is a fact of the chain (a SAC, the asset it wraps, its decimals), read from the contract instance at registration, so a second tenant registering the same SAC gets the same row and nothing is written. A native asset is stored with code `XLM` and a null issuer.
+- A vault is `verified` as soon as it is registered, because registration is the verification (Wasm hash on the allow-list); `pending` is not used yet and exists for a verification that takes time. `registered_from_ledger` is the ledger the node answered at, so a transfer before it is known not to belong to the registration.
+- `UNIQUE (network, contract_id)` decides who owns a vault when two tenants register it at once: one insert wins, the other is a `409`. Registering a vault you already hold, and enabling an asset already enabled, are not errors: both are one `INSERT ... ON CONFLICT`, or a read, so concurrent retries cannot fail on the key.
+- `vault_assets` has no tenant column. Writing to it goes through a vault that was just read with the tenant's own client; the tenant of a vault cannot change (trigger), so the check does not go stale.
+
+## What P-03 implemented
+
+No new column: P-03 adds the rule for how `payments.status` moves (migration `20261219170000_payment_status_transitions`).
+
+- The edges are `unattributed → confirmed` (manual assignment, P-07), `unattributed → reversed` and `confirmed → reversed` (corrections, P-05). `reversed` is final and a confirmed payment never becomes unattributed again.
+- A trigger (`payments_status_transitions`, `BEFORE UPDATE`) enforces them whatever writes to the table, and also keeps the customer and the destination fixed: they change only in the move `unattributed → confirmed`. Together with the CHECKs of the payments migration (a confirmed payment has a customer, an unattributed one has none) a payment cannot be in a state the model does not describe. Every refusal is `integrity_constraint_violation` (`23000`).
+- `src/payments/payment-status.ts` holds the same table for the code that will move payments (`canTransition`, `assertTransition`), so it can fail with a clear error before the database does. A test runs every pair of statuses through both and requires them to agree.
+- The trigger is not the whole of P-05 or P-07: moving a payment also needs its journal (a reversal or an assignment), which those issues add.
 
 ## Migration policy
 

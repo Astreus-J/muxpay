@@ -40,6 +40,7 @@ interface OpenApiSchema {
   type?: string;
   nullable?: boolean;
   properties?: Record<string, OpenApiSchema>;
+  items?: OpenApiSchema;
   required?: string[];
   enum?: unknown[];
   anyOf?: OpenApiSchema[];
@@ -107,12 +108,17 @@ describe("OpenAPI contract", () => {
     expect(surface).toEqual({
       "/health/live": ["get"],
       "/health/ready": ["get"],
+      "/v1/assets": ["get", "post"],
       "/v1/customers": ["get", "post"],
       "/v1/customers/{id}": ["get", "patch"],
       "/v1/customers/{id}/balances": ["get"],
       "/v1/payments": ["get"],
       "/v1/payments/{id}": ["get"],
+      "/v1/vaults": ["get", "post"],
+      "/v1/vaults/{id}": ["get"],
+      "/v1/vaults/{id}/assets": ["post"],
       "/v1/vaults/{id}/balances": ["get"],
+      "/v1/webhook-deliveries": ["get"],
       "/v1/webhook-endpoints": ["get", "post"],
       "/v1/webhook-endpoints/{id}": ["delete"],
     });
@@ -173,7 +179,7 @@ describe("OpenAPI contract", () => {
         }
       }
     }
-    expect(operationIds.size).toBe(13);
+    expect(operationIds.size).toBe(20);
   });
 
   it("reflects Zod validation and response shapes in the component schemas", () => {
@@ -184,6 +190,14 @@ describe("OpenAPI contract", () => {
     expect(schemas.CreatedWebhookEndpointDto?.properties?.secret).toMatchObject({ type: "string" });
     expect(schemas.CreatedWebhookEndpointDto?.required).toContain("secret");
     expect(schemas.WebhookEndpointListDto?.properties?.data).toMatchObject({ type: "array" });
+    const delivery = schemas.WebhookDeliveryPageDto?.properties?.data?.items;
+    const attempt = delivery?.properties?.attempts?.items;
+    expect(delivery?.properties?.attempts).toMatchObject({ type: "array" });
+    expect(attempt?.properties?.durationMs).toMatchObject({ type: "integer", minimum: 0 });
+    expect(attempt?.properties?.statusCode).toMatchObject({ type: "integer", nullable: true });
+    expect(delivery?.properties).not.toHaveProperty("payload");
+    expect(delivery?.properties).not.toHaveProperty("responseBody");
+    expect(attempt?.properties).not.toHaveProperty("responseBody");
     expect(schemas.ProblemDetailsDto?.properties?.code).toMatchObject({ type: "string" });
     expect(schemas.ProblemDetailsDto?.properties?.code?.enum).toContain("validation_failed");
     expect(schemas.HealthLiveDto?.properties?.status).toMatchObject({ type: "string", enum: ["ok"] });

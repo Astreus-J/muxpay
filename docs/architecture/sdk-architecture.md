@@ -58,12 +58,14 @@ Header: `MuxPay-Signature: t=<unix>,v1=<hex hmac-sha256>` over `"<t>.<rawBody>"`
 
 ## Sender helper (subpath `@muxpay/sdk/stellar`)
 
-A thin, optional wrapper over `@stellar/stellar-sdk` ≥ 17.3.0 (peer dependency) that builds an unsigned SAC `transfer` transaction to a `W…` address (`TransactionBuilder.addSacTransferOperation`, VF-12). It **never signs and never holds keys**; the caller signs. This addresses TR-01 by making it easy for programmatic payers to pay a destination.
+A thin, optional wrapper over `@stellar/stellar-sdk` ≥ 17.3.0 (optional peer dependency) that builds an unsigned SAC `transfer` transaction to a `W…` address (`TransactionBuilder.addSacTransferOperation`, VF-12). It **never signs and never holds keys**; the caller signs. This addresses TR-01 by making it easy for programmatic payers to pay a destination.
+
+`buildSacTransfer(input)` returns `{ transaction, xdr }`, both unsigned. It validates the `G…` source (secret keys and muxed accounts are refused), the `W…` destination, a positive integer amount as `bigint` or decimal string (never a JavaScript `number`), the sequence, the required network passphrase, and optional fee, timeout and Soroban fees. Refusals throw `SacTransferError`, a `MuxPayError` with a stable `code`, and messages never echo the rejected input. Details and usage: [package README](../../packages/sdk/README.md#sender-helper-muxpaysdkstellar).
 
 ## Packaging
 
 - Source: TypeScript strict. Build: `tsc` (or `tsup`) to dual **ESM + CJS** with `exports` map and `.d.ts`.
-- Runtime dependencies: none beyond platform `fetch` and `crypto`. Types come from `@muxpay/shared`, bundled in the SDK build so the SDK is self-contained.
+- Runtime dependencies: none beyond platform `fetch` and `crypto` at the root; the `./stellar` subpath declares only the optional `@stellar/stellar-sdk` peer. Types come from `@muxpay/shared`, bundled in the SDK build so the SDK is self-contained.
 - Versioning: SemVer, in lockstep with the API major (`v1`). Unreleased during the hackathon; consumed from the workspace.
 - Docs: README quickstart, per-resource examples in `packages/sdk/examples`, generated API reference later.
 
