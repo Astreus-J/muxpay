@@ -51,8 +51,12 @@ export interface RequestOptions {
   readonly path: string;
   readonly query?: Query | undefined;
   readonly body?: unknown;
-  /** Mutating calls get a generated key when this is omitted. The same key is sent on every retry. */
-  readonly idempotencyKey?: string | undefined;
+  /**
+   * Mutating calls get a generated key when this is omitted. The same key is sent on every retry.
+   * `false` sends none, for the routes that refuse the header (`POST /webhook-endpoints`); the call is
+   * then retried only after a `429`, because repeating it after any other failure could run it twice.
+   */
+  readonly idempotencyKey?: string | false | undefined;
 }
 
 function checkRange(name: string, value: number | undefined, fallback: number, min: number, max: number): number {
@@ -103,13 +107,19 @@ function isProblem(value: unknown): value is ProblemDetails {
   return typeof value === "object" && value !== null && typeof (value as { code?: unknown }).code === "string";
 }
 
-/** The outcome of one attempt: a value, or an error and whether trying again is safe and useful. */
-type Attempt = { ok: true; value: unknown } | { ok: false; error: MuxPayError; retryable: boolean; waitMs?: number | undefined };
+/**
+ * When a failed attempt may be sent again: `always` when the server refused it before running it (429),
+ * `if-repeatable` when it may have run (network error, timeout, 5xx).
+ */
+type Retry = "always" | "if-repeatable" | "never";
+
+/** The outcome of one attempt: a value, or an error and when trying again is safe and useful. */
+type Attempt = { ok: true; value: unknown } | { ok: false; error: MuxPayError; retry: Retry; waitMs?: number | undefined };
 
 /**
  * The SDK's HTTP layer (K-02): bearer auth, a request id, a per-attempt timeout, retries with
  * backoff that honour Retry-After, one Idempotency-Key reused across the retries of a mutating
- * call, and API errors mapped to the typed hierarchy. Resources (K-03, K-04) are built on it.
+ * call (or none, when the route refuses it), and API errors mapped to the typed hierarchy. Resources (K-03, K-04) are built on it.
  */
 export class HttpClient {
   readonly #apiKey: string;
@@ -142,7 +152,7 @@ export class HttpClient {
   /** Sends one call, retrying where it is safe. Resolves with the parsed JSON body (undefined for 204). */
   async request<T>(options: RequestOptions): Promise<T> {
     if (!options.path.startsWith("/")) throw new MuxPayError("path must start with /.");
-    if (options.idempotencyKey !== undefined && !IDEMPOTENCY_KEY.test(options.idempotencyKey)) {
+    if (options.idempotencyKey !== undefined && options.idempotencyKey !== false && !IDEMPOTENCY_KEY.test(options.idempotencyKey)) {
       throw new MuxPayError("idempotencyKey must be 1 to 255 visible ASCII characters.");
     }
     const url = this.#url(options.path, options.query);
@@ -151,14 +161,17 @@ export class HttpClient {
       Authorization: `Bearer ${this.#apiKey}`,
       "X-Request-Id": this.#uuid(),
     };
-    if (!READ_METHODS.has(options.method)) headers["Idempotency-Key"] = options.idempotencyKey ?? this.#uuid();
+    const read = READ_METHODS.has(options.method);
+    if (!read && options.idempotencyKey !== false) headers["Idempotency-Key"] = options.idempotencyKey ?? this.#uuid();
+    const repeatable = read || options.idempotencyKey !== false;
     const body = options.body === undefined ? undefined : JSON.stringify(options.body);
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
     for (let retry = 0; ; retry++) {
       const attempt = await this.#attempt(url, { method: options.method, headers, ...(body === undefined ? {} : { body }) });
       if (attempt.ok) return attempt.value as T;
-      if (!attempt.retryable || retry >= this.maxRetries) throw attempt.error;
+      const retryable = attempt.retry === "always" || (attempt.retry === "if-repeatable" && repeatable);
+      if (!retryable || retry >= this.maxRetries) throw attempt.error;
       if (attempt.waitMs !== undefined && attempt.waitMs > MAX_RETRY_AFTER_MS) throw attempt.error;
       await this.#sleep(attempt.waitMs ?? backoffMs(retry, this.#random));
     }
@@ -184,7 +197,7 @@ export class HttpClient {
       } catch (cause) {
         const timedOut = controller.signal.aborted;
         const message = timedOut ? `The request timed out after ${this.timeoutMs} ms.` : "The request failed before a response arrived.";
-        return { ok: false, error: new MuxPayConnectionError(message, { cause, timedOut }), retryable: true };
+        return { ok: false, error: new MuxPayConnectionError(message, { cause, timedOut }), retry: "if-repeatable" };
       }
       return response.ok ? this.#success(response, text) : this.#failure(response, text);
     } finally {
@@ -197,7 +210,7 @@ export class HttpClient {
     try {
       return { ok: true, value: JSON.parse(text) as unknown };
     } catch {
-      return { ok: false, error: new MuxPayError(`The MuxPay API answered ${response.status} with a body that is not JSON.`), retryable: false };
+      return { ok: false, error: new MuxPayError(`The MuxPay API answered ${response.status} with a body that is not JSON.`), retry: "never" };
     }
   }
 
@@ -215,7 +228,7 @@ export class HttpClient {
       requestId: response.headers.get("x-request-id") ?? undefined,
       retryAfter: waitMs === undefined ? undefined : Math.ceil(waitMs / 1000),
     });
-    const retryable = response.status === 429 || response.status >= 500;
-    return { ok: false, error, retryable, waitMs };
+    const retry: Retry = response.status === 429 ? "always" : response.status >= 500 ? "if-repeatable" : "never";
+    return { ok: false, error, retry, waitMs };
   }
 }

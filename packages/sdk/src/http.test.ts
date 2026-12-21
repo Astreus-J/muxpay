@@ -223,6 +223,14 @@ describe("request headers and body", () => {
     }
   });
 
+  it("sends no Idempotency-Key when the call opts out with false", async () => {
+    for (const method of ["POST", "PATCH", "PUT", "DELETE"] as const) {
+      const { fetch, calls } = scripted(json(201, {}));
+      await client(fetch).http.request({ method, path: "/webhook-endpoints", body: {}, idempotencyKey: false });
+      expect(Object.keys(calls[0]?.headers ?? {}).sort(), method).toEqual(["Accept", "Authorization", "Content-Type", "X-Request-Id"]);
+    }
+  });
+
   it("encodes the query and skips undefined values", async () => {
     const { fetch, calls } = scripted(json(200, {}));
     await client(fetch).http.request({ method: "GET", path: "/payments", query: { customerId: "a b&c", limit: 20, live: false, cursor: undefined } });
@@ -333,6 +341,61 @@ describe("retries", () => {
     const { fetch, calls } = scripted(new TypeError("fetch failed"), broken, json(200, { ok: 1 }));
     await expect(client(fetch).http.request({ method: "GET", path: "/x" })).resolves.toEqual({ ok: 1 });
     expect(calls).toHaveLength(3);
+  });
+
+  describe("of a mutating call sent without an Idempotency-Key", () => {
+    const create = { method: "POST", path: "/webhook-endpoints", body: {}, idempotencyKey: false } as const;
+
+    it.each([500, 502, 503, 504])("does not retry %i, even with Retry-After: the first attempt may have run", async (status) => {
+      const { fetch, calls } = scripted(new Response("", { status, headers: { "retry-after": "1" } }), json(201, {}));
+      const { http, sleeps } = client(fetch);
+      expect(await failure(http.request(create))).toMatchObject({ status });
+      expect(calls).toHaveLength(1);
+      expect(sleeps).toEqual([]);
+    });
+
+    it("does not retry a network error or a failure while reading the body", async () => {
+      const broken = () =>
+        Promise.resolve({ ok: true, status: 201, headers: new Headers(), text: () => Promise.reject(new TypeError("reset")) } as unknown as Response);
+      for (const reply of [new TypeError("fetch failed"), broken]) {
+        const { fetch, calls } = scripted(reply, json(201, {}));
+        expect(await failure(client(fetch).http.request(create))).toMatchObject({ timedOut: false });
+        expect(calls).toHaveLength(1);
+      }
+    });
+
+    it("does not retry a timeout", async () => {
+      let calls = 0;
+      const fetch: FetchLike = (_url, init) => {
+        calls++;
+        return new Promise((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(new Error("aborted"))));
+      };
+      const error = await failure(client(fetch, { timeoutMs: 5 }).http.request(create));
+      expect(error).toBeInstanceOf(MuxPayConnectionError);
+      expect(error).toMatchObject({ timedOut: true });
+      expect(calls).toBe(1);
+    });
+
+    it("retries a 429, which was refused before running, and still sends no key", async () => {
+      const { fetch, calls } = scripted(problem(429, "rate_limited", { "retry-after": "2" }), json(201, { id: "w1" }));
+      const { http, sleeps } = client(fetch);
+      await expect(http.request(create)).resolves.toEqual({ id: "w1" });
+      expect(calls).toHaveLength(2);
+      expect(sleeps).toEqual([2000]);
+      for (const call of calls) expect(call.headers).not.toHaveProperty("Idempotency-Key");
+    });
+
+    it("stops when a 5xx follows a retried 429", async () => {
+      const { fetch, calls } = scripted(problem(429, "rate_limited"), problem(500, "internal_error"), json(201, {}));
+      expect(await failure(client(fetch).http.request(create))).toMatchObject({ status: 500 });
+      expect(calls).toHaveLength(2);
+    });
+  });
+
+  it("still retries a read that passes idempotencyKey false", async () => {
+    const { fetch, calls } = scripted(new Response("", { status: 503 }), json(200, { ok: 1 }));
+    await expect(client(fetch).http.request({ method: "GET", path: "/x", idempotencyKey: false })).resolves.toEqual({ ok: 1 });
+    expect(calls).toHaveLength(2);
   });
 
   it("stops after maxRetries and throws the last error", async () => {

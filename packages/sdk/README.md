@@ -33,6 +33,8 @@ const customers = await muxpay.http.request({ method: "GET", path: "/customers",
   - The wait is exponential with jitter: between half and all of 500 ms × 2^retry, capped at 8 s.
   - When the server sends `Retry-After` (seconds or an HTTP date), that wait is used instead. Past 60 s the error goes back to the caller (`RateLimitError.retryAfter`).
 - **Idempotency:** `POST`, `PATCH`, `PUT` and `DELETE` send an `Idempotency-Key`. It is generated (UUID) unless the call passes `idempotencyKey` (1 to 255 visible ASCII characters). The same key and the same `X-Request-Id` go on every retry of one call, so the API can recognise the retry.
+  - `idempotencyKey: false` sends no key, for routes that refuse the header (`POST /webhook-endpoints`, whose response carries a secret shown only once). Such a call is retried only after a `429`, never after a network error, a timeout or a `5xx`: the first attempt may have run, and repeating it could create two endpoints.
+  - If an attempt times out while the server is still working on it, the retry with the same key can get a `409` (`ConflictError`) although the first attempt may still succeed. Pass your own `idempotencyKey` when you need to repeat the call later and read that result.
 - **Responses:** JSON is parsed and returned; `204` or an empty body gives `undefined`.
 
 ## Errors
