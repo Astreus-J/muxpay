@@ -3,6 +3,7 @@ import { AuthModule } from "./auth/auth.module.js";
 import { CommonModule } from "./common/common.module.js";
 import { CustomersModule } from "./customers/customers.module.js";
 import { DatabaseModule } from "./database/database.module.js";
+import { DestinationsModule } from "./destinations/destinations.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { IndexerModule } from "./indexer/indexer.module.js";
 import { IdempotencyModule } from "./idempotency/idempotency.module.js";
@@ -23,6 +24,7 @@ import { WebhooksModule } from "./webhooks/webhooks.module.js";
     IdempotencyModule,
     HealthModule,
     CustomersModule,
+    DestinationsModule,
     PaymentsModule,
     ReconciliationModule,
     RegistryModule,

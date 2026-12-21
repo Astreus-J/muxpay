@@ -1,6 +1,6 @@
 # API Reference (draft)
 
-Status: **implemented for the routes below**. Implemented so far: customers (B-04, `POST`, `GET`, `PATCH`, list), assets and vaults (B-05, below), the payment reads (B-07: `GET /v1/payments`, `GET /v1/payments/{id}`, `GET /v1/customers/{id}/balances`), `GET /v1/vaults/{id}/balances` (I-04), webhook endpoint management and the delivery log (`GET /v1/webhook-deliveries`, W-06). The authoritative contract is the generated OpenAPI document served at `/v1/openapi.json`, with a committed snapshot at [`docs/api/openapi.json`](openapi.json).
+Status: **implemented for the routes below**. Implemented so far: customers (B-04, `POST`, `GET`, `PATCH`, list), destinations (B-06: `POST`, `GET`, list), assets and vaults (B-05, below), the payment reads (B-07: `GET /v1/payments`, `GET /v1/payments/{id}`, `GET /v1/customers/{id}/balances`), `GET /v1/vaults/{id}/balances` (I-04), webhook endpoint management and the delivery log (`GET /v1/webhook-deliveries`, W-06). The authoritative contract is the generated OpenAPI document served at `/v1/openapi.json`, with a committed snapshot at [`docs/api/openapi.json`](openapi.json).
 
 Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids that exceed 53 bits are **strings**. Errors are `application/problem+json`.
 
@@ -16,8 +16,8 @@ Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids 
 | POST | `/v1/vaults` | Register vault `{ network, contractId }` (verifies Wasm hash) | P0 |
 | GET | `/v1/vaults` / `/v1/vaults/{id}` | List / read | P0 |
 | POST | `/v1/vaults/{id}/assets` | Enable asset on vault | P0 |
-| POST | `/v1/destinations` | `{ customerId, vaultId, label? }` → `{ id, muxId, wAddress }` (Idempotency-Key) | P0 |
-| GET | `/v1/destinations` / `/v1/destinations/{id}` | List / read | P0 |
+| POST | `/v1/destinations` | `{ customerId, vaultId, label? }` → `{ id, customerId, vaultId, muxId, wAddress, label, createdAt }` (Idempotency-Key). `muxId` is a string. The vault must be verified (`422 vault_not_verified`); a vault out of ids answers `409 conflict` | P0 (done) |
+| GET | `/v1/destinations` / `/v1/destinations/{id}` | List (cursor; `customerId` and `vaultId` filters) / read | P0 (done) |
 | GET | `/v1/payments` | Filters: `customerId`, `status`, `assetId`, `vaultId`, `from`, `to`; cursor pagination | P0 (done) |
 | GET | `/v1/payments/{id}` | Read, with chain evidence (`txHash`, `ledger`, `eventId`) | P0 (done) |
 | GET | `/v1/customers/{id}/balances` | Attributed balance per asset | P0 (done) |
