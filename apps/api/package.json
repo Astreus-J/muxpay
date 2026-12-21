@@ -43,6 +43,7 @@
     "db:migrate:dev": "prisma migrate dev",
     "start:api": "node dist/main.js",
     "start:indexer": "node dist/indexer.js",
-    "start:worker": "node dist/worker.js"
+    "start:worker": "node dist/worker.js",
+    "webhook-receiver": "node dist/cli/webhook-receiver.js"
   }
 }
