@@ -1,9 +1,11 @@
 import { randomBytes } from "node:crypto";
 import {
   PaymentConfirmedEventSchema,
+  PaymentReversedEventSchema,
   PaymentUnattributedEventSchema,
   WEBHOOK_API_VERSION,
   type PaymentConfirmedEvent,
+  type PaymentReversedEvent,
   type PaymentUnattributedEvent,
 } from "@muxpay/shared";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -23,13 +25,14 @@ import type { Prisma } from "../generated/prisma/client.js";
  * written only for events this call created, so a replay creates no delivery either.
  */
 
-export type PaymentEventType = "payment.confirmed" | "payment.unattributed";
+export type PaymentEventType = "payment.confirmed" | "payment.unattributed" | "payment.reversed";
 
 /** What the outbox needs to know about a booked payment, in the shapes the payment table has. */
 export interface PaymentToAnnounce {
   paymentId: string;
   tenantId: string;
-  status: "confirmed" | "unattributed";
+  status: "confirmed" | "unattributed" | "reversed";
+  /** Set when the status is `confirmed`; a reversed payment keeps what it had, so it may or may not have one. */
   customerId: string | null;
   destinationId: string | null;
   vaultId: string;
@@ -62,8 +65,20 @@ export interface OutboxResult {
 
 /** The event type announcing a payment of this status. */
 export function eventTypeOf(status: PaymentToAnnounce["status"]): PaymentEventType {
-  return status === "confirmed" ? "payment.confirmed" : "payment.unattributed";
+  return EVENT_TYPE_OF_STATUS[status];
 }
+
+const EVENT_TYPE_OF_STATUS: Readonly<Record<PaymentToAnnounce["status"], PaymentEventType>> = {
+  confirmed: "payment.confirmed",
+  unattributed: "payment.unattributed",
+  reversed: "payment.reversed",
+};
+
+const EVENT_SCHEMA_OF_STATUS = {
+  confirmed: PaymentConfirmedEventSchema,
+  unattributed: PaymentUnattributedEventSchema,
+  reversed: PaymentReversedEventSchema,
+} as const;
 
 /** The key a payment's event is deduplicated on: one event per payment and type, forever. */
 export function dedupeKeyOf(type: PaymentEventType, paymentId: string): string {
@@ -80,7 +95,11 @@ export function newWebhookEventId(now: Date): string {
  * envelope does not parse is a bug on our side (the table's CHECKs already limit what a payment can be); it throws,
  * which rolls the page back, rather than queue something no consumer could read.
  */
-export function buildPaymentEvent(payment: PaymentToAnnounce, id: string, createdAt: Date): PaymentConfirmedEvent | PaymentUnattributedEvent {
+export function buildPaymentEvent(
+  payment: PaymentToAnnounce,
+  id: string,
+  createdAt: Date,
+): PaymentConfirmedEvent | PaymentUnattributedEvent | PaymentReversedEvent {
   const data = {
     id: payment.paymentId,
     status: payment.status,
@@ -95,8 +114,7 @@ export function buildPaymentEvent(payment: PaymentToAnnounce, id: string, create
     eventId: payment.eventId,
     occurredAt: payment.occurredAt.toISOString(),
   };
-  const schema = payment.status === "confirmed" ? PaymentConfirmedEventSchema : PaymentUnattributedEventSchema;
-  const parsed = schema.safeParse({
+  const parsed = EVENT_SCHEMA_OF_STATUS[payment.status].safeParse({
     id,
     type: eventTypeOf(payment.status),
     api_version: WEBHOOK_API_VERSION,
