@@ -32,6 +32,13 @@ Creating and revoking a key are written to the audit log, in the same transactio
 
 ## Indexer gap
 
+How far behind the indexer is, and how many webhooks wait (I-08):
+
+```bash
+node dist/cli/status.js                                   # lag, stream status, cursor age, outbox depth; exit 0 ok, 1 degraded/down, 2 unknown
+curl -s http://127.0.0.1:$METRICS_PORT/internal/metrics   # Prometheus text, only when METRICS_PORT is set
+```
+
 When the node no longer serves the ledgers the indexer needs, the stream stops (`chain_cursors.status = 'gap'`) and skips nothing. To give those ledgers up on purpose, stop the indexer and run, with an explicit ledger and your name (both recorded):
 
 ```bash

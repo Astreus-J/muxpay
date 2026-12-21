@@ -99,7 +99,7 @@ Final at ledger close (A-01 verified, VF-24: closed ledgers are not reorganized,
 
 ## Observability
 
-Gauges: `indexer_last_ledger`, `network_latest_ledger`, `indexer_lag_ledgers`, `outbox_pending`. Health: `degraded` if lag > threshold, `down` on `GAP`.
+Gauges: `indexer_last_ledger`, `network_latest_ledger`, `indexer_lag_ledgers`, `outbox_pending`. Health: `degraded` if lag > threshold, `down` on `GAP`. Implemented in I-08: the page transaction stores the node's tip in `chain_cursors.latest_ledger` next to the cursor, and the API reads lag from there (`GET /internal/metrics` on its own listener, the `indexer` object of `/health/ready`, `node dist/cli/status.js`); see `docs/operations/monitoring.md`.
 
 ## Out of scope for the MVP
 

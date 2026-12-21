@@ -31,6 +31,7 @@ apps/api/src/
   reconciliation/ (P1)
   audit/         (P1)
   health/
+  metrics/       indexer lag and outbox backlog read from Postgres: internal metrics listener, readiness `indexer` field (I-08)
 ```
 
 Dependency rule: `payments`, `ledger`, `indexer`, `webhooks` depend on `packages/stellar` and `packages/shared`. Controllers never touch Prisma directly. Modules expose services; cross-module access goes through services, never through another module's tables.

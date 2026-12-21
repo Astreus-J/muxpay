@@ -327,6 +327,9 @@ model ChainCursor {
   cursor     String
   /// The ledger the cursor is in, for lag metrics (I-08) and gap detection (I-06).
   lastLedger Int      @map("last_ledger")
+  /// The node's tip as it answered with the last page applied (I-08). NULL for a row older than the column. Lag is this
+  /// minus `lastLedger`; `updatedAt` says how long ago it was known.
+  latestLedger Int?   @map("latest_ledger")
   updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
   /// `gap` while the node no longer serves the ledgers the stream needs (I-06): the stream does not advance until a
   /// page applies again (the node serves the cursor) or an operator accepts the gap (`accept-gap`).
