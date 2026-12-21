@@ -26,6 +26,8 @@ Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids 
 | GET | `/v1/webhook-endpoints` | List | P0 |
 | DELETE | `/v1/webhook-endpoints/{id}` | Disable (idempotent; the row stays for the delivery log) | P0 |
 | GET | `/v1/webhook-deliveries` | Delivery log with attempts; filters `endpointId`, `status`; cursor pagination | P1 (done) |
+| POST | `/v1/payments/{id}/reversal` | `{ reason }` → the payment, `reversed`. Admin, strict rate limit, audited (Idempotency-Key). `409` when already reversed | P2 (done) |
+| POST | `/v1/adjustments` | `{ vaultId, assetId, customerId, amount, direction, reason }` → `201` the adjustment. Admin, strict rate limit, audited (Idempotency-Key) | P2 (done) |
 | POST | `/v1/reconciliations` | Run reconciliation `{ vaultId, assetId }` | P1 |
 | GET | `/v1/api-keys`, POST, DELETE | Key management | P1 |
 | GET | `/health/live`, `/health/ready` | Probes (unversioned); readiness also reports the indexer's lag, informationally | P0 |
@@ -59,6 +61,17 @@ The three `/v1/webhook-endpoints` routes also need the `admin` scope and share t
 
 `GET /v1/vaults/{id}/balances` answers `{ "vaultId": "…", "assets": [{ "assetId": "…", "total": "650", "attributed": "500", "unattributed": "150", "outflows": "0" }] }`, from the ledger postings. `total` is what the subledger says the vault holds, after what left it; `unattributed` is the part that arrived without a mux id or with an id nobody owns (it waits for an owner and is in no customer's balance); `attributed` is what customers were credited; `outflows` is what left the vault with no customer behind it (a `withdraw` or `sweep`, a burn, an issuer's clawback), so `total = attributed + unattributed - outflows`. `total` is below zero when more left than the subledger saw arrive, for example funds that were in the vault before it was registered (it is the only figure that can be negative). Transfers that cannot be attributed are never dropped: they are `GET /v1/payments?status=unattributed`, with no `customerId`, and count in `total`. An unknown or another tenant's vault answers 404.
 
+## Manual corrections (P-05)
+
+The books are never edited: a correction is a new journal, so the history stays and the balances move by the compensating amount. Both calls need the `admin` scope on top of `write`, take the strict rate limit, honour `Idempotency-Key` and write an audit row (`payment.reversed`, `ledger.adjusted`) with the key, the address and the **reason**, in the same transaction as the change.
+
+| Call | What it does | Answers |
+|---|---|---|
+| `POST /v1/payments/{id}/reversal` `{ reason }` | Reverses a `confirmed` or `unattributed` payment. The payment becomes `reversed` (final); a `reversal` journal cancels its payment journal, which stays: the vault holdings fall by the amount, and the customer's balance (or the unattributed pool) falls with it; a `payment.reversed` webhook is queued in the same transaction. | `200` the payment, `404` unknown or another tenant's, `409` already reversed or the account that holds the payment no longer has the amount, `400` no reason |
+| `POST /v1/adjustments` `{ vaultId, assetId, customerId, amount, direction, reason }` | Moves `amount` between the vault's unattributed pool and one customer: `credit_customer` takes from the pool, `debit_customer` gives back. The vault holdings do not change, because no money entered or left the vault; only whose it is. This is also what assigning an unattributed payment will use (P-07). | `201` `{ id, … }` (`id` is the journal), `404` for another tenant's customer or vault or an asset the vault does not hold, `409` when the giving account holds less than `amount`, `400` |
+
+A reversal is bookkeeping: it does not move anything on chain. If the money is also sent back on chain, that transfer is booked as a vault outflow (I-09) on top of the reversal, and reconciliation (P-04) shows the difference. The accounts a correction takes from are locked, so two corrections never overdraw one: the second one waits and then sees what the first left.
+
 ## Assets and vaults (B-05)
 
 A tenant registers what it wants followed in three steps: the asset, the vault, then the asset on the vault. Only then does the indexer follow the asset's transfers into that vault. Registering **reads the chain**: nothing about a contract is taken from the request.
@@ -79,7 +92,7 @@ A tenant registers what it wants followed in three steps: the asset, the vault, 
 |---|---|
 | `payment.confirmed` | Payment attributed to a customer |
 | `payment.unattributed` | Transfer into a vault with no known id |
-| `payment.reversed` | (P2) |
+| `payment.reversed` | A payment was reversed by an administrator (P-05) |
 | `reconciliation.mismatch` | (P1) |
 
 Envelope: `{ "id": "evt_…", "type": "payment.confirmed", "api_version": "v1", "created_at": "…", "data": { <payment object> } }`. See [webhook-security](../security/webhook-security.md) and ADR-0012. The Zod schemas, fixtures and `parseWebhookEvent` helper are in [`@muxpay/shared`](../../packages/shared/README.md); unknown event types are rejected, and new fields are additive within `api_version: "v1"`.
