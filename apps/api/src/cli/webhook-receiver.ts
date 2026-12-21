@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-import { parseArgs } from "node:util";
 import { DEFAULT_DEMO_RECEIVER_PORT, DemoWebhookReceiver, TAMPER_OFF_PATH, TAMPER_ON_PATH, formatTamperState } from "../webhooks/demo-receiver.js";
+import { loadSecret, parseCli, parsePort, type CliArguments } from "../webhooks/demo-receiver-cli.js";
 
 const USAGE = `Usage: MUXPAY_WEBHOOK_SECRET=<whsec_...> node dist/cli/webhook-receiver.js [--port <n>] [--tamper] [--secret-file <path>]
 
@@ -21,48 +20,6 @@ Tamper switch while running (POST only, loopback):
 
 The API and worker need WEBHOOK_ALLOW_PRIVATE_TARGETS=true (development only) to register and deliver
 to this loopback URL.`;
-
-interface CliArguments {
-  readonly port: string | undefined;
-  readonly tamper: boolean;
-  readonly secretFile: string | undefined;
-  readonly help: boolean;
-}
-
-function parseCli(argv: string[]): CliArguments {
-  const { values } = parseArgs({
-    args: argv,
-    options: {
-      port: { type: "string" },
-      tamper: { type: "boolean" },
-      "secret-file": { type: "string" },
-      help: { type: "boolean", short: "h" },
-    },
-    allowPositionals: false,
-  });
-  return { port: values.port, tamper: values.tamper ?? false, secretFile: values["secret-file"], help: values.help ?? false };
-}
-
-function parsePort(raw: string | undefined): number {
-  if (raw === undefined) return DEFAULT_DEMO_RECEIVER_PORT;
-  if (!/^\d+$/.test(raw)) throw new RangeError("--port must be a whole number from 0 to 65535.");
-  const port = Number(raw);
-  if (port > 65_535) throw new RangeError("--port must be a whole number from 0 to 65535.");
-  return port;
-}
-
-function loadSecret(secretFile: string | undefined, env: NodeJS.ProcessEnv): string {
-  if (secretFile !== undefined) {
-    const secret = readFileSync(secretFile, "utf8").trim();
-    if (secret.length === 0) throw new RangeError("The webhook secret file is empty.");
-    return secret;
-  }
-  const secret = env.MUXPAY_WEBHOOK_SECRET;
-  if (secret === undefined || secret.length === 0) {
-    throw new RangeError("Set MUXPAY_WEBHOOK_SECRET or pass --secret-file <path> with the endpoint's signing secret.");
-  }
-  return secret;
-}
 
 async function main(): Promise<number> {
   let args: CliArguments;

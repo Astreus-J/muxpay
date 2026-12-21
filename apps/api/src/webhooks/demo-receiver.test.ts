@@ -1,6 +1,7 @@
 import { signWebhook, WEBHOOK_SIGNATURE_HEADER } from "@muxpay/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  DEFAULT_DEMO_RECEIVER_PORT,
   DEMO_RECEIVER_HOST,
   DemoWebhookReceiver,
   formatReceiverVerdict,
@@ -242,6 +243,58 @@ describe("the demo webhook receiver", () => {
     expect(get.status).toBe(405);
     expect(lines).toEqual(["REJECTED request:body_too_large"]);
     expect(MAX_DEMO_RECEIVER_BODY_BYTES).toBeGreaterThan(Buffer.byteLength(CONFIRMED_BODY));
+  });
+
+  it("accepts a body of exactly the limit and refuses one byte more", async () => {
+    const size = Buffer.byteLength(CONFIRMED_BODY);
+    const atLimit = await startReceiver({ maxBodyBytes: size });
+    expect((await post(atLimit.url, CONFIRMED_BODY)).status).toBe(200);
+    const overLimit = await startReceiver({ maxBodyBytes: size - 1 });
+    expect((await post(overLimit.url, CONFIRMED_BODY)).status).toBe(413);
+  });
+
+  it("changes the tamper switch with POST only, also when the URL carries a query string", async () => {
+    const { receiver, url } = await startReceiver();
+
+    const get = await fetch(`${url}${TAMPER_ON_PATH}`, { method: "GET" });
+    expect(get.status).toBe(405);
+    expect(get.headers.get("allow")).toBe("POST");
+    expect(receiver.tamper).toBe(false);
+    expect(lines).toEqual([]);
+
+    expect((await fetch(`${url}${TAMPER_ON_PATH}?now=1`, { method: "POST" })).status).toBe(200);
+    expect(receiver.tamper).toBe(true);
+    expect((await fetch(`${url}${TAMPER_OFF_PATH}?now=1`, { method: "POST" })).status).toBe(200);
+    expect(receiver.tamper).toBe(false);
+  });
+
+  it("refuses an empty secret, a port outside 0 to 65535 and a body limit that is not a positive whole number", () => {
+    const build = (options: Partial<DemoReceiverOptions>): DemoWebhookReceiver => new DemoWebhookReceiver({ secret: SECRET, ...options });
+    expect(() => build({ secret: "" })).toThrow(/non-empty webhook secret/);
+    for (const port of [-1, 65_536, 1.5, Number.NaN]) expect(() => build({ port }), String(port)).toThrow(/port must be a whole number/);
+    for (const port of [0, 1, 65_535]) expect(() => build({ port }), String(port)).not.toThrow();
+    for (const maxBodyBytes of [0, -1, 1.5])
+      expect(() => build({ maxBodyBytes }), String(maxBodyBytes)).toThrow(/maxBodyBytes must be a positive whole number/);
+    expect(() => build({ maxBodyBytes: 1 })).not.toThrow();
+  });
+
+  it("keeps the documented defaults: loopback, port 4000 and a 256 KiB body", () => {
+    expect(DEMO_RECEIVER_HOST).toBe("127.0.0.1");
+    expect(DEFAULT_DEMO_RECEIVER_PORT).toBe(4000);
+    expect(MAX_DEMO_RECEIVER_BODY_BYTES).toBe(256 * 1024);
+  });
+
+  it("answers the same address when started twice, and has none once stopped", async () => {
+    const { receiver, url } = await startReceiver();
+    expect((await receiver.start()).url).toBe(url);
+    expect(receiver.address?.url).toBe(url);
+    await receiver.stop();
+    expect(receiver.address).toBeUndefined();
+  });
+
+  it("says in the printed state which way the switch is", () => {
+    expect(formatTamperState(true)).toMatch(/^TAMPER ON:/);
+    expect(formatTamperState(false)).toMatch(/^TAMPER OFF:/);
   });
 
   it("formats a rejection without any payload or secret", () => {
