@@ -53,6 +53,8 @@ const schema = z.object({
   INDEXER_START_LEDGER: z.coerce.number().int().positive().optional(),
   INDEXER_POLL_INTERVAL_MS: z.coerce.number().int().min(MIN_POLL_INTERVAL_MS).default(2000),
   INDEXER_PAGE_LIMIT: z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).default(1000),
+  /** Reconciliation: a difference while the indexer is behind the chain by at most this many ledgers is `in_flight`, not a mismatch (P-04). */
+  RECONCILIATION_TOLERANCE_LEDGERS: z.coerce.number().int().min(0).max(1000).default(5),
   /** Allow-list of vault Wasm hashes for vault registration. */
   MUXPAY_VAULT_WASM_HASHES: list.pipe(z.array(z.string().regex(WASM_HASH))).default([]),
   /** Development only: register vaults whose Wasm hash is not in the allow-list. */
