@@ -50,6 +50,7 @@ MuxPayError
 
 - Retries: network errors, `429`, `5xx`, with exponential backoff and jitter, honoring `Retry-After`.
 - Mutating calls send a generated `Idempotency-Key` (UUID) **reused across retries** of the same call; callers may pass their own.
+- A call can opt out with `idempotencyKey: false`, for routes that refuse the header (`POST /v1/webhook-endpoints`). A mutating call without a key is retried only on `429`, never after a network error, a timeout or a `5xx`.
 - No retry on `4xx` other than `429`.
 
 ## Webhook verification

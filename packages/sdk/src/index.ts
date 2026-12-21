@@ -2,6 +2,10 @@
  * @muxpay/sdk entry point. No runtime dependencies (ADR-0009): the types below come from
  * @muxpay/shared and are erased at build time.
  */
+export { BROWSER_WARNING, MuxPay } from "./client.js";
+export type { MuxPayOptions } from "./client.js";
+export { HttpClient } from "./http.js";
+export type { FetchLike, HttpClientOptions, Query, RequestOptions } from "./http.js";
 export {
   apiErrorFor,
   AuthenticationError,
