@@ -1,5 +1,5 @@
 import { Address, Asset, encodeMuxedContractAddress, Keypair, Networks, scValToNative, StrKey, Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MuxPayError } from "../index.js";
 import { buildSacTransfer, type BuildSacTransferInput, SacTransferError } from "./index.js";
 
@@ -9,6 +9,9 @@ const issuer = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 3));
 const contractId = StrKey.encodeContract(Buffer.alloc(32, 4));
 const wAddress = encodeMuxedContractAddress(contractId, "1001");
 const asset = new Asset("MUXUSD", issuer.publicKey());
+// A transaction's `maxTime` comes from the clock. It is frozen, so that two builds can be compared byte by byte and a
+// timeout can be checked to the second.
+const NOW_SECONDS = 1_766_000_000;
 
 const input = (overrides: Partial<BuildSacTransferInput> = {}): BuildSacTransferInput => ({
   source: payer.publicKey(),
@@ -52,6 +55,14 @@ function refusal(run: () => unknown): SacTransferError {
 }
 
 describe("buildSacTransfer", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(NOW_SECONDS * 1000));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("builds an unsigned SAC transfer transaction to a W address", () => {
     const result = buildSacTransfer(input());
     const { tx, contractAddress, functionName, args, auth } = transferOf(result.xdr);
@@ -91,7 +102,7 @@ describe("buildSacTransfer", () => {
   it("defaults the fee to the base fee plus the Soroban resource fee, and allows both to be overridden", () => {
     const defaultTx = decode(buildSacTransfer(input()).xdr);
     expect(defaultTx.fee).toBe("5000100"); // 5,000,000 resource fee + 100 base fee
-    expect(BigInt(defaultTx.timeBounds?.maxTime ?? "0")).toBeGreaterThan(BigInt(Math.floor(Date.now() / 1000)));
+    expect(defaultTx.timeBounds?.maxTime).toBe(String(NOW_SECONDS + 120));
 
     const customFee = decode(buildSacTransfer(input({ fee: "250" })).xdr);
     expect(customFee.fee).toBe("5000250");
@@ -103,14 +114,11 @@ describe("buildSacTransfer", () => {
   });
 
   it("uses the given network passphrase and a custom timeout", () => {
-    const before = Math.floor(Date.now() / 1000);
     const result = buildSacTransfer(input({ networkPassphrase: Networks.PUBLIC, timeoutSeconds: 30 }));
     const { tx, contractAddress } = transferOf(result.xdr, Networks.PUBLIC);
-    const maxTime = Number(tx.timeBounds?.maxTime);
 
     expect(contractAddress).toBe(asset.contractId(Networks.PUBLIC));
-    expect(maxTime).toBeGreaterThanOrEqual(before + 29);
-    expect(maxTime).toBeLessThanOrEqual(before + 32);
+    expect(tx.timeBounds?.maxTime).toBe(String(NOW_SECONDS + 30));
   });
 
   it("never accepts or stores a secret key", () => {
