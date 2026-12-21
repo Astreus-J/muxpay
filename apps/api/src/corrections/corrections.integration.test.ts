@@ -109,6 +109,7 @@ describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integra
     it("answers 409 for a payment that is already reversed and books nothing the second time", async () => {
       const w = await setup("reverse-twice");
       const id = await payment(w, 10n, true);
+      await payment(w, 500n, true); // the customer still holds enough, so only the status can refuse the second reversal
       expect((await send(`/v1/payments/${id}/reversal`, w.key, { reason: "first" })).status).toBe(200);
 
       const second = await send(`/v1/payments/${id}/reversal`, w.key, { reason: "second" });
@@ -121,11 +122,12 @@ describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integra
     it("lets only one of two concurrent reversals through", async () => {
       const w = await setup("reverse-race");
       const id = await payment(w, 77n, true);
+      await payment(w, 500n, true); // enough left that the balance never refuses: the lock and the status do
 
       const results = await Promise.all([1, 2, 3, 4].map((n) => send(`/v1/payments/${id}/reversal`, w.key, { reason: `race ${n}` })));
 
       expect(results.map((result) => result.status).sort()).toEqual([200, 409, 409, 409]);
-      expect(await balancesOf(w)).toEqual({ holdings: 0n, customer: 0n, unattributed: 0n });
+      expect(await balancesOf(w)).toEqual({ holdings: 500n, customer: 500n, unattributed: 0n });
       expect(await journalsOf(id)).toHaveLength(2);
     });
 
