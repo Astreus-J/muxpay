@@ -97,6 +97,21 @@ async function refund(w: World, amount: bigint): Promise<void> {
 const journalsOf = (paymentId: string) => db.prisma.journal.findMany({ where: { paymentId }, orderBy: { id: "asc" }, include: { postings: true } });
 
 describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integration"] }, () => {
+  describe("rate limit", () => {
+    it("counts a reversal and an adjustment against the strict per-key limit, since both move money in the books", async () => {
+      const w = await setup("strict-limit");
+      const id = await payment(w, 100n, false);
+      api.rateLimitBuckets.length = 0;
+
+      expect((await send(`/v1/payments/${id}/reversal`, w.key, { reason: "limit" })).status).toBe(200);
+      expect(api.rateLimitBuckets.filter((bucket) => bucket.startsWith("strict:"))).toHaveLength(1);
+
+      const adjustment = { vaultId: w.vaultId, assetId: w.assetId, customerId: w.customerId, amount: "1", direction: "debit_customer", reason: "limit" };
+      await send("/v1/adjustments", w.key, adjustment);
+      expect(api.rateLimitBuckets.filter((bucket) => bucket.startsWith("strict:"))).toHaveLength(2);
+    });
+  });
+
   describe("POST /v1/payments/:id/reversal", () => {
     it("reverses a confirmed payment: the journal stays, the customer gives the amount up and the holdings do not move", async () => {
       const w = await setup("reverse-confirmed");
