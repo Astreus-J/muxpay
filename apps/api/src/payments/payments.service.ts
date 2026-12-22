@@ -85,12 +85,17 @@ export class PaymentsService {
   async vaultBalances(context: TenantContext, vaultId: string): Promise<VaultBalancesView> {
     const db = this.db.forTenant(context);
     if ((await db.vault.findUnique({ where: { id: vaultId }, select: { id: true } })) === null) throw notFound("Vault");
-    const sumsOf = async (type: "vault_holdings" | "unattributed" | "vault_outflows"): Promise<Map<string, bigint>> => {
+    const sumsOf = async (type: "vault_holdings" | "unattributed" | "vault_outflows" | "reversal_payable"): Promise<Map<string, bigint>> => {
       const rows = await db.posting.groupBy({ by: ["assetId"], where: { account: { type, vaultId } }, _sum: { amount: true } });
       return new Map(rows.map((row) => [row.assetId, row._sum.amount === null ? 0n : toAmount(row._sum.amount)]));
     };
-    const [holdings, unattributed, outflows] = [await sumsOf("vault_holdings"), await sumsOf("unattributed"), await sumsOf("vault_outflows")];
-    const assets = [...new Set([...holdings.keys(), ...unattributed.keys(), ...outflows.keys()])].sort();
+    const [holdings, unattributed, outflows, payable] = [
+      await sumsOf("vault_holdings"),
+      await sumsOf("unattributed"),
+      await sumsOf("vault_outflows"),
+      await sumsOf("reversal_payable"),
+    ];
+    const assets = [...new Set([...holdings.keys(), ...unattributed.keys(), ...outflows.keys(), ...payable.keys()])].sort();
     return {
       vaultId,
       assets: assets.map((assetId) => {
@@ -99,11 +104,14 @@ export class PaymentsService {
         const waiting = -(unattributed.get(assetId) ?? 0n);
         // What left the vault (I-09) lowers the total and not what customers were credited: they are the same people.
         const left = outflows.get(assetId) ?? 0n;
+        // What reversals owe back to payers (P-05): still in the vault, credited to no one, until the refund leaves.
+        const owed = -(payable.get(assetId) ?? 0n);
         return {
           assetId,
           total: total.toString(),
-          attributed: (total + left - waiting).toString(),
+          attributed: (total + left - waiting - owed).toString(),
           unattributed: waiting.toString(),
+          owedBack: owed.toString(),
           outflows: left.toString(),
         };
       }),

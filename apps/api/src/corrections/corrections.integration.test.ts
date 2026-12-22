@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase, fakeStrkey, fakeWasmHash, shouldRunDatabaseTests, type TestDatabase } from "../database/test-database.js";
-import { customerBalance, unattributedBalance, vaultHoldings } from "../ledger/balances.js";
+import { customerBalance, reversalPayable, unattributedBalance, vaultHoldings, vaultOutflows } from "../ledger/balances.js";
+import { postMovement } from "../ledger/movement-posting.js";
 import { postPayment } from "../ledger/payment-posting.js";
-import { accountAddress, contractAddress } from "../testing/sac-events.js";
+import { accountAddress, contractAddress, eventIdAt } from "../testing/sac-events.js";
 import { insertPaymentRow } from "../testing/payment-rows.js";
 import { createTestApp, type TestApp } from "../testing/test-app.js";
 
@@ -74,22 +75,40 @@ const balancesOf = async (w: World) => ({
   holdings: await vaultHoldings(db.prisma, w.vaultId, w.assetId),
   customer: await customerBalance(db.prisma, w.tenantId, w.customerId, w.assetId),
   unattributed: await unattributedBalance(db.prisma, w.vaultId, w.assetId),
+  owedBack: await reversalPayable(db.prisma, w.vaultId, w.assetId),
 });
+
+/** What the chain would say the vault holds: payments in, refunds out. Faked here as a number the test keeps. */
+async function refund(w: World, amount: bigint): Promise<void> {
+  const eventId = eventIdAt(9_000_000 + next(), 0);
+  await db.pool.query(
+    `INSERT INTO raw_events (network, event_id, ledger, closed_at, tx_hash, contract_id, topics, value)
+     SELECT v.network, $2, 1, now(), $3, a.sac_contract_id, '[]', 'AAAA' FROM vaults v, assets a WHERE v.id = $1 AND a.id = $4`,
+    [w.vaultId, eventId, "cd".repeat(32), w.assetId],
+  );
+  const { rows } = await db.pool.query<{ id: string }>(
+    `INSERT INTO vault_movements (id, tenant_id, network, event_id, vault_id, asset_id, kind, amount, counterparty, tx_hash, ledger, occurred_at)
+     SELECT gen_random_uuid(), $1, v.network, $2, v.id, $4, 'outflow', $5, $6, $3, 1, now() FROM vaults v WHERE v.id = $7 RETURNING id`,
+    [w.tenantId, eventId, "cd".repeat(32), w.assetId, amount.toString(), fakeStrkey("C", next()), w.vaultId],
+  );
+  const movementId = rows[0]?.id ?? "";
+  await db.prisma.$transaction((tx) => postMovement(tx, { tenantId: w.tenantId, movementId, vaultId: w.vaultId, assetId: w.assetId, amount }));
+}
 const journalsOf = (paymentId: string) => db.prisma.journal.findMany({ where: { paymentId }, orderBy: { id: "asc" }, include: { postings: true } });
 
 describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integration"] }, () => {
   describe("POST /v1/payments/:id/reversal", () => {
-    it("reverses a confirmed payment: the journal stays, the balances change by the amount", async () => {
+    it("reverses a confirmed payment: the journal stays, the customer gives the amount up and the holdings do not move", async () => {
       const w = await setup("reverse-confirmed");
       const id = await payment(w, 1500n, true);
-      expect(await balancesOf(w)).toEqual({ holdings: 1500n, customer: 1500n, unattributed: 0n });
+      expect(await balancesOf(w)).toEqual({ holdings: 1500n, customer: 1500n, unattributed: 0n, owedBack: 0n });
       const before = await journalsOf(id);
 
       const { status, body } = await send(`/v1/payments/${id}/reversal`, w.key, { reason: "Chargeback of invoice 42" });
 
       expect(status).toBe(200);
       expect(body).toMatchObject({ id, status: "reversed", amount: "1500", customerId: w.customerId });
-      expect(await balancesOf(w)).toEqual({ holdings: 0n, customer: 0n, unattributed: 0n });
+      expect(await balancesOf(w)).toEqual({ holdings: 1500n, customer: 0n, unattributed: 0n, owedBack: 1500n });
       const after = await journalsOf(id);
       expect(after.map((journal) => journal.kind)).toEqual(["payment", "reversal"]);
       expect(after[0]).toEqual(before[0]); // history intact: the payment journal and its postings are as they were
@@ -99,11 +118,43 @@ describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integra
     it("reverses an unattributed payment out of the unattributed pool", async () => {
       const w = await setup("reverse-unattributed");
       const id = await payment(w, 900n, false);
-      expect(await balancesOf(w)).toEqual({ holdings: 900n, customer: 0n, unattributed: 900n });
+      expect(await balancesOf(w)).toEqual({ holdings: 900n, customer: 0n, unattributed: 900n, owedBack: 0n });
 
       expect((await send(`/v1/payments/${id}/reversal`, w.key, { reason: "Sent by mistake" })).status).toBe(200);
 
-      expect(await balancesOf(w)).toEqual({ holdings: 0n, customer: 0n, unattributed: 0n });
+      expect(await balancesOf(w)).toEqual({ holdings: 900n, customer: 0n, unattributed: 0n, owedBack: 900n });
+    });
+
+    it("keeps the vault holdings equal to the chain through the whole cycle: payment, reversal, refund", async () => {
+      const w = await setup("reverse-cycle");
+      let chain = 0n;
+      const gap = async (): Promise<bigint> => chain - (await vaultHoldings(db.prisma, w.vaultId, w.assetId));
+
+      const id = await payment(w, 1500n, true);
+      chain += 1500n;
+      expect(await gap(), "payment confirmed").toBe(0n);
+
+      expect((await send(`/v1/payments/${id}/reversal`, w.key, { reason: "Refund requested" })).status).toBe(200);
+      expect(await gap(), "reversed, money still in the vault").toBe(0n);
+
+      await refund(w, 1500n);
+      chain -= 1500n;
+      expect(await gap(), "refund sent and booked").toBe(0n);
+      expect(await balancesOf(w)).toEqual({ holdings: 0n, customer: 0n, unattributed: 0n, owedBack: 1500n });
+      expect(await vaultOutflows(db.prisma, w.vaultId, w.assetId)).toBe(1500n);
+    });
+
+    it("shows what is owed back apart in the vault balances, and not as credited to customers", async () => {
+      const w = await setup("reverse-view");
+      await payment(w, 300n, true);
+      const id = await payment(w, 200n, true);
+      await send(`/v1/payments/${id}/reversal`, w.key, { reason: "x" });
+
+      const res = await api.call(`/v1/vaults/${w.vaultId}/balances`, { key: w.key });
+
+      expect(((await res.json()) as { assets: unknown[] }).assets).toEqual([
+        { assetId: w.assetId, total: "500", attributed: "300", unattributed: "0", owedBack: "200", outflows: "0" },
+      ]);
     });
 
     it("answers 409 for a payment that is already reversed and books nothing the second time", async () => {
@@ -127,7 +178,7 @@ describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integra
       const results = await Promise.all([1, 2, 3, 4].map((n) => send(`/v1/payments/${id}/reversal`, w.key, { reason: `race ${n}` })));
 
       expect(results.map((result) => result.status).sort()).toEqual([200, 409, 409, 409]);
-      expect(await balancesOf(w)).toEqual({ holdings: 500n, customer: 500n, unattributed: 0n });
+      expect(await balancesOf(w)).toEqual({ holdings: 577n, customer: 500n, unattributed: 0n, owedBack: 77n });
       expect(await journalsOf(id)).toHaveLength(2);
     });
 
@@ -244,10 +295,10 @@ describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integra
       const credited = await send("/v1/adjustments", w.key, adjustment(w, "400", "credit_customer"));
       expect(credited.status).toBe(201);
       expect(credited.body).toMatchObject({ amount: "400", direction: "credit_customer" });
-      expect(await balancesOf(w)).toEqual({ holdings: 1000n, customer: 400n, unattributed: 600n });
+      expect(await balancesOf(w)).toEqual({ holdings: 1000n, customer: 400n, unattributed: 600n, owedBack: 0n });
 
       expect((await send("/v1/adjustments", w.key, adjustment(w, "150", "debit_customer"))).status).toBe(201);
-      expect(await balancesOf(w)).toEqual({ holdings: 1000n, customer: 250n, unattributed: 750n });
+      expect(await balancesOf(w)).toEqual({ holdings: 1000n, customer: 250n, unattributed: 750n, owedBack: 0n });
 
       const journals = await db.prisma.journal.findMany({ where: { tenantId: w.tenantId, kind: "adjustment" }, include: { postings: true } });
       expect(journals).toHaveLength(2);
@@ -264,7 +315,7 @@ describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integra
       expect((await send("/v1/adjustments", w.key, adjustment(w, "101", "credit_customer"))).status).toBe(409);
       expect((await send("/v1/adjustments", w.key, adjustment(w, "1", "debit_customer"))).status).toBe(409);
       expect((await send("/v1/adjustments", w.key, adjustment(w, "100", "credit_customer"))).status).toBe(201);
-      expect(await balancesOf(w)).toEqual({ holdings: 100n, customer: 100n, unattributed: 0n });
+      expect(await balancesOf(w)).toEqual({ holdings: 100n, customer: 100n, unattributed: 0n, owedBack: 0n });
       expect((await send("/v1/adjustments", w.key, adjustment(w, "1", "credit_customer"))).status).toBe(409);
     });
 
@@ -275,7 +326,7 @@ describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integra
       const results = await Promise.all(Array.from({ length: 6 }, () => send("/v1/adjustments", w.key, adjustment(w, "40", "credit_customer"))));
 
       expect(results.map((result) => result.status).sort()).toEqual([201, 201, 409, 409, 409, 409]);
-      expect(await balancesOf(w)).toEqual({ holdings: 100n, customer: 80n, unattributed: 20n });
+      expect(await balancesOf(w)).toEqual({ holdings: 100n, customer: 80n, unattributed: 20n, owedBack: 0n });
     });
 
     it("audits the adjustment with its reason and amount", async () => {
