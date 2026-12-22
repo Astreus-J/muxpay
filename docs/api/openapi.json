@@ -5905,7 +5905,7 @@
                 "owedBack": {
                   "type": "string",
                   "pattern": "^[0-9]+$",
-                  "description": "What reversals owe back to payers: still in the vault, credited to no one, until the refund is sent and booked as an outflow."
+                  "description": "What reversals have moved out of customers' and the unattributed balances to be paid back, in total. It is credited to no one and is not reduced when a refund is booked: the refund lowers `total` and `outflows` instead."
                 },
                 "outflows": {
                   "type": "string",

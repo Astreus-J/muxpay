@@ -65,7 +65,7 @@ export const vaultBalancesSchema = z.object({
         attributed: amount.describe("The part credited to customers. What left the vault does not reduce it."),
         unattributed: amount.describe("The part that arrived without a known destination and waits for an owner."),
         owedBack: amount.describe(
-          "What reversals owe back to payers: still in the vault, credited to no one, until the refund is sent and booked as an outflow.",
+          "What reversals have moved out of customers' and the unattributed balances to be paid back, in total. It is credited to no one and is not reduced when a refund is booked: the refund lowers `total` and `outflows` instead.",
         ),
         outflows: amount.describe("What left the vault with no customer behind it: sweeps, withdrawals, burns and clawbacks."),
       }),
