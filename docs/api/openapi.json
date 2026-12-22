@@ -2743,6 +2743,254 @@
         ]
       }
     },
+    "/v1/reconciliations": {
+      "post": {
+        "description": "Reads the vault's balance of the asset from the chain and compares it with the subledger (`VAULT_HOLDINGS`). The books are read first, with the ledger the indexer had reached, and the chain after, at its latest ledger; the answer says both ledgers. While the indexer is behind the chain by no more than the tolerance a difference is `in_flight`, not a mismatch. A `mismatch` queues a `reconciliation.mismatch` webhook, once per chain ledger and difference. Nothing is stored besides that event. Counts against the strict rate limit, since each run asks the node. Accepts an optional Idempotency-Key: a replay answers with the stored result and does not ask the node again.",
+        "operationId": "runReconciliation",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional key of 1 to 255 visible ASCII characters. The first successful response is stored for 24 hours and replayed for the same method, target and body; a different request with the same key answers 422. Replays carry `Idempotent-Replayed: true`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[!-~]{1,255}$"
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": false,
+            "description": "Optional request id matching `[A-Za-z0-9._-]{8,64}`. Echoed in the response; otherwise one is generated.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{8,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunReconciliationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The comparison.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotent-Replayed": {
+                "description": "Present with value `true` when the response was replayed for a stored Idempotency-Key.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid: `validation_failed` (bad body, query, path or header) or `bad_request` (malformed JSON or invalid cursor).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, malformed, unknown, revoked or expired (`unauthorized`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "Bearer challenge sent with every 401.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required scope or the tenant is suspended (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The vault is not the caller's, or the asset is not registered (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The same Idempotency-Key is still being processed (`conflict`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The vault does not hold the asset (`asset_not_supported`), or the Idempotency-Key was used with another request (`idempotency_key_reuse`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The rate limit was exceeded (`rate_limited`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Whole seconds until the rate-limit window resets.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (`internal_error`). Details are logged and never returned.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The Stellar node could not be reached (`service_unavailable`). Try again.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Compare a vault's balance on chain with the books",
+        "tags": [
+          "reconciliations"
+        ]
+      }
+    },
     "/v1/assets": {
       "post": {
         "description": "Requires the `admin` scope and the strict rate limit. Reads the contract from the chain: the asset code, issuer and decimals come from the contract itself, never from the request, and anything that is not a Stellar Asset Contract is refused. `network` must be the network this deployment follows. Assets belong to no tenant, so registering one that is known answers 200 with it and writes nothing. Accepts an optional Idempotency-Key.",
@@ -5674,6 +5922,123 @@
         "required": [
           "vaultId",
           "assets"
+        ]
+      },
+      "RunReconciliationDto": {
+        "type": "object",
+        "properties": {
+          "vaultId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "assetId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "vaultId",
+          "assetId"
+        ]
+      },
+      "ReconciliationDto": {
+        "type": "object",
+        "properties": {
+          "vaultId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "assetId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "in_flight",
+              "mismatch"
+            ],
+            "description": "`matched`: the books agree with the chain. `mismatch`: they differ. `in_flight`: they differ, but the indexer is only a few ledgers behind the chain, so the difference may be ledgers it has not applied yet; ask again in a few seconds."
+          },
+          "onChainBalance": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,38})$",
+            "description": "What the vault holds of the asset on chain, in base units, as of `chainLedger`."
+          },
+          "subledgerBalance": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,38})$",
+            "description": "`VAULT_HOLDINGS` of the vault and asset, in base units, as of `indexedLedger`."
+          },
+          "difference": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,38})$",
+            "description": "`onChainBalance - subledgerBalance`: above zero when the chain holds more than the books."
+          },
+          "indexedLedger": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "The ledger the indexer had scanned up to when the books were read. 0 when it never ran."
+          },
+          "chainLedger": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "The ledger the chain balance was read at."
+          },
+          "lagLedgers": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many ledgers the chain read is ahead of the indexer."
+          },
+          "causes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "unindexed_ledger",
+                "unattributed",
+                "clawback"
+              ]
+            },
+            "description": "Candidate explanations of a difference, not proofs. Empty when matched, or when nothing explains it."
+          },
+          "unattributedBalance": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,38})$",
+            "description": "Part of the books that is money no customer owns."
+          },
+          "outflows": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,38})$",
+            "description": "What has left the vault with no customer behind it: sweeps, withdrawals, burns and clawbacks."
+          },
+          "webhookQueued": {
+            "type": "boolean",
+            "description": "True when this run queued a `reconciliation.mismatch` event. Only a `mismatch` does, once per chain ledger and difference."
+          }
+        },
+        "required": [
+          "vaultId",
+          "assetId",
+          "status",
+          "onChainBalance",
+          "subledgerBalance",
+          "difference",
+          "indexedLedger",
+          "chainLedger",
+          "lagLedgers",
+          "causes",
+          "unattributedBalance",
+          "outflows",
+          "webhookQueued"
         ]
       },
       "RegisterAssetDto": {

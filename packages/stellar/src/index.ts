@@ -14,6 +14,8 @@ export {
 export type { SacFilterErrorReason } from "./sac-filters.js";
 export { contractInstanceKey, ContractInstanceError, parseContractInstance, readContractInstance } from "./contract-instance.js";
 export type { ContractInstance, ContractInstanceErrorReason, ContractInstanceLookup, LedgerEntryReader, SacAsset } from "./contract-instance.js";
+export { parseTokenBalance, readTokenBalance, TokenBalanceError, tokenBalanceKey } from "./token-balance.js";
+export type { TokenBalance, TokenBalanceErrorReason, TokenBalanceLookup } from "./token-balance.js";
 export { RpcClient } from "./rpc-client.js";
 export type {
   CallOptions,

@@ -30,6 +30,15 @@ describe("webhook delivery settings", () => {
   });
 });
 
+describe("reconciliation settings", () => {
+  it("tolerates 5 ledgers of indexer lag by default, and accepts 0 to 1000", () => {
+    expect(load({})().RECONCILIATION_TOLERANCE_LEDGERS).toBe(5);
+    expect(load({ RECONCILIATION_TOLERANCE_LEDGERS: "0" })().RECONCILIATION_TOLERANCE_LEDGERS).toBe(0);
+    expect(load({ RECONCILIATION_TOLERANCE_LEDGERS: "1000" })).not.toThrow();
+    for (const bad of ["-1", "1001", "2.5", "some"]) expect(load({ RECONCILIATION_TOLERANCE_LEDGERS: bad }), bad).toThrow("RECONCILIATION_TOLERANCE_LEDGERS");
+  });
+});
+
 describe("indexer lag and metrics settings", () => {
   it("default to the thresholds of monitoring.md and no metrics listener", () => {
     expect(load({})()).toMatchObject({ INDEXER_LAG_DEGRADED_LEDGERS: 20, INDEXER_STALE_AFTER_SECONDS: 120, METRICS_HOST: "127.0.0.1" });
