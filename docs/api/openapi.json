@@ -5890,7 +5890,7 @@
                 "total": {
                   "type": "string",
                   "pattern": "^-?[0-9]+$",
-                  "description": "What the subledger says the vault holds in this asset: attributed plus unattributed, minus what left it. Below zero when more left than the subledger saw arrive, for example funds that were there before the vault was registered."
+                  "description": "What the subledger says the vault holds in this asset: attributed plus unattributed plus owed back, minus what left it. Below zero when more left than the subledger saw arrive, for example funds that were there before the vault was registered."
                 },
                 "attributed": {
                   "type": "string",
@@ -5901,6 +5901,11 @@
                   "type": "string",
                   "pattern": "^[0-9]+$",
                   "description": "The part that arrived without a known destination and waits for an owner."
+                },
+                "owedBack": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$",
+                  "description": "What reversals owe back to payers: still in the vault, credited to no one, until the refund is sent and booked as an outflow."
                 },
                 "outflows": {
                   "type": "string",
@@ -5913,6 +5918,7 @@
                 "total",
                 "attributed",
                 "unattributed",
+                "owedBack",
                 "outflows"
               ]
             },
