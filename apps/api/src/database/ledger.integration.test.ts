@@ -125,6 +125,8 @@ describe.skipIf(!shouldRunDatabaseTests)("accounts", { tags: ["integration"] }, 
       { tenant: w.tenant, type: "customer", vault: w.vault, customer: c, asset: w.asset },
       { tenant: w.tenant, type: "customer", asset: w.asset },
       { tenant: w.tenant, type: "unattributed", asset: w.asset },
+      { tenant: w.tenant, type: "reversal_payable", asset: w.asset },
+      { tenant: w.tenant, type: "reversal_payable", vault: w.vault, customer: c, asset: w.asset },
       { tenant: w.tenant, type: "vault_holdings", vault: w.vault, customer: c, asset: w.asset },
     ];
     for (const columns of invalid) {

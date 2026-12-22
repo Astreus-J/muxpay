@@ -87,24 +87,25 @@ export function planMovementPostings(input: MovementPostingInput): MovementPosti
 
 export interface ReversalPostingPlan {
   readonly journal: { readonly tenantId: string; readonly kind: "reversal"; readonly paymentId: string };
-  /** The vault holdings credit first, then the debit of the account that held the payment; the amounts sum to zero. */
+  /** The debit of the account that held the payment first, then the credit of the vault's reversal-payable account; the amounts sum to zero. */
   readonly legs: readonly [PostingLeg, PostingLeg];
 }
 
 /**
- * Plans the journal that undoes a payment (P-05): the exact opposite of its payment journal, so the vault holdings
- * lose `X` (credit, `-X`) and the account that holds the payment, the customer's or the unattributed one, gives it back
- * (debit, `+X`). The payment journal is never edited: the reversal is a second journal that cancels it.
+ * Plans the journal that undoes a payment (P-05): the account that holds the payment, the customer's or the unattributed
+ * one, gives it up (debit, `+X`) and the vault's reversal-payable account takes it (credit, `-X`): what is owed back to the payer.
+ * The vault holdings do not move, because the money is still in the vault until the refund is sent; that refund is booked
+ * later as a vault movement (I-09), so the holdings and the chain agree at every step. The payment journal is never edited.
  */
 export function planReversalPostings(input: PaymentPostingInput): ReversalPostingPlan {
   const payment = planPaymentPostings(input);
-  const [holdings, credit] = payment.legs;
+  const [, holder] = payment.legs;
   const { tenantId, paymentId } = payment.journal;
   return {
     journal: { tenantId, kind: "reversal", paymentId },
     legs: [
-      { account: holdings.account, amount: -holdings.amount },
-      { account: credit.account, amount: -credit.amount },
+      { account: holder.account, amount: -holder.amount },
+      { account: { type: "reversal_payable", tenantId, vaultId: input.vaultId, assetId: input.assetId }, amount: holder.amount },
     ],
   };
 }

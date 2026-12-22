@@ -58,7 +58,8 @@ const legsOf = (resolved: readonly { account: { id: string }; leg: PostingLeg }[
   resolved.map(({ account, leg }) => ({ accountId: account.id, assetId, amount: leg.amount }));
 
 /**
- * Books the reversal of a payment: a second journal that cancels the payment's journal (P-05). The payment journal stays as it was.
+ * Books the reversal of a payment: a second journal that takes the payment out of the account that holds it and puts it
+ * in the vault's reversal-payable account (P-05). The payment journal stays as it was and the vault holdings do not move.
  * `input.customerId` is whoever holds the payment now. A payment has one reversal journal (UNIQUE(kind, payment_id)),
  * so a second attempt fails on that constraint, a backstop behind the status check the caller makes under a lock.
  *
@@ -66,17 +67,17 @@ const legsOf = (resolved: readonly { account: { id: string }; leg: PostingLeg }[
  */
 export async function postReversal(db: CorrectionDb, input: PaymentPostingInput): Promise<string> {
   const plan = planReversalPostings(input);
-  const [holdingsLeg, holderLeg] = plan.legs;
-  const holdings = await ensureAccount(db, holdingsLeg.account);
+  const [holderLeg, payableLeg] = plan.legs;
   const holder = await ensureAccount(db, holderLeg.account);
-  await lockAndCheck(db, [holdings.id, holder.id], { id: holder.id, key: holderLeg.account }, input.amount);
+  const payable = await ensureAccount(db, payableLeg.account);
+  await lockAndCheck(db, [holder.id, payable.id], { id: holder.id, key: holderLeg.account }, input.amount);
   return writeJournal(
     db,
     plan.journal,
     legsOf(
       [
-        { account: holdings, leg: holdingsLeg },
         { account: holder, leg: holderLeg },
+        { account: payable, leg: payableLeg },
       ],
       input.assetId,
     ),

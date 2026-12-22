@@ -23,3 +23,8 @@ export async function unattributedBalance(db: BalanceDb, vaultId: string, assetI
 
 /** What has left a vault with no customer behind it: sweeps, withdrawals, burns and clawbacks (I-09). Never negative. */
 export const vaultOutflows = (db: BalanceDb, vaultId: string, assetId: string): Promise<bigint> => sumOf(db, { type: "vault_outflows", vaultId, assetId });
+
+/** What a vault owes back to payers after reversals, until the refunds leave it (P-05). A credit, stored negative, like a customer's. */
+export async function reversalPayable(db: BalanceDb, vaultId: string, assetId: string): Promise<bigint> {
+  return -(await sumOf(db, { type: "reversal_payable", vaultId, assetId }));
+}

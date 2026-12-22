@@ -55,6 +55,8 @@ enum AccountType {
   unattributed
   /// What left a vault with no customer behind it: the other side of a vault movement (I-09).
   vault_outflows
+  /// Money owed back to the payer after a reversal, until the refund leaves the vault (P-05).
+  reversal_payable
 
   @@map("account_type")
 }

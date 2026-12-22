@@ -141,18 +141,22 @@ describe("planMovementPostings", () => {
 });
 
 describe("planReversalPostings", () => {
-  it.each([CUSTOMER, null])("is the exact opposite of the payment journal (customer %s)", (customerId) => {
+  const payable = { type: "reversal_payable", tenantId: TENANT, vaultId: VAULT, assetId: ASSET };
+
+  it.each([CUSTOMER, null])("takes the payment out of the account that held it and owes it back (customer %s)", (customerId) => {
     const payment = planPaymentPostings(input({ customerId }));
     const reversal = planReversalPostings(input({ customerId }));
     expect(reversal.journal).toEqual({ tenantId: TENANT, kind: "reversal", paymentId: PAYMENT });
-    expect(reversal.legs.map((leg) => leg.account)).toEqual(payment.legs.map((leg) => leg.account));
-    expect(reversal.legs.map((leg) => leg.amount)).toEqual(payment.legs.map((leg) => -leg.amount));
+    expect(reversal.legs).toEqual([
+      { account: payment.legs[1].account, amount: 2_500n },
+      { account: payable, amount: -2_500n },
+    ]);
   });
 
-  it("gives the vault holdings back first, then the account that held the payment", () => {
-    const [holdings, holder] = planReversalPostings(input()).legs;
-    expect(holdings).toEqual({ account: { type: "vault_holdings", tenantId: TENANT, vaultId: VAULT, assetId: ASSET }, amount: -2_500n });
-    expect(holder).toEqual({ account: { type: "customer", tenantId: TENANT, customerId: CUSTOMER, assetId: ASSET }, amount: 2_500n });
+  it("never touches the vault holdings: the money is still in the vault until the refund leaves it", () => {
+    for (const customerId of [CUSTOMER, null]) {
+      expect(planReversalPostings(input({ customerId })).legs.map((leg) => leg.account.type)).not.toContain("vault_holdings");
+    }
   });
 
   it("balances to zero, also for the largest i128, and refuses an amount that is not a payment amount", () => {
