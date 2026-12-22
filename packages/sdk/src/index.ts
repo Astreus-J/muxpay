@@ -6,6 +6,8 @@ export { BROWSER_WARNING, MuxPay } from "./client.js";
 export type { MuxPayOptions } from "./client.js";
 export { HttpClient } from "./http.js";
 export type { FetchLike, HttpClientOptions, Query, RequestOptions } from "./http.js";
+export { CustomersResource, paginated, PaymentsResource } from "./resources/index.js";
+export type { ListPaymentsParams, Page, PageRequest, Paginated } from "./resources/index.js";
 export {
   apiErrorFor,
   AuthenticationError,
@@ -22,8 +24,13 @@ export {
 export type { ApiErrorResponse, SignatureErrorCode } from "./errors.js";
 export type {
   ApiErrorCode,
+  Balances,
+  CustomerBalance,
+  Payment,
   PaymentConfirmedData,
   PaymentConfirmedEvent,
+  PaymentFilters,
+  PaymentStatus,
   PaymentUnattributedData,
   PaymentUnattributedEvent,
   ProblemDetails,
@@ -31,6 +38,8 @@ export type {
   ReconciliationMismatchCause,
   ReconciliationMismatchData,
   ReconciliationMismatchEvent,
+  VaultAssetBalance,
+  VaultBalances,
   WebhookEvent,
   WebhookEventType,
 } from "@muxpay/shared";
