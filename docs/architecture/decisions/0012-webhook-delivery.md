@@ -30,6 +30,14 @@ Tenants need reliable, verifiable notifications. Delivery to external HTTP endpo
 - **Fan-out is a snapshot at write time.** An endpoint created later gets no past event; one disabled later keeps its deliveries, and W-05 decides whether to send them.
 - **One event per payment and type.** The dedupe key is `<type>:<payment id>`, enforced by the table, not only by the code.
 
+## Amendment 2026-12-22 (W-08, secret rotation)
+
+- **The API rotates, the worker dual-signs.** `POST /v1/webhook-endpoints/{id}/rotate-secret` returns the new secret once (`Cache-Control: no-store`, `Idempotency-Key` refused, `admin` + `write`, strict rate limit) and copies the replaced sealed secret into `previous_secret_ciphertext` / `previous_secret_key_id` with `previous_secret_expires_at = now + WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS`. The variable defaults to `86400` (24 h), accepts `0` (no overlap, previous columns `NULL`) through `2592000` (30 days), and is read when rotating, so changing it affects later rotations only. A disabled endpoint gives `409 conflict`; unknown and foreign ids give `404`; the audit action is `webhook_endpoint.secret_rotated`.
+- **Two `v1` values while the window is open.** The worker reads the endpoint on every attempt. If `previous_secret_expires_at > attempt time`, the header is `t=...,v1=<current>,v1=<previous>`; otherwise only the current secret is sent. Receivers accept either during the window (already the shared verifier's rule). At or after the expiry instant the previous secret is ignored and not opened.
+- **One previous secret only.** Rotating again before the window closes replaces the previous secret with the one being replaced then; the agreement is "current and immediately previous", not an unbounded history.
+- **Both secrets must open.** If the unexpired previous secret cannot be opened (missing or wrong key), the attempt fails like an unreadable current secret and is retried; it never sends a partial signature set. The log and error text still name no secret.
+- **Database rule.** A migration adds CHECKs equivalent to the current-secret ones for the previous secret (minimum ciphertext length, key id shape, expiry strictly after `created_at`) and all-or-none on the three columns.
+
 ## Amendment 2026-12-19 (W-05, the delivery worker)
 - **Nine attempts.** The schedule is the first attempt plus the eight waits, so a delivery gets nine tries over about two days (the waits add up to 44 h 36 min 10 s before jitter) and is `failed` after the ninth. `attempt_count` counts tries, the waits are indexed by it.
 - **The jitter is uniform** over 80% to 120% of each wait, drawn per attempt.

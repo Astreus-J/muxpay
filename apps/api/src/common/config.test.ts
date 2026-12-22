@@ -26,7 +26,17 @@ describe("webhook delivery settings", () => {
     for (const bad of ["0", "201", "-1", "2.5", "lots"]) expect(load({ WEBHOOK_DELIVERY_CONCURRENCY: bad }), bad).toThrow("WEBHOOK_DELIVERY_CONCURRENCY");
     expect(load({ WEBHOOK_RECONCILE_INTERVAL_MS: "250" })).not.toThrow();
     expect(load({ WEBHOOK_RECONCILE_INTERVAL_MS: "300000" })).not.toThrow();
-    for (const bad of ["249", "300001", "0", "1.5", "soon"]) expect(load({ WEBHOOK_RECONCILE_INTERVAL_MS: bad }), bad).toThrow("WEBHOOK_RECONCILE_INTERVAL_MS");
+    expect(load({ WEBHOOK_RECONCILE_INTERVAL_MS: "300001" }), "300001").toThrow("WEBHOOK_RECONCILE_INTERVAL_MS");
+    for (const bad of ["249", "0", "1.5", "soon"]) expect(load({ WEBHOOK_RECONCILE_INTERVAL_MS: bad }), bad).toThrow("WEBHOOK_RECONCILE_INTERVAL_MS");
+  });
+
+  it("bounds the secret rotation overlap to 0-30 days, defaulting to 24 hours", () => {
+    expect(load({})().WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS).toBe(86_400);
+    expect(load({ WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS: "0" })().WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS).toBe(0);
+    expect(load({ WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS: "2592000" })().WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS).toBe(2_592_000);
+    for (const bad of ["-1", "2592001", "1.5", "forever"]) {
+      expect(load({ WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS: bad }), bad).toThrow("WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS");
+    }
   });
 });
 
@@ -77,6 +87,7 @@ describe("loadConfig", () => {
       WEBHOOK_ALLOW_PRIVATE_TARGETS: false,
       WEBHOOK_DELIVERY_CONCURRENCY: 10,
       WEBHOOK_RECONCILE_INTERVAL_MS: 5000,
+      WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS: 86_400,
     });
     expect(config.INDEXER_START_LEDGER).toBeUndefined();
   });

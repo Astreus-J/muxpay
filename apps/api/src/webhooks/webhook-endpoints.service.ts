@@ -8,7 +8,7 @@ import { AppException, ErrorCode } from "../common/errors.js";
 import { SecretBox } from "../common/secret-box.js";
 import { APP_CONFIG, SECRET_BOX } from "../common/tokens.js";
 import { TenantDbService } from "../database/tenant-db.js";
-import type { CreatedWebhookEndpointView, WebhookEndpointView } from "./webhook-endpoint.dto.js";
+import type { CreatedWebhookEndpointView, RotatedWebhookEndpointView, WebhookEndpointView } from "./webhook-endpoint.dto.js";
 import { validateWebhookUrl } from "./webhook-url.js";
 
 /** `whsec_` + 32 random bytes in base64url (webhook-security.md). */
@@ -86,6 +86,49 @@ export class WebhookEndpointsService {
   async list(ctx: TenantContext): Promise<WebhookEndpointView[]> {
     const rows = await this.db.forTenant(ctx).webhookEndpoint.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: VIEW_FIELDS });
     return rows.map(toView);
+  }
+
+  /**
+   * Issues a new signing secret and keeps the replaced one encrypted for the configured overlap (W-08), so the delivery
+   * worker can sign with both while receivers switch over. Returns the new secret once, like creation. A disabled
+   * endpoint is refused: nothing would be signed with the new secret anyway.
+   */
+  async rotateSecret(ctx: TenantContext, id: string, ip: string | null): Promise<RotatedWebhookEndpointView> {
+    if (!UUID.test(id)) throw new AppException(404, ErrorCode.NotFound, NOT_FOUND);
+    const endpoints = this.db.forTenant(ctx).webhookEndpoint;
+    const row = await endpoints.findUnique({
+      where: { id },
+      select: { ...VIEW_FIELDS, secretCiphertext: true, secretKeyId: true },
+    });
+    if (row === null) throw new AppException(404, ErrorCode.NotFound, NOT_FOUND);
+    if (row.status === "disabled") throw new AppException(409, ErrorCode.Conflict, "Webhook endpoint is disabled.");
+
+    const secret = generateWebhookSecret();
+    const sealed = this.secrets.seal(secret, webhookSecretContext(ctx.tenantId));
+    const overlapSeconds = this.config.WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS;
+    const previousSecretExpiresAt = overlapSeconds === 0 ? null : new Date(Date.now() + overlapSeconds * 1000);
+    const updated = await endpoints.update({
+      where: { id },
+      data: {
+        secretCiphertext: new Uint8Array(sealed.ciphertext),
+        secretKeyId: sealed.keyId,
+        previousSecretCiphertext: previousSecretExpiresAt === null ? null : row.secretCiphertext,
+        previousSecretKeyId: previousSecretExpiresAt === null ? null : row.secretKeyId,
+        previousSecretExpiresAt,
+      },
+      select: VIEW_FIELDS,
+    });
+    await this.audit.record(ctx, {
+      action: "webhook_endpoint.secret_rotated",
+      resourceType: "webhook_endpoint",
+      resourceId: id,
+      ip,
+      details: {
+        host: new URL(updated.url).host,
+        previousSecretExpiresAt: previousSecretExpiresAt?.toISOString() ?? null,
+      },
+    });
+    return { ...toView(updated), secret, previousSecretExpiresAt: previousSecretExpiresAt?.toISOString() ?? null };
   }
 
   /** Disables an endpoint; disabling a disabled one changes nothing. Another tenant's id is "not found". */

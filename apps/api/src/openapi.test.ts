@@ -126,6 +126,7 @@ describe("OpenAPI contract", () => {
       "/v1/webhook-deliveries": ["get"],
       "/v1/webhook-endpoints": ["get", "post"],
       "/v1/webhook-endpoints/{id}": ["delete"],
+      "/v1/webhook-endpoints/{id}/rotate-secret": ["post"],
     });
   });
 
@@ -184,7 +185,7 @@ describe("OpenAPI contract", () => {
         }
       }
     }
-    expect(operationIds.size).toBe(26);
+    expect(operationIds.size).toBe(27);
   });
 
   it("reflects Zod validation and response shapes in the component schemas", () => {
@@ -194,6 +195,9 @@ describe("OpenAPI contract", () => {
     expect(schemas.CreateWebhookEndpointDto?.properties?.events).toMatchObject({ type: "array", minItems: 1 });
     expect(schemas.CreatedWebhookEndpointDto?.properties?.secret).toMatchObject({ type: "string" });
     expect(schemas.CreatedWebhookEndpointDto?.required).toContain("secret");
+    expect(schemas.RotatedWebhookEndpointDto?.properties?.secret).toMatchObject({ type: "string" });
+    expect(schemas.RotatedWebhookEndpointDto?.properties?.previousSecretExpiresAt).toMatchObject({ type: "string", nullable: true });
+    expect(schemas.RotatedWebhookEndpointDto?.required).toEqual(expect.arrayContaining(["secret", "previousSecretExpiresAt"]));
     expect(schemas.WebhookEndpointListDto?.properties?.data).toMatchObject({ type: "array" });
     const delivery = schemas.WebhookDeliveryPageDto?.properties?.data?.items;
     const attempt = delivery?.properties?.attempts?.items;
