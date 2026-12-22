@@ -112,8 +112,12 @@ describe("the envelope of a payment", () => {
     expect(event.data.occurredAt).toBe("2026-12-17T14:03:11.000Z");
   });
 
+  it("announces a confirmed payment with no destination: one assigned to a customer by hand (P-07)", () => {
+    const event = buildPaymentEvent(payment({ destinationId: null }), id, NOW);
+    expect(event).toMatchObject({ type: "payment.confirmed", data: { status: "confirmed", destinationId: null } });
+  });
+
   it.each([
-    ["a confirmed payment with no destination", payment({ destinationId: null }), "destinationId"],
     ["a confirmed payment with no customer", payment({ customerId: null }), "customerId"],
     ["an unattributed payment that has a customer", unattributed({ customerId: "0192f1b8-2222-7222-8222-222222222222" }), "customerId"],
     ["a zero amount", payment({ amount: 0n }), "amount"],

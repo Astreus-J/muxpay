@@ -9,7 +9,7 @@ Zod schemas, DTO types, error codes and the webhook event catalog shared by the 
 `src/webhooks/schemas.ts` defines the wire contract from ADR-0012 (version `v1`):
 
 - Envelope: `{ id: "evt_…", type, api_version: "v1", created_at, data }`.
-- `payment.confirmed`: payment with `status: "confirmed"`, `customerId` and `destinationId`.
+- `payment.confirmed`: payment with `status: "confirmed"` and a `customerId`; `destinationId` is `null` for a payment assigned to a customer by hand (P-07).
 - `payment.unattributed`: payment with `status: "unattributed"`; `customerId` and `destinationId` are `null`.
 - `payment.reversed`: payment with `status: "reversed"` (P-05); it keeps its `customerId` and `destinationId`, which are `null` when it was never attributed.
 - `reconciliation.mismatch`: `vaultId`, `assetId`, `onChainBalance`, `subledgerBalance`, `difference`, `indexedLedger`, `chainLedger` and candidate `causes` (`unindexed_ledger`, `unattributed`, `clawback`; may be empty). `difference` must equal `onChainBalance - subledgerBalance` and is never zero.

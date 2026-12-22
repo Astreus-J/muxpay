@@ -126,6 +126,14 @@ describe("each field is validated, and the error names it", () => {
     expect(rejection(fixture)).toContain("data.from:");
   });
 
+  it("accepts a confirmed payment with no destination: one assigned by hand (P-07), but still needs a customer", () => {
+    expect(WebhookEventSchema.parse(withData("payment-confirmed.json", { destinationId: null })).type).toBe("payment.confirmed");
+    expect(rejection(withData("payment-confirmed.json", { customerId: null }))).toContain("data.customerId:");
+    const fixture = JSON.parse(JSON.stringify(readFixture("payment-confirmed.json"))) as { data: Record<string, unknown> };
+    delete fixture.data["destinationId"];
+    expect(rejection(fixture)).toContain("data.destinationId:");
+  });
+
   it("rejects an attributed payment.unattributed", () => {
     const customerId = (readFixture(confirmed) as { data: Json }).data.customerId;
     expect(rejection(withData(unattributed, { customerId }))).toContain("data.customerId:");
