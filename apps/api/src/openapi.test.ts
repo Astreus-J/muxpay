@@ -124,6 +124,7 @@ describe("OpenAPI contract", () => {
       "/v1/vaults/{id}/assets": ["post"],
       "/v1/vaults/{id}/balances": ["get"],
       "/v1/webhook-deliveries": ["get"],
+      "/v1/webhook-deliveries/{id}/redeliver": ["post"],
       "/v1/webhook-endpoints": ["get", "post"],
       "/v1/webhook-endpoints/{id}": ["delete"],
     });
@@ -184,7 +185,7 @@ describe("OpenAPI contract", () => {
         }
       }
     }
-    expect(operationIds.size).toBe(26);
+    expect(operationIds.size).toBe(27);
   });
 
   it("reflects Zod validation and response shapes in the component schemas", () => {
@@ -195,6 +196,10 @@ describe("OpenAPI contract", () => {
     expect(schemas.CreatedWebhookEndpointDto?.properties?.secret).toMatchObject({ type: "string" });
     expect(schemas.CreatedWebhookEndpointDto?.required).toContain("secret");
     expect(schemas.WebhookEndpointListDto?.properties?.data).toMatchObject({ type: "array" });
+    expect(schemas.WebhookDeliveryDto?.properties?.eventId).toMatchObject({ type: "string" });
+    const redeliver = document.paths["/v1/webhook-deliveries/{id}/redeliver"]?.["post"];
+    expect(redeliver?.operationId).toBe("redeliverWebhookDelivery");
+    expect(redeliver?.responses?.["202"]?.content?.["application/json"]?.schema).toEqual({ $ref: "#/components/schemas/WebhookDeliveryDto" });
     const delivery = schemas.WebhookDeliveryPageDto?.properties?.data?.items;
     const attempt = delivery?.properties?.attempts?.items;
     expect(delivery?.properties?.attempts).toMatchObject({ type: "array" });

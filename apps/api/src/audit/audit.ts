@@ -4,10 +4,11 @@ import type { Prisma } from "../generated/prisma/client.js";
 export const AUDIT_ACTIONS = [
   "api_key.created",
   "api_key.revoked",
-  "webhook_endpoint.created",
-  "webhook_endpoint.disabled",
   "payment.reversed",
   "ledger.adjusted",
+  "webhook_delivery.redelivered",
+  "webhook_endpoint.created",
+  "webhook_endpoint.disabled",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
