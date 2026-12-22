@@ -5,6 +5,7 @@ export const AUDIT_ACTIONS = [
   "api_key.created",
   "api_key.revoked",
   "payment.reversed",
+  "payment.assigned",
   "ledger.adjusted",
   "webhook_delivery.redelivered",
   "webhook_endpoint.created",

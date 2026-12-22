@@ -293,6 +293,150 @@ describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integra
     });
   });
 
+  describe("POST /v1/payments/:id/assignment", () => {
+    const assign = (w: World, id: string, body: Record<string, unknown> = { customerId: w.customerId, reason: "Payer confirmed by e-mail" }) =>
+      send(`/v1/payments/${id}/assignment`, w.key, body);
+
+    it("gives an unattributed payment to a customer: the pool pays, the holdings do not move, the payment keeps its history", async () => {
+      const w = await setup("assign-ok");
+      const id = await payment(w, 700n, false);
+      expect(await balancesOf(w)).toEqual({ holdings: 700n, customer: 0n, unattributed: 700n, owedBack: 0n });
+
+      const { status, body } = await assign(w, id);
+
+      expect(status).toBe(200);
+      expect(body).toMatchObject({ id, status: "confirmed", customerId: w.customerId, destinationId: null, amount: "700" });
+      expect(await balancesOf(w)).toEqual({ holdings: 700n, customer: 700n, unattributed: 0n, owedBack: 0n });
+      expect((await journalsOf(id)).map((journal) => journal.kind)).toEqual(["payment"]); // the payment journal is untouched
+      const adjustments = await db.prisma.journal.findMany({ where: { tenantId: w.tenantId, kind: "adjustment" }, include: { postings: true } });
+      expect(adjustments).toHaveLength(1);
+      expect(adjustments[0]?.postings.map((posting) => posting.amount.toString()).sort()).toEqual(["-700", "700"]);
+      const balances = await api.call(`/v1/customers/${w.customerId}/balances`, { key: w.key });
+      expect(((await balances.json()) as { balances: unknown[] }).balances).toEqual([{ assetId: w.assetId, amount: "700" }]);
+    });
+
+    it("writes one audit row with the reason, the customer and the journal", async () => {
+      const w = await setup("assign-audit");
+      const id = await payment(w, 5n, false);
+      await assign(w, id);
+
+      const rows = await db.prisma.auditLog.findMany({ where: { tenantId: w.tenantId, action: "payment.assigned" } });
+
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ resourceType: "payment", resourceId: id });
+      expect(rows[0]?.actorKeyId).not.toBeNull();
+      expect(rows[0]?.details).toMatchObject({ reason: "Payer confirmed by e-mail", customerId: w.customerId, amount: "5" });
+      const journal = await db.prisma.journal.findFirstOrThrow({ where: { tenantId: w.tenantId, kind: "adjustment" } });
+      expect((rows[0]?.details as { journalId?: string }).journalId).toBe(journal.id);
+    });
+
+    it("queues payment.confirmed for the endpoints that subscribe to it", async () => {
+      const w = await setup("assign-webhook");
+      const endpoint = (events: string[]) =>
+        db.prisma.webhookEndpoint.create({
+          data: {
+            tenantId: w.tenantId,
+            url: `https://hooks.example.test/${next()}`,
+            events,
+            secretCiphertext: new Uint8Array(40),
+            secretKeyId: `k_${"0".repeat(16)}`,
+          },
+        });
+      const subscribed = await endpoint(["payment.confirmed"]);
+      await endpoint(["payment.unattributed"]);
+      const id = await payment(w, 12n, false);
+
+      await assign(w, id);
+
+      const events = await db.prisma.webhookEvent.findMany({ where: { paymentId: id, type: "payment.confirmed" } });
+      expect(events).toHaveLength(1);
+      expect(events[0]?.payload).toMatchObject({ type: "payment.confirmed", data: { id, status: "confirmed", customerId: w.customerId, amount: "12" } });
+      const deliveries = await db.prisma.webhookDelivery.findMany({ where: { eventId: events[0]?.id ?? "" } });
+      expect(deliveries.map((delivery) => delivery.endpointId)).toEqual([subscribed.id]);
+    });
+
+    it("refuses a payment that is confirmed or reversed, and changes nothing", async () => {
+      const w = await setup("assign-wrong-status");
+      const confirmed = await payment(w, 10n, true);
+      const reversed = await payment(w, 20n, false);
+      await send(`/v1/payments/${reversed}/reversal`, w.key, { reason: "x" });
+      const before = await balancesOf(w);
+
+      expect((await assign(w, confirmed)).status).toBe(409);
+      expect((await assign(w, reversed)).status).toBe(409);
+
+      expect(await balancesOf(w)).toEqual(before);
+      expect(await db.prisma.journal.count({ where: { tenantId: w.tenantId, kind: "adjustment" } })).toBe(0);
+    });
+
+    it("lets only one of several concurrent assignments through", async () => {
+      const w = await setup("assign-race");
+      const id = await payment(w, 50n, false);
+      await payment(w, 500n, false); // enough left in the pool that only the status can refuse
+
+      const results = await Promise.all([1, 2, 3, 4].map(() => assign(w, id)));
+
+      expect(results.map((result) => result.status).sort()).toEqual([200, 409, 409, 409]);
+      expect(await balancesOf(w)).toEqual({ holdings: 550n, customer: 50n, unattributed: 500n, owedBack: 0n });
+    });
+
+    it("refuses when the pool no longer holds the amount, and leaves the payment unattributed", async () => {
+      const w = await setup("assign-pool-spent");
+      const id = await payment(w, 100n, false);
+      expect(
+        (
+          await send("/v1/adjustments", w.key, {
+            vaultId: w.vaultId,
+            assetId: w.assetId,
+            customerId: w.customerId,
+            amount: "100",
+            direction: "credit_customer",
+            reason: "moved",
+          })
+        ).status,
+      ).toBe(201);
+
+      expect((await assign(w, id)).status).toBe(409);
+
+      expect((await db.prisma.payment.findUniqueOrThrow({ where: { id } })).status).toBe("unattributed");
+    });
+
+    it("can be reversed afterwards: what the customer holds goes to what is owed back", async () => {
+      const w = await setup("assign-then-reverse");
+      const id = await payment(w, 300n, false);
+      await assign(w, id);
+
+      expect((await send(`/v1/payments/${id}/reversal`, w.key, { reason: "Refund" })).status).toBe(200);
+
+      expect(await balancesOf(w)).toEqual({ holdings: 300n, customer: 0n, unattributed: 0n, owedBack: 300n });
+    });
+
+    it("answers 404 for another tenant's payment or customer, 400 without a reason and 403 without admin", async () => {
+      const mine = await setup("assign-mine");
+      const other = await setup("assign-other");
+      const own = await payment(mine, 1n, false);
+      const theirs = await payment(other, 1n, false);
+      const writer = await api.tenantKey("assign-writer");
+
+      expect((await assign(mine, theirs)).status).toBe(404);
+      expect((await assign(mine, own, { customerId: other.customerId, reason: "x" })).status).toBe(404);
+      expect((await assign(mine, crypto.randomUUID())).status).toBe(404);
+      expect((await assign(mine, own, { customerId: mine.customerId })).status).toBe(400);
+      expect((await send(`/v1/payments/${own}/assignment`, writer.key, { customerId: mine.customerId, reason: "x" })).status).toBe(403);
+      expect((await db.prisma.payment.findUniqueOrThrow({ where: { id: theirs } })).status).toBe("unattributed");
+    });
+
+    it("counts against the strict per-key limit", async () => {
+      const w = await setup("assign-limit");
+      const id = await payment(w, 1n, false);
+      api.rateLimitBuckets.length = 0;
+
+      await assign(w, id);
+
+      expect(api.rateLimitBuckets.filter((bucket) => bucket.startsWith("strict:"))).toHaveLength(1);
+    });
+  });
+
   describe("POST /v1/adjustments", () => {
     const adjustment = (w: World, amount: string, direction: "credit_customer" | "debit_customer") => ({
       vaultId: w.vaultId,

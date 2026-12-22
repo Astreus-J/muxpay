@@ -14,7 +14,7 @@ import {
 } from "../common/api-docs.js";
 import { PaymentDto, type PaymentView } from "../payments/payment.dto.js";
 import { StrictRateLimit } from "../rate-limit/rate-limit.js";
-import { AdjustmentDto, CreateAdjustmentDto, ReversalParams, ReversePaymentDto, type AdjustmentView } from "./correction.dto.js";
+import { AdjustmentDto, AssignPaymentDto, CreateAdjustmentDto, ReversalParams, ReversePaymentDto, type AdjustmentView } from "./correction.dto.js";
 import { CorrectionsService } from "./corrections.service.js";
 
 const NOTE =
@@ -46,6 +46,25 @@ export class CorrectionsController {
   @ApiServiceUnavailableProblem("The strict rate limiter cannot reach Redis (`service_unavailable`).")
   reverse(@Tenant() ctx: TenantContext, @Param() params: ReversalParams, @Body() body: ReversePaymentDto, @ClientIp() ip: string | null): Promise<PaymentView> {
     return this.corrections.reverse(ctx, params.id, body, ip);
+  }
+
+  @Post("payments/:id/assignment")
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: "assignPayment",
+    summary: "Assign an unattributed payment to a customer",
+    description: `${NOTE} Only an \`unattributed\` payment can be assigned. It becomes \`confirmed\` with the customer, an adjustment journal moves the amount from the vault's unattributed pool to the customer, and a \`payment.confirmed\` webhook is queued. The payment gets no destination. Accepts an optional Idempotency-Key.`,
+  })
+  @ApiIdempotencyKey()
+  @ApiOkResponse({ description: "The payment, now confirmed.", type: PaymentDto, headers: responseHeaders(IDEMPOTENT_REPLAYED_HEADER) })
+  @ApiNotFoundProblem("The payment or the customer is not the caller's (`not_found`).")
+  @ApiConflictProblem(
+    "The payment is not unattributed, the pool no longer holds the amount, or the same Idempotency-Key is still being processed (`conflict`).",
+  )
+  @ApiUnprocessableProblem()
+  @ApiServiceUnavailableProblem("The strict rate limiter cannot reach Redis (`service_unavailable`).")
+  assign(@Tenant() ctx: TenantContext, @Param() params: ReversalParams, @Body() body: AssignPaymentDto, @ClientIp() ip: string | null): Promise<PaymentView> {
+    return this.corrections.assign(ctx, params.id, body, ip);
   }
 
   @Post("adjustments")
