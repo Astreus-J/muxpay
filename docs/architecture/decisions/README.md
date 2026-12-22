@@ -19,5 +19,6 @@ Format: Context, Decision, Alternatives considered, Consequences, Status. Status
 | [0013](0013-non-custodial-signing.md) | Non-custodial signing model | Proposed |
 | [0014](0014-git-workflow.md) | Gitflow branching and SemVer releases | Accepted |
 | [0015](0015-subledger-model.md) | Append-only balanced journal subledger | Proposed |
+| [0016](0016-row-level-security.md) | Row-level security as a second layer of tenant isolation | Proposed |
 
 The brief's repository sketch lists both `docs/decisions/` and `docs/architecture/decisions/`; we keep **one** location: this directory.
