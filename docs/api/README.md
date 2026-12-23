@@ -1,6 +1,6 @@
 # API Reference (draft)
 
-Status: **implemented for the routes below**. Implemented so far: customers (B-04, `POST`, `GET`, `PATCH`, list), destinations (B-06: `POST`, `GET`, list), assets and vaults (B-05, below), the payment reads (B-07: `GET /v1/payments`, `GET /v1/payments/{id}`, `GET /v1/customers/{id}/balances`), `GET /v1/vaults/{id}/balances` (I-04), webhook endpoint management and the delivery log (`GET /v1/webhook-deliveries`, W-06). The authoritative contract is the generated OpenAPI document served at `/v1/openapi.json`, with a committed snapshot at [`docs/api/openapi.json`](openapi.json).
+Status: **implemented for the routes below**. Implemented so far: customers (B-04, `POST`, `GET`, `PATCH`, list), destinations (B-06: `POST`, `GET`, list), assets and vaults (B-05, below), the payment reads (B-07: `GET /v1/payments`, `GET /v1/payments/{id}`, `GET /v1/customers/{id}/balances`), `GET /v1/vaults/{id}/balances` (I-04), webhook endpoint management, the delivery log (`GET /v1/webhook-deliveries`, W-06) and manual redelivery (`POST /v1/webhook-deliveries/{id}/redeliver`, W-07). The authoritative contract is the generated OpenAPI document served at `/v1/openapi.json`, with a committed snapshot at [`docs/api/openapi.json`](openapi.json).
 
 Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids that exceed 53 bits are **strings**. Errors are `application/problem+json`.
 
@@ -28,6 +28,7 @@ Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids 
 | GET | `/v1/webhook-deliveries` | Delivery log with attempts; filters `endpointId`, `status`; cursor pagination | P1 (done) |
 | POST | `/v1/payments/{id}/reversal` | `{ reason }` → the payment, `reversed`. Admin, strict rate limit, audited (Idempotency-Key). `409` when already reversed | P2 (done) |
 | POST | `/v1/adjustments` | `{ vaultId, assetId, customerId, amount, direction, reason }` → `201` the adjustment. Admin, strict rate limit, audited (Idempotency-Key) | P2 (done) |
+| POST | `/v1/webhook-deliveries/{id}/redeliver` | Queue a manual redelivery of a failed or delivered event (same event id; strict rate limit) | P2 (done) |
 | POST | `/v1/reconciliations` | Run reconciliation `{ vaultId, assetId }` → `{ status, onChainBalance, subledgerBalance, difference, indexedLedger, chainLedger, lagLedgers, causes, … }` (Idempotency-Key, strict rate limit). See *Reconciliation* below | P1 (done) |
 | GET | `/v1/api-keys`, POST, DELETE | Key management | P1 |
 | GET | `/health/live`, `/health/ready` | Probes (unversioned); readiness also reports the indexer's lag, informationally | P0 |
@@ -129,6 +130,8 @@ Envelope: `{ "id": "evt_…", "type": "payment.confirmed", "api_version": "v1", 
 `GET /v1/webhook-deliveries` reads the caller's tenant's delivery log, oldest first by id, with cursor pagination. It needs the `read` scope. Filters `endpointId` and `status` (`pending`, `delivered`, `failed`) combine with AND and keep working across pages.
 
 Each delivery carries its `attempts` ordered by `attemptNumber`, with `statusCode` (null when nothing answered), `durationMs` and a short `error` (null for a 2xx). Event payloads and response bodies are never stored in or returned by the log: an attempt says only how the endpoint answered, how long it took and why it failed. Foreign tenants' deliveries and attempts are invisible, even when their ids appear in the filters.
+
+`POST /v1/webhook-deliveries/{id}/redeliver` queues one more attempt for a `failed` or `delivered` delivery and answers `202` with the updated delivery. It writes the caller's tenant's delivery row only: the `eventId`, the stored envelope and the attempt log stay the same, so the receiver sees the same `MuxPay-Event-Id` and bytes, with the next `MuxPay-Delivery-Attempt` number. The delivery becomes `pending` with `nextAttemptAt` set to now; a worker or the reconciler picks it up. A delivery already `pending` or an endpoint that is disabled answers `409` (`conflict`), because nothing would be sent. An unknown or another tenant's id answers `404` (`not_found`). The route needs the `write` scope and takes the strict rate limit (10 requests per minute per key; Redis failures answer `503`). It accepts an optional `Idempotency-Key`; a replay returns the stored `202` without queueing a second attempt. Each accepted redelivery is written to the audit trail as `webhook_delivery.redelivered`.
 
 ## OpenAPI
 

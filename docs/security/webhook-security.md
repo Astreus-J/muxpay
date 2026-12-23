@@ -45,7 +45,7 @@ The worker's only way to the network is `SafeHttpClient` (`safe-http.ts`). What 
 
 ## Failure behavior
 
-Retry schedule in ADR-0012. `410` disables the endpoint. After the last failure the delivery is `failed` and visible in the delivery log; the tenant may reconcile through the payments API. A delivery whose endpoint was disabled after the event was queued is not sent: it ends as `failed` with the reason `the endpoint is disabled, so nothing was sent`.
+Retry schedule in ADR-0012. `410` disables the endpoint. After the last failure the delivery is `failed` and visible in the delivery log; the tenant may reconcile through the payments API. A delivery whose endpoint was disabled after the event was queued is not sent: it ends as `failed` with the reason `the endpoint is disabled, so nothing was sent`. The tenant may ask for a manual redelivery of a failed or delivered event through `POST /v1/webhook-deliveries/{id}/redeliver`: it keeps the same event id and stored bytes and is rate limited (W-07, ADR-0012).
 
 ## Payload hygiene
 

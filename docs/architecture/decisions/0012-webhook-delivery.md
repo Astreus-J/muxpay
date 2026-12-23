@@ -40,3 +40,8 @@ Tenants need reliable, verifiable notifications. Delivery to external HTTP endpo
 - **`webhook_attempts` has an `attempt_number` and a `tenant_id`**, so the log of a delivery is ordered and the composite foreign key keeps an attempt in its delivery's tenant.
 - **A secret that cannot be opened** (a missing or wrong `APP_ENCRYPTION_KEY`) sends nothing and counts as a failed attempt, so the delivery waits on the schedule while the operator fixes the key. The log says `the endpoint's signing secret could not be opened`.
 - **The signature timestamp** is the time of the attempt, as `webhook-security.md` says; the body is the stored envelope, serialized as compact JSON, the same on every attempt (it is kept as `jsonb`, so the key order is Postgres's and does not change between attempts).
+
+## Amendment 2026-12-22 (W-07, manual redelivery)
+- **`POST /v1/webhook-deliveries/{id}/redeliver`** requeues a `failed` or `delivered` delivery by setting it back to `pending` with `next_attempt_at = now`; the same row, event, stored envelope and attempt log stay, so every manual redelivery keeps the same `MuxPay-Event-Id` and body and its attempt number continues from the log. A `pending` delivery and a disabled endpoint are refused with `409`; nothing is sent to a disabled endpoint.
+- Manual redelivery takes the strict rate limit (10 per minute per key), needs `write`, and supports `Idempotency-Key`; accepted requests write `webhook_delivery.redelivered` to the audit trail without the URL, body or secret.
+- Because the attempt log is append-only, a delivery that already used its nine scheduled attempts gets one manual attempt per request (attempt number 10 and up), not a fresh nine-attempt schedule.

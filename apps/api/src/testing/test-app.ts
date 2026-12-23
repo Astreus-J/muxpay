@@ -10,8 +10,9 @@ import { configureApp } from "../bootstrap.js";
 import { createLogger } from "../common/logging.js";
 import { testConfig } from "../common/test-config.js";
 import { APP_CONFIG, LOGGER, PG_POOL, REDIS_CLIENT } from "../common/tokens.js";
-import { RATE_LIMIT_STORE } from "../rate-limit/rate-limit.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { RATE_LIMIT_STORE } from "../rate-limit/rate-limit.js";
+import type { RateLimitStore } from "../rate-limit/rate-limit.store.js";
 
 const PEPPER = "http-test-pepper-0123456789abcdef0123";
 
@@ -36,10 +37,10 @@ export interface TestApp {
 }
 
 /** The real HTTP application (AppModule and `configureApp`) on a test database, listening on a free port. */
-export async function createTestApp(databaseUrl: string, prisma: PrismaClient): Promise<TestApp> {
+export async function createTestApp(databaseUrl: string, prisma: PrismaClient, options: { rateLimitStore?: RateLimitStore } = {}): Promise<TestApp> {
   const rateLimitBuckets: string[] = [];
   const config = testConfig({ PORT: 0, LOG_LEVEL: "silent", DATABASE_URL: databaseUrl, API_KEY_PEPPER: PEPPER });
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(APP_CONFIG)
     .useValue(config)
     .overrideProvider(LOGGER)
@@ -55,8 +56,9 @@ export async function createTestApp(databaseUrl: string, prisma: PrismaClient): 
         rateLimitBuckets.push(bucket);
         return Promise.resolve({ count: 1, resetMs: windowMs });
       },
-    })
-    .compile();
+    });
+  if (options.rateLimitStore !== undefined) builder.overrideProvider(RATE_LIMIT_STORE).useValue(options.rateLimitStore);
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication();
   configureApp(app);
   await app.listen(0, "127.0.0.1");
