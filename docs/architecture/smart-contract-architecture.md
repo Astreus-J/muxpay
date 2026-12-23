@@ -52,7 +52,7 @@ Storage: instance storage with `Owner`, `Operator`, `Treasury` keys. Keys are pl
 
 ## Verification by MuxPay
 
-When a tenant registers a vault, MuxPay reads the contract instance via `getLedgerEntries`, extracts the Wasm hash, and compares it with the allow-list `MUXPAY_VAULT_WASM_HASHES`. Unknown hash is rejected unless `ALLOW_UNVERIFIED_VAULTS=true` (dev only). This stops registration of contracts that cannot be trusted to hold funds the tenant believes are recoverable.
+When a tenant registers a vault, MuxPay reads the contract instance via `getLedgerEntries`, extracts the Wasm hash, and compares it with the allow-list `MUXPAY_VAULT_WASM_HASHES`. Unknown hash is rejected unless `ALLOW_UNVERIFIED_VAULTS=true` (dev only). The decision is `verifyVaultCode` in `@muxpay/stellar`: the hash must match an entry exactly (64 lowercase hex characters, no prefix or case folding), and the dev override lets unknown *code* through with a logged warning but never a missing contract or a non-Wasm one (a Stellar Asset Contract has no code to check). It is tested against the real instance entry of the vault deployed by `scripts/deploy-vault.mjs` (`packages/stellar/fixtures/vault-instance-testnet.json`). This stops registration of contracts that cannot be trusted to hold funds the tenant believes are recoverable.
 
 ## Alternatives considered
 

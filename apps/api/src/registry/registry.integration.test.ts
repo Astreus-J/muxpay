@@ -1,10 +1,11 @@
 import "reflect-metadata";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { Writable } from "node:stream";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { ContractInstanceError, RpcUnavailableError, type ContractInstance, type ContractInstanceLookup } from "@muxpay/stellar";
+import { ContractInstanceError, readContractInstance, RpcUnavailableError, type ContractInstance, type ContractInstanceLookup } from "@muxpay/stellar";
 import { StrKey } from "@stellar/stellar-sdk";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../app.module.js";
@@ -21,6 +22,13 @@ import { READ_CONTRACT, type ReadContract } from "./registry.tokens.js";
 const PEPPER = "registry-test-pepper-0123456789abcdef";
 const TRUSTED_HASH = "ab".repeat(32);
 const UNTRUSTED_HASH = "cd".repeat(32);
+
+// The vault that scripts/deploy-vault.mjs deployed on the testnet from the C-03 build: its instance entry as the node answered it.
+const DEPLOYED_VAULT = JSON.parse(readFileSync(new URL("../../../../packages/stellar/fixtures/vault-instance-testnet.json", import.meta.url), "utf8")) as {
+  contractId: string;
+  wasmHash: string;
+  response: Awaited<ReturnType<Parameters<typeof readContractInstance>[0]["getLedgerEntries"]>>;
+};
 const LEDGER = 4_242_424;
 
 const newContractId = (): string => StrKey.encodeContract(randomBytes(32));
@@ -75,7 +83,7 @@ async function start(overrides: { ALLOW_UNVERIFIED_VAULTS: boolean }): Promise<R
     LOG_LEVEL: "debug",
     DATABASE_URL: db.url,
     API_KEY_PEPPER: PEPPER,
-    MUXPAY_VAULT_WASM_HASHES: [TRUSTED_HASH],
+    MUXPAY_VAULT_WASM_HASHES: [TRUSTED_HASH, DEPLOYED_VAULT.wasmHash],
     ...overrides,
   });
   const stream = new Writable({
@@ -339,6 +347,15 @@ describe.skipIf(!shouldRunDatabaseTests)("POST /v1/vaults", { tags: ["integratio
       registeredFromLedger: String(LEDGER),
       assets: [],
     });
+  });
+
+  it("registers the vault deployed on the testnet, read from its real instance entry, when the hash of the build is on the allow-list", async () => {
+    const { instance } = await readContractInstance({ getLedgerEntries: () => Promise.resolve(DEPLOYED_VAULT.response) }, DEPLOYED_VAULT.contractId);
+    expect(instance).toEqual({ kind: "wasm", wasmHash: DEPLOYED_VAULT.wasmHash });
+    strict.chain.contracts.set(DEPLOYED_VAULT.contractId, instance!);
+    const res = await registerVault(strict, DEPLOYED_VAULT.contractId);
+    expect(res.status).toBe(201);
+    expect(await json(res)).toMatchObject({ contractId: DEPLOYED_VAULT.contractId, wasmHash: DEPLOYED_VAULT.wasmHash, status: "verified" });
   });
 
   it("answers 200 with the same vault when the same tenant registers it again, and does not read the chain again", async () => {
