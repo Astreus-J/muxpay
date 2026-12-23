@@ -71,6 +71,8 @@ const schema = z.object({
   WEBHOOK_ALLOW_PRIVATE_TARGETS: flag,
   /** Webhook deliveries in flight at once in one worker process. */
   WEBHOOK_DELIVERY_CONCURRENCY: z.coerce.number().int().min(1).max(200).default(10),
+  /** How long the previous webhook secret is also signed after a rotation, in seconds. 0 disables the overlap. */
+  WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS: z.coerce.number().int().min(0).max(2_592_000).default(86_400),
   /** How often the worker reads Postgres for deliveries that are due (new ones, and any the queue lost). */
   WEBHOOK_RECONCILE_INTERVAL_MS: z.coerce.number().int().min(250).max(300_000).default(5000),
   /** Requests per minute (api-security.md). Starting points, to be measured. */
