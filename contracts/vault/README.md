@@ -18,6 +18,8 @@ cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 ../../scripts/vault-wasm-hash.sh   # builds the wasm and prints its SHA-256
 ```
 
+Deploy it on testnet and verify it against the build with `node scripts/deploy-vault.mjs` (C-05; see the [deployment runbook](../../docs/operations/deployment.md)).
+
 The Wasm hash depends on the toolchain that built it (the build embeds the Rust and SDK versions), so the hash that goes on the allow-list `MUXPAY_VAULT_WASM_HASHES` is the one of the CI build, not of a laptop.
 
 Related issues: C-01..C-08.
