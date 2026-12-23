@@ -327,3 +327,81 @@ describe("webhookEndpoints resource", () => {
     expect(calls[0]?.headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
   });
 });
+
+describe("ids in paths", () => {
+  // An id the caller took from user input must stay one path segment: it can neither climb out of the resource nor add a query.
+  const HOSTILE = "a/../b?x=1#h";
+  const ENCODED = "a%2F..%2Fb%3Fx%3D1%23h";
+
+  it.each([
+    ["customers.get", "/v1/customers", (m: MuxPay) => m.customers.get(HOSTILE)],
+    ["customers.update", "/v1/customers", (m: MuxPay) => m.customers.update(HOSTILE, { name: "x" })],
+    ["destinations.get", "/v1/destinations", (m: MuxPay) => m.destinations.get(HOSTILE)],
+    ["vaults.get", "/v1/vaults", (m: MuxPay) => m.vaults.get(HOSTILE)],
+    ["webhookEndpoints.disable", "/v1/webhook-endpoints", (m: MuxPay) => m.webhookEndpoints.disable(HOSTILE)],
+  ])("%s encodes the id", async (_name, prefix, run) => {
+    const { fetch, calls } = scripted({ body: {} });
+
+    await run(client(fetch));
+
+    expect(calls[0]?.url.pathname).toBe(`${prefix}/${ENCODED}`);
+    expect(calls[0]?.url.search).toBe("");
+    expect(calls[0]?.url.hash).toBe("");
+  });
+
+  it("vaults.enableAsset encodes the vault id", async () => {
+    const { fetch, calls } = scripted({ body: {} });
+
+    await client(fetch).vaults.enableAsset(HOSTILE, ASSET_ID);
+
+    expect(calls[0]?.url.pathname).toBe(`/v1/vaults/${ENCODED}/assets`);
+    expect(calls[0]?.url.search).toBe("");
+  });
+});
+
+describe("pagination options", () => {
+  it("starts iterating at the cursor given to list()", async () => {
+    const { fetch, calls } = scripted({ body: { data: [customer], nextCursor: null } });
+
+    const seen: string[] = [];
+    for await (const item of client(fetch).customers.list({ limit: 1, cursor: "start-here" })) seen.push(item.id);
+
+    expect(seen).toEqual([customer.id]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url.searchParams.get("cursor")).toBe("start-here");
+    expect(calls[0]?.url.searchParams.get("limit")).toBe("1");
+  });
+
+  it("reads one page with the list() options, and lets the page() options override them one by one", async () => {
+    const { fetch, calls } = scripted({ body: { data: [], nextCursor: null } });
+    const list = client(fetch).customers.list({ limit: 1, cursor: "from-list" });
+
+    await list.page();
+    await list.page({ limit: 5 });
+    await list.page({ cursor: "from-page" });
+    await list.page({ limit: 7, cursor: "both" });
+
+    const seen = calls.map((call) => [call.url.searchParams.get("limit"), call.url.searchParams.get("cursor")]);
+    expect(seen).toEqual([
+      ["1", "from-list"],
+      ["5", "from-list"],
+      ["1", "from-page"],
+      ["7", "both"],
+    ]);
+  });
+
+  it("sends the list() cursor and limit of a destination list, with its filters", async () => {
+    const { fetch, calls } = scripted({ body: { data: [], nextCursor: null } });
+    const list = client(fetch).destinations.list({ customerId: CUSTOMER_ID, limit: 3, cursor: "dest-cursor" });
+
+    await list.page();
+    for await (const item of list) void item;
+
+    for (const call of calls) {
+      expect(call.url.searchParams.get("limit")).toBe("3");
+      expect(call.url.searchParams.get("cursor")).toBe("dest-cursor");
+      expect(call.url.searchParams.get("customerId")).toBe(CUSTOMER_ID);
+    }
+    expect(calls).toHaveLength(2);
+  });
+});
