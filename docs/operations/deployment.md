@@ -17,6 +17,7 @@ Status: plan; nothing here has been executed. Architecture: [deployment-architec
 1. `cp .env.example .env` and fill values (no real secrets are committed).
 2. `docker compose up -d postgres redis`
 3. `npm ci`, run migrations, seed the demo tenant (prints the API key once).
+   The migrations create the `muxpay_tenant` role (row-level security, ADR-0016) and let the user that runs them switch to it. When the API connects as a different database user than the one that migrates, run `GRANT muxpay_tenant TO <that user>;` once, or every tenant request fails with `permission denied to set role`.
 4. Build the vault: `cargo build --target wasm32v1-none --release` in `contracts/vault`.
 5. `scripts/demo/setup-testnet`: generates accounts into `.env.demo`, funds via Friendbot, issues the demo asset, deploys the SAC and vault, authorizes if needed, prints the contract ids.
 6. Start `api`, `indexer`, `worker`. For webhooks to the local receiver below, set `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` in `.env` (development only; refused when `NODE_ENV=production`).

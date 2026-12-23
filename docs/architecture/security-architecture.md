@@ -30,7 +30,7 @@ RPC responses are untrusted until parsed; the receiver URL is attacker-influence
 | **API authentication** | `Authorization: Bearer mpk_<prefix>_<secret>`; lookup by `prefix`, compare `HMAC-SHA256(pepper, key)` with constant-time comparison. Keys are 256-bit random, shown once. |
 | **Key rotation** | Multiple active keys per tenant; revoke by id; `last_used_at`; optional `expires_at`. Overlap window is the tenant's choice. |
 | **Authorization** | Scopes per key (`read`, `write`, `admin`). MVP enforces `read` vs `write`. |
-| **Tenant isolation** | `TenantContext` required in services; tenant-scoped queries; integration test for cross-tenant access; Postgres RLS later (FR-22). |
+| **Tenant isolation** | `TenantContext` required in services; tenant-scoped queries; integration test for cross-tenant access; Postgres row-level security as a second layer (FR-22, ADR-0016). |
 | **Input validation** | Zod at the edge; strict objects (unknown keys rejected); size limits on bodies; address and id validation via the Stellar SDK. |
 | **Rate limiting** | Per key and per IP using Redis (`@nestjs/throttler`); stricter on key-management routes. |
 | **Webhook signing** | HMAC-SHA256 with per-endpoint secret; timestamp in the signed payload; replay window; see [webhook-security](../security/webhook-security.md). |
@@ -55,4 +55,4 @@ RPC responses are untrusted until parsed; the receiver URL is attacker-influence
 
 ## Residual risks accepted for the hackathon
 
-No external audit; no RLS; single Postgres; keys in env; public testnet RPC; no WAF. Each is listed with an owner in the threat model.
+No external audit; RLS covers the tenant client only (ADR-0016); single Postgres; keys in env; public testnet RPC; no WAF. Each is listed with an owner in the threat model.
