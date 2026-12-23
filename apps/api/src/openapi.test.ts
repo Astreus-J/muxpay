@@ -186,7 +186,7 @@ describe("OpenAPI contract", () => {
         }
       }
     }
-    expect(operationIds.size).toBe(27);
+    expect(operationIds.size).toBe(28);
   });
 
   it("reflects Zod validation and response shapes in the component schemas", () => {
