@@ -1,0 +1,121 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+import { App } from "./App.js";
+
+const KEY = `mpk_0123456789ab_${"a".repeat(64)}`;
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+function stubFetch(response: Response = jsonResponse({ data: [], nextCursor: null })): ReturnType<typeof vi.fn> {
+  const fetchMock = vi.fn((): Promise<Response> => Promise.resolve(response));
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+function renderApp(initialPath = "/"): void {
+  render(
+    <MemoryRouter initialEntries={[initialPath]}>
+      <App />
+    </MemoryRouter>,
+  );
+}
+
+async function submitKey(): Promise<void> {
+  fireEvent.change(screen.getByLabelText("Read-only API key"), { target: { value: KEY } });
+  fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+  await waitFor(() => {
+    expect(screen.queryByRole("heading", { name: "Connect to your tenant" })).toBeNull();
+  });
+}
+
+async function connect(): Promise<void> {
+  await submitKey();
+  await screen.findByRole("heading", { level: 1, name: "Overview" });
+}
+
+describe("dashboard scaffold", () => {
+  it("opens on the connect screen and shows no navigation before a key is verified", () => {
+    const fetchMock = stubFetch();
+    renderApp();
+
+    expect(screen.getByRole("heading", { name: "Connect to your tenant" })).toBeTruthy();
+    expect(screen.getByLabelText("Read-only API key").getAttribute("type")).toBe("password");
+    expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("verifies a pasted key through the SDK, renders the base layout and never renders or stores the key", async () => {
+    const fetchMock = stubFetch();
+    renderApp();
+
+    await connect();
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/v1\/customers\?limit=1$/);
+    expect(init.method).toBe("GET");
+    expect(init.headers).toMatchObject({ Authorization: `Bearer ${KEY}` });
+    expect(screen.getByRole("navigation", { name: "Primary" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Overview" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Payments" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Customers" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
+    expect(screen.getByText("API connection verified")).toBeTruthy();
+    expect(document.body.textContent ?? "").not.toContain(KEY);
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("navigates between placeholder routes and disconnect returns to the connect screen", async () => {
+    stubFetch();
+    renderApp();
+    await connect();
+
+    fireEvent.click(screen.getByRole("link", { name: "Payments" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Payments" })).toBeTruthy();
+    expect(screen.getByText("Payment feed placeholder")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("link", { name: "Customers" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Customers" })).toBeTruthy();
+    expect(screen.getByText("Customer views placeholder")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("link", { name: "Settings" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+    expect(screen.getByText("Memory only")).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Disconnect" })[0] as HTMLElement);
+
+    expect(await screen.findByRole("heading", { name: "Connect to your tenant" })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("shows the not-found page for an unknown route after connecting", async () => {
+    stubFetch();
+    renderApp("/not-a-route");
+
+    await submitKey();
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Back to overview" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeTruthy();
+  });
+
+  it("explains a rejected key without showing the key or entering the shell", async () => {
+    stubFetch(jsonResponse({ type: "about:blank", title: "Unauthorized", status: 401, code: "unauthorized", requestId: "req_test" }, 401));
+    renderApp();
+
+    fireEvent.change(screen.getByLabelText("Read-only API key"), { target: { value: KEY } });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("The API rejected this key. Check the key and try again.");
+    expect(alert.textContent).not.toContain(KEY);
+    expect(screen.getByRole("heading", { name: "Connect to your tenant" })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
+    expect(localStorage.length).toBe(0);
+  });
+});
