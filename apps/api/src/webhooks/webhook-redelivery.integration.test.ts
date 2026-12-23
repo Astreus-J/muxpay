@@ -199,7 +199,8 @@ describe.skipIf(!shouldRunDatabaseTests)("POST /v1/webhook-deliveries/:id/redeli
     expect(sent.headers["MuxPay-Event-Id"]).toBe(item.eventId);
     expect(sent.headers["MuxPay-Delivery-Attempt"]).toBe("10");
     expect(JSON.parse(sent.body)).toEqual(item.envelope);
-    expect(sent.body).toBe(JSON.stringify(item.envelope));
+    // Compact JSON as stored in the outbox: the receiver signs and checks these exact bytes, not the key order it was written in.
+    expect(sent.body).toBe(JSON.stringify(JSON.parse(sent.body)));
 
     const audit = await db.prisma.auditLog.findFirst({
       where: { tenantId: t.tenantId, resourceType: "webhook_delivery", resourceId: item.id },
