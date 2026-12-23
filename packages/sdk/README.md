@@ -1,6 +1,6 @@
 # @muxpay/sdk
 
-Status: **In progress** (K-01 package scaffold and typed errors, K-02 client core, K-07 sender helper). Resources come with K-03 and K-04.
+Status: **In progress** (K-01 package scaffold and typed errors, K-02 client core, K-03 typed resources, K-07 sender helper). Payment resources come with K-04.
 
 TypeScript client SDK with typed errors, retries, idempotency keys and webhook verification. See [SDK architecture](../../docs/architecture/sdk-architecture.md).
 
@@ -49,6 +49,34 @@ MuxPayError
 ```
 
 `apiErrorFor({ status, problem, requestId, retryAfter })` returns the most specific class. `code` is one of the API's stable codes (`API_ERROR_CODES` in `@muxpay/shared`); without a problem body it is derived from the status as the API does. Switch on `code`, never on the message.
+
+## Resources
+
+```ts
+import { MuxPay } from "@muxpay/sdk";
+
+const muxpay = new MuxPay({ apiKey: process.env.MUXPAY_API_KEY!, baseUrl: "https://api.example.com" });
+
+const customer = await muxpay.customers.create({ externalId: "acme", name: "Acme" });
+const asset = await muxpay.assets.register({ network: "testnet", sacContractId });
+const vault = await muxpay.vaults.register({ network: "testnet", contractId });
+await muxpay.vaults.enableAsset(vault.id, { assetId: asset.id });
+const destination = await muxpay.destinations.create({ customerId: customer.id, vaultId: vault.id });
+console.log(destination.wAddress); // W...
+
+const endpoint = await muxpay.webhookEndpoints.create({
+  url: "https://receiver.example.com/hooks",
+  events: ["payment.confirmed"],
+});
+```
+
+- `customers`: `create`, `list` (cursor-paginated), `get`, `update`.
+- `assets`: `register`, `list` (cursor-paginated).
+- `vaults`: `register`, `list` (cursor-paginated), `get`, `enableAsset` (input object or asset id).
+- `destinations`: `create` returning `wAddress`, `list` (cursor-paginated; `customerId` and `vaultId` filters), `get`.
+- `webhookEndpoints`: `create` (returns the signing secret once and sends no `Idempotency-Key`, because the route refuses it), `list`, `disable`.
+- Paginated `list` methods return an async iterable; `.page()` reads one `{ data, nextCursor }` page. Amounts, mux ids and ledgers are strings.
+- Mutating methods accept an optional `{ idempotencyKey }` except `webhookEndpoints.create`.
 
 ## Sender helper (`@muxpay/sdk/stellar`)
 
