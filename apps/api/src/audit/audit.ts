@@ -9,6 +9,7 @@ export const AUDIT_ACTIONS = [
   "webhook_delivery.redelivered",
   "webhook_endpoint.created",
   "webhook_endpoint.disabled",
+  "webhook_endpoint.secret_rotated",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

@@ -6,5 +6,18 @@ export { createDestinationSchema, destinationFiltersSchema, destinationSchema, l
 export type { CreateDestinationInput, Destination, DestinationFilters, ListDestinationsQuery } from "./destinations.js";
 export { assetSchema, enableVaultAssetSchema, networkSchema, registerAssetSchema, registerVaultSchema, vaultAssetSchema, vaultSchema } from "./registry.js";
 export type { Asset, EnableVaultAssetInput, Network, RegisterAssetInput, RegisterVaultInput, Vault, VaultAsset } from "./registry.js";
-export { createdWebhookEndpointSchema, createWebhookEndpointSchema, webhookEndpointListSchema, webhookEndpointSchema } from "./webhook-endpoints.js";
-export type { CreatedWebhookEndpoint, CreateWebhookEndpointInput, WebhookEndpoint, WebhookEndpointList, WebhookEndpointStatus } from "./webhook-endpoints.js";
+export {
+  createdWebhookEndpointSchema,
+  createWebhookEndpointSchema,
+  rotatedWebhookEndpointSchema,
+  webhookEndpointListSchema,
+  webhookEndpointSchema,
+} from "./webhook-endpoints.js";
+export type {
+  CreatedWebhookEndpoint,
+  CreateWebhookEndpointInput,
+  RotatedWebhookEndpoint,
+  WebhookEndpoint,
+  WebhookEndpointList,
+  WebhookEndpointStatus,
+} from "./webhook-endpoints.js";

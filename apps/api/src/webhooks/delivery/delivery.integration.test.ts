@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { verifyWebhookSignature, WEBHOOK_SIGNATURE_HEADER } from "@muxpay/shared";
+import { signWebhook, verifyWebhookSignature, WEBHOOK_SIGNATURE_HEADER } from "@muxpay/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { SecretBox } from "../../common/secret-box.js";
 import { createTestDatabase, failure, resetDatabase, shouldRunDatabaseTests, type TestDatabase } from "../../database/test-database.js";
@@ -61,8 +61,20 @@ let counter = 0;
 async function tenant(): Promise<string> {
   return (await db.prisma.tenant.create({ data: { name: `w05-${++counter}` } })).id;
 }
-async function endpointFor(tenantId: string, patch: { status?: "active" | "disabled"; secret?: string; sealedWith?: SecretBox } = {}): Promise<string> {
-  const sealed = (patch.sealedWith ?? box).seal(patch.secret ?? SECRET, webhookSecretContext(tenantId));
+async function endpointFor(
+  tenantId: string,
+  patch: {
+    status?: "active" | "disabled";
+    secret?: string;
+    sealedWith?: SecretBox;
+    previousSecret?: string;
+    previousSecretSealedWith?: SecretBox;
+    previousSecretExpiresAt?: Date;
+  } = {},
+): Promise<string> {
+  const context = webhookSecretContext(tenantId);
+  const sealed = (patch.sealedWith ?? box).seal(patch.secret ?? SECRET, context);
+  const previous = patch.previousSecret === undefined ? null : (patch.previousSecretSealedWith ?? box).seal(patch.previousSecret, context);
   const disabled = patch.status === "disabled";
   return (
     await db.prisma.webhookEndpoint.create({
@@ -72,8 +84,16 @@ async function endpointFor(tenantId: string, patch: { status?: "active" | "disab
         events: ["reconciliation.mismatch"],
         status: patch.status ?? "active",
         disabledAt: disabled ? new Date(T0) : null,
+        createdAt: new Date(T0.getTime() - 86_400_000),
         secretCiphertext: new Uint8Array(sealed.ciphertext),
         secretKeyId: sealed.keyId,
+        ...(previous === null
+          ? {}
+          : {
+              previousSecretCiphertext: new Uint8Array(previous.ciphertext),
+              previousSecretKeyId: previous.keyId,
+              previousSecretExpiresAt: patch.previousSecretExpiresAt ?? new Date(T0.getTime() + 3_600_000),
+            }),
       },
     })
   ).id;
@@ -177,6 +197,83 @@ describe.skipIf(!shouldRunDatabaseTests)("delivering one outbox row", { tags: ["
       expect(logs.length).toBeGreaterThan(0);
       for (const secret of [SECRET, "v1=", "10000000", "hooks.example.test/"]) expect(text).not.toContain(secret);
       expect(text).toContain("hooks.example.test");
+    });
+  });
+
+  describe("secret rotation (W-08)", () => {
+    const PREVIOUS = `whsec_${randomBytes(12).toString("hex")}`;
+    const EXPIRES = new Date(T0.getTime() + 3_600_000);
+
+    it("signs with the current and previous secrets during the overlap, in that order", async () => {
+      const f = await fixture({ secret: SECRET, previousSecret: PREVIOUS, previousSecretExpiresAt: EXPIRES });
+      const { service, http, clock } = setup();
+
+      const report = await service.attempt(f.deliveryId);
+
+      expect(report).toEqual({ status: "delivered", attemptNumber: 1 });
+      const sent = http.requests[0] as WebhookRequest;
+      const header = sent.headers[WEBHOOK_SIGNATURE_HEADER] as string;
+      expect(header).toBe(signWebhook(sent.body, [SECRET, PREVIOUS], Math.floor(clock.now.getTime() / 1000)));
+      expect(header.match(/v1=/g)).toHaveLength(2);
+      // Either secret verifies, so receivers that still hold the old one keep working.
+      expect(() => verifyWebhookSignature(sent.body, header, SECRET, { now: clock.now })).not.toThrow();
+      expect(() => verifyWebhookSignature(sent.body, header, PREVIOUS, { now: clock.now })).not.toThrow();
+      expect(() => verifyWebhookSignature(sent.body, header, `${PREVIOUS}x`, { now: clock.now })).toThrow();
+    });
+
+    it("stops signing with the previous secret when the overlap ends", async () => {
+      const f = await fixture({ previousSecret: PREVIOUS, previousSecretExpiresAt: EXPIRES });
+      const earlier = await deliveryFor(f.tenantId, f.endpointId);
+      const { service, http, clock } = setup();
+
+      // One millisecond before the window closes: both signatures are sent.
+      clock.set(EXPIRES.getTime() - 1);
+      await service.attempt(earlier.deliveryId);
+      const during = http.requests[0] as WebhookRequest;
+      const duringHeader = during.headers[WEBHOOK_SIGNATURE_HEADER] as string;
+      expect(duringHeader.match(/v1=/g)).toHaveLength(2);
+      expect(() => verifyWebhookSignature(during.body, duringHeader, PREVIOUS, { now: clock.now })).not.toThrow();
+
+      // At the expiry instant the old secret is no longer included.
+      clock.set(EXPIRES.getTime());
+      await service.attempt(f.deliveryId);
+      const after = http.requests[1] as WebhookRequest;
+      const afterHeader = after.headers[WEBHOOK_SIGNATURE_HEADER] as string;
+      expect(afterHeader.match(/v1=/g)).toHaveLength(1);
+      expect(afterHeader).toBe(signWebhook(after.body, SECRET, Math.floor(clock.now.getTime() / 1000)));
+      expect(() => verifyWebhookSignature(after.body, afterHeader, SECRET, { now: clock.now })).not.toThrow();
+      expect(() => verifyWebhookSignature(after.body, afterHeader, PREVIOUS, { now: clock.now })).toThrow(/No v1 signature matches/);
+    });
+
+    it("sends nothing while an unexpired previous secret cannot be opened", async () => {
+      const other = new SecretBox([randomBytes(32).toString("base64")]);
+      const f = await fixture({ previousSecret: PREVIOUS, previousSecretSealedWith: other, previousSecretExpiresAt: EXPIRES });
+      const { service, http } = setup();
+
+      const report = await service.attempt(f.deliveryId);
+
+      expect(report).toMatchObject({ status: "retry", attemptNumber: 1 });
+      expect(http.requests).toHaveLength(0);
+      expect(await deliveryRow(f.deliveryId)).toMatchObject({
+        status: "pending",
+        lastStatusCode: null,
+        lastError: "the endpoint's signing secret could not be opened",
+      });
+    });
+
+    it("ignores an expired previous secret even when it cannot be opened", async () => {
+      const other = new SecretBox([randomBytes(32).toString("base64")]);
+      const f = await fixture({
+        previousSecret: PREVIOUS,
+        previousSecretSealedWith: other,
+        previousSecretExpiresAt: new Date(T0.getTime() - 1),
+      });
+      const { service, http } = setup();
+
+      expect(await service.attempt(f.deliveryId)).toEqual({ status: "delivered", attemptNumber: 1 });
+      expect(http.requests).toHaveLength(1);
+      const sent = http.requests[0] as WebhookRequest;
+      expect((sent.headers[WEBHOOK_SIGNATURE_HEADER] as string).match(/v1=/g)).toHaveLength(1);
     });
   });
 

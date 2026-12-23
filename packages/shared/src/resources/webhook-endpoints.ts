@@ -28,12 +28,18 @@ export const createdWebhookEndpointSchema = webhookEndpointSchema.extend({
   secret: z.string().describe("Signing secret for this endpoint, shown only once at creation."),
 });
 
+export const rotatedWebhookEndpointSchema = webhookEndpointSchema.extend({
+  secret: z.string().describe("New signing secret, shown only in this response."),
+  previousSecretExpiresAt: z.iso.datetime().nullable().describe("When the previous secret stops being signed; null when the rotation had no overlap window."),
+});
+
 export const webhookEndpointListSchema = z.object({
   data: z.array(webhookEndpointSchema).describe("Endpoints of the caller's tenant, oldest first."),
 });
 
 export type WebhookEndpointStatus = z.infer<typeof webhookEndpointSchema>["status"];
 export type WebhookEndpoint = z.infer<typeof webhookEndpointSchema>;
+export type RotatedWebhookEndpoint = z.infer<typeof rotatedWebhookEndpointSchema>;
 export type CreatedWebhookEndpoint = z.infer<typeof createdWebhookEndpointSchema>;
 export type CreateWebhookEndpointInput = z.infer<typeof createWebhookEndpointSchema>;
 export type WebhookEndpointList = z.infer<typeof webhookEndpointListSchema>;

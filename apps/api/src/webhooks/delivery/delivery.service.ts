@@ -111,7 +111,16 @@ export class WebhookDeliveryService {
       prisma.webhookEvent.findUniqueOrThrow({ where: { id: claim.event_id }, select: { id: true, payload: true } }),
       prisma.webhookEndpoint.findUniqueOrThrow({
         where: { id: claim.endpoint_id },
-        select: { id: true, url: true, status: true, secretCiphertext: true, secretKeyId: true },
+        select: {
+          id: true,
+          url: true,
+          status: true,
+          secretCiphertext: true,
+          secretKeyId: true,
+          previousSecretCiphertext: true,
+          previousSecretKeyId: true,
+          previousSecretExpiresAt: true,
+        },
       }),
     ]);
     const logFields = { deliveryId, eventId: event.id, endpointId: endpoint.id, attempt: attemptNumber };
@@ -148,15 +157,33 @@ export class WebhookDeliveryService {
 
   private async send(
     tenantId: string,
-    endpoint: { url: string; secretCiphertext: Uint8Array; secretKeyId: string },
+    endpoint: {
+      url: string;
+      secretCiphertext: Uint8Array;
+      secretKeyId: string;
+      previousSecretCiphertext: Uint8Array | null;
+      previousSecretKeyId: string | null;
+      previousSecretExpiresAt: Date | null;
+    },
     eventId: string,
     payload: unknown,
     attemptNumber: number,
     at: Date,
   ): Promise<WebhookResponse> {
-    let secret: string;
+    let secrets: string[];
     try {
-      secret = this.options.secrets.open({ keyId: endpoint.secretKeyId, ciphertext: Buffer.from(endpoint.secretCiphertext) }, webhookSecretContext(tenantId));
+      const context = webhookSecretContext(tenantId);
+      secrets = [this.options.secrets.open({ keyId: endpoint.secretKeyId, ciphertext: Buffer.from(endpoint.secretCiphertext) }, context)];
+      // W-08: during the rotation overlap the receiver may still hold the previous secret; sign with both. At the
+      // expiry instant the old secret stops being accepted by MuxPay's side of the contract.
+      if (endpoint.previousSecretCiphertext !== null) {
+        if (endpoint.previousSecretKeyId === null || endpoint.previousSecretExpiresAt === null) {
+          throw new Error("previous secret is incomplete");
+        }
+        if (endpoint.previousSecretExpiresAt.getTime() > at.getTime()) {
+          secrets.push(this.options.secrets.open({ keyId: endpoint.previousSecretKeyId, ciphertext: Buffer.from(endpoint.previousSecretCiphertext) }, context));
+        }
+      }
     } catch {
       // Not the receiver's fault and not fixable by it: the encryption key is missing or wrong. Retrying leaves time to fix it.
       this.options.logger.error({ eventId, attempt: attemptNumber }, "webhook endpoint secret could not be opened");
@@ -170,7 +197,7 @@ export class WebhookDeliveryService {
       headers: {
         "Content-Type": "application/json",
         "User-Agent": USER_AGENT,
-        [WEBHOOK_SIGNATURE_HEADER]: signWebhook(body, secret, Math.floor(at.getTime() / 1000)),
+        [WEBHOOK_SIGNATURE_HEADER]: signWebhook(body, secrets, Math.floor(at.getTime() / 1000)),
         "MuxPay-Event-Id": eventId,
         "MuxPay-Delivery-Attempt": String(attemptNumber),
       },

@@ -1,6 +1,6 @@
 # API Reference (draft)
 
-Status: **implemented for the routes below**. Implemented so far: customers (B-04, `POST`, `GET`, `PATCH`, list), destinations (B-06: `POST`, `GET`, list), assets and vaults (B-05, below), the payment reads (B-07: `GET /v1/payments`, `GET /v1/payments/{id}`, `GET /v1/customers/{id}/balances`), `GET /v1/vaults/{id}/balances` (I-04), webhook endpoint management, the delivery log (`GET /v1/webhook-deliveries`, W-06) and manual redelivery (`POST /v1/webhook-deliveries/{id}/redeliver`, W-07). The authoritative contract is the generated OpenAPI document served at `/v1/openapi.json`, with a committed snapshot at [`docs/api/openapi.json`](openapi.json).
+Status: **implemented for the routes below**. Implemented so far: customers (B-04, `POST`, `GET`, `PATCH`, list), destinations (B-06: `POST`, `GET`, list), assets and vaults (B-05, below), the payment reads (B-07: `GET /v1/payments`, `GET /v1/payments/{id}`, `GET /v1/customers/{id}/balances`), `GET /v1/vaults/{id}/balances` (I-04), webhook endpoint management, webhook secret rotation (W-08), the delivery log (`GET /v1/webhook-deliveries`, W-06) and manual redelivery (`POST /v1/webhook-deliveries/{id}/redeliver`, W-07). The authoritative contract is the generated OpenAPI document served at `/v1/openapi.json`, with a committed snapshot at [`docs/api/openapi.json`](openapi.json).
 
 Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids that exceed 53 bits are **strings**. Errors are `application/problem+json`.
 
@@ -25,6 +25,7 @@ Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids 
 | POST | `/v1/webhook-endpoints` | Register `{ url, events[] }` → returns secret once | P0 |
 | GET | `/v1/webhook-endpoints` | List | P0 |
 | DELETE | `/v1/webhook-endpoints/{id}` | Disable (idempotent; the row stays for the delivery log) | P0 |
+| POST | `/v1/webhook-endpoints/{id}/rotate-secret` | Rotate the signing secret: new secret returned once, old one signed alongside until `previousSecretExpiresAt` | P2 (done) |
 | GET | `/v1/webhook-deliveries` | Delivery log with attempts; filters `endpointId`, `status`; cursor pagination | P1 (done) |
 | POST | `/v1/payments/{id}/reversal` | `{ reason }` → the payment, `reversed`. Admin, strict rate limit, audited (Idempotency-Key). `409` when already reversed | P2 (done) |
 | POST | `/v1/adjustments` | `{ vaultId, assetId, customerId, amount, direction, reason }` → `201` the adjustment. Admin, strict rate limit, audited (Idempotency-Key) | P2 (done) |
@@ -33,7 +34,7 @@ Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids 
 | GET | `/v1/api-keys`, POST, DELETE | Key management | P1 |
 | GET | `/health/live`, `/health/ready` | Probes (unversioned); readiness also reports the indexer's lag, informationally | P0 |
 
-The three `/v1/webhook-endpoints` routes also need the `admin` scope and share the strict rate limit (10 per minute per key).
+The four `/v1/webhook-endpoints` routes also need the `admin` scope (and `write`, so a `read`+`admin` key can only list) and share the strict rate limit (10 per minute per key). Rotating a secret answers `200` with the new `secret` and `previousSecretExpiresAt` (null when the overlap is 0), or `409 conflict` when the endpoint is disabled; the old secret stays valid during the overlap window (`WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS`, default 24 h).
 
 ## Payment object (shape)
 
@@ -142,7 +143,7 @@ The spec is generated from the Nest controllers and their Zod DTOs (`apps/api/sr
 - `npm run openapi:snapshot` regenerates `docs/api/openapi.json` after an intended contract change; review the diff before committing.
 - `npm run openapi:lint` validates the snapshot with Redocly (`redocly.yaml`); CI runs it in the lint job.
 
-Every `/v1` operation documents `X-Request-Id`, the common 400/401/403/429/500 `application/problem+json` responses, plus any route-specific status. `Idempotency-Key` is documented on routes that support it, and their success responses include `Idempotent-Replayed`. `POST /v1/webhook-endpoints` documents `Cache-Control: no-store` on its response.
+Every `/v1` operation documents `X-Request-Id`, the common 400/401/403/429/500 `application/problem+json` responses, plus any route-specific status. `Idempotency-Key` is documented on routes that support it, and their success responses include `Idempotent-Replayed`. `POST /v1/webhook-endpoints` and `POST /v1/webhook-endpoints/{id}/rotate-secret` document `Cache-Control: no-store` on their responses.
 
 ## Conventions
 
@@ -150,7 +151,7 @@ Pagination: `?limit=` (1 to 100, default 20) and `?cursor=`; response `{ data: [
 
 ### Idempotency-Key
 
-Send `Idempotency-Key: <value>` (1 to 255 visible ASCII characters, for example a UUID) on a `POST`, `PATCH`, `PUT` or `DELETE` to make a retry safe. The header is optional, and a `GET` ignores it. Keys belong to the tenant: two tenants can use the same value. `POST /v1/webhook-endpoints` refuses the header with `400`: its response carries the signing secret, and a stored response would keep it in plain text for 24 hours.
+Send `Idempotency-Key: <value>` (1 to 255 visible ASCII characters, for example a UUID) on a `POST`, `PATCH`, `PUT` or `DELETE` to make a retry safe. The header is optional, and a `GET` ignores it. Keys belong to the tenant: two tenants can use the same value. `POST /v1/webhook-endpoints` and `POST /v1/webhook-endpoints/{id}/rotate-secret` refuse the header with `400`: their responses carry a signing secret, and a stored response would keep it in plain text for 24 hours.
 
 | Situation | Answer |
 |---|---|
