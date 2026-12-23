@@ -9,7 +9,7 @@ Format follows the KZ planning method: each question states impact on the plan a
 | Q-03 | How many builders, and does the same team build the sibling OrbitPay project for the same deadline? | P0 load is 31.75 ideal days (see execution plan) | Two builders, no assistance factor assumed | Scope, cut ladder |
 | Q-04 | Where are the official hackathon rules and submission requirements? Search found no page. | Evidence list, required artifacts, license and team rules | Dates as stated (A-05) | R-06, RL-01 |
 | Q-05 | Who reviews the threat model and security implementation? | Quality of QA-05 and QA-09 | The owner | QA-05 |
-| Q-06 | Vault: include owner transfer in the MVP? How is instance TTL (rent) handled? | Contract is non-upgradeable; an omission costs a redeploy | No owner transfer; extend TTL on each call | C-01 |
+| Q-06 | Vault: include owner transfer in the MVP? How is instance TTL (rent) handled? | Contract is non-upgradeable; an omission costs a redeploy | No owner transfer; extend TTL on each call. **Adopted in C-03 (2026-12-23)**: calls that change state renew the instance to 90 days when under 30; getters do not; the owner renews the Wasm code entry | C-01 |
 | Q-07 | Incident contacts and escalation path for the operations docs. | Incident response completeness | Placeholder | none for the MVP |
 | Q-08 | May we download and install Stellar CLI v30.1.0 (official release asset, Linux x86_64)? | Convenience; JS SDK can deploy instead | Not installed until approved | F-12 (optional) |
 | Q-09 | Branch model | Workflow and branch protection | **Resolved 2026-12-18**: gitflow, `main` + `develop`, SemVer tags (ADR-0014) | F-01 |
