@@ -1,4 +1,6 @@
 import { HttpClient, type HttpClientInternals, type HttpClientOptions } from "./http.js";
+import { CustomersResource } from "./resources/customers.js";
+import { PaymentsResource } from "./resources/payments.js";
 
 export interface MuxPayOptions extends HttpClientOptions {
   /**
@@ -26,15 +28,20 @@ function consoleWarn(message: string): void {
 }
 
 /**
- * The MuxPay API client. Resources (`customers`, `destinations`, `payments`, ...) are added on
- * top of `http` by K-03 and K-04.
+ * The MuxPay API client. Typed resources sit on top of `http`: `customers` and `payments`.
  */
 export class MuxPay {
   /** The HTTP layer every resource uses. */
   readonly http: HttpClient;
+  /** Payment reads and async-iterator pagination. */
+  readonly payments: PaymentsResource;
+  /** Customer reads and attributed balances. */
+  readonly customers: CustomersResource;
 
   constructor(options: MuxPayOptions, internals?: HttpClientInternals) {
     this.http = new HttpClient(options, internals);
+    this.payments = new PaymentsResource(this.http);
+    this.customers = new CustomersResource(this.http);
     if (options.dangerouslyAllowBrowser !== true && inBrowser()) (options.warn ?? consoleWarn)(BROWSER_WARNING);
   }
 }

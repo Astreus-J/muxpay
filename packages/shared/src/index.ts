@@ -1,6 +1,30 @@
 export { API_ERROR_CODES, isApiErrorCode } from "./errors.js";
 export type { ApiErrorCode, ProblemDetails, ProblemFieldError } from "./errors.js";
 export {
+  balancesSchema,
+  DEFAULT_PAGE_LIMIT,
+  listPaymentsQuerySchema,
+  MAX_PAGE_LIMIT,
+  pageOf,
+  pageQuerySchema,
+  paymentFiltersSchema,
+  paymentSchema,
+  paymentStatusSchema,
+  vaultBalancesSchema,
+} from "./resources/index.js";
+export type {
+  Balances,
+  CustomerBalance,
+  ListPaymentsQuery,
+  Page,
+  PageRequest,
+  Payment,
+  PaymentFilters,
+  PaymentStatus,
+  VaultAssetBalance,
+  VaultBalances,
+} from "./resources/index.js";
+export {
   computeWebhookSignature,
   parseWebhookEvent,
   PaymentConfirmedDataSchema,

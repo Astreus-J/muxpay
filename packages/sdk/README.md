@@ -1,6 +1,6 @@
 # @muxpay/sdk
 
-Status: **In progress** (K-01 package scaffold and typed errors, K-02 client core, K-07 sender helper). Resources come with K-03 and K-04.
+Status: **In progress** (K-01 package scaffold and typed errors, K-02 client core, K-04 payments and balances, K-07 sender helper). Other resources come with K-03.
 
 TypeScript client SDK with typed errors, retries, idempotency keys and webhook verification. See [SDK architecture](../../docs/architecture/sdk-architecture.md).
 
@@ -49,6 +49,27 @@ MuxPayError
 ```
 
 `apiErrorFor({ status, problem, requestId, retryAfter })` returns the most specific class. `code` is one of the API's stable codes (`API_ERROR_CODES` in `@muxpay/shared`); without a problem body it is derived from the status as the API does. Switch on `code`, never on the message.
+
+## Resources
+
+```ts
+import { MuxPay } from "@muxpay/sdk";
+
+const muxpay = new MuxPay({ apiKey: process.env.MUXPAY_API_KEY!, baseUrl: "https://api.example.com" });
+
+// Lists lazily across pages. Only one page is held in memory; iteration stops when nextCursor is null.
+for await (const payment of muxpay.payments.list({ customerId, status: "confirmed", limit: 50 })) {
+  console.log(payment.id, payment.amount, payment.txHash);
+}
+
+const payment = await muxpay.payments.get(paymentId);
+const balances = await muxpay.customers.balances(customerId);
+```
+
+- `payments.list(filters?)` returns an async iterable. Filters `customerId`, `status`, `assetId`, `vaultId`, `from`, `to`, `limit` and `cursor` map to the same query parameters as `GET /v1/payments`; filters are sent on every page. `.page(options?)` reads a single page (`{ data, nextCursor }`) and accepts `limit` or `cursor` overrides.
+- `payments.get(id)` reads one payment with its chain evidence (`txHash`, `ledger`, `eventId`).
+- `customers.balances(customerId)` reads attributed balances per asset from the ledger; amounts are decimal strings.
+- Amounts and ids are strings so values above 53 bits never lose precision.
 
 ## Sender helper (`@muxpay/sdk/stellar`)
 
