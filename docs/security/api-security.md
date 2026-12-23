@@ -45,7 +45,7 @@ Redis-backed fixed one-minute windows (an atomic Lua script, keys `muxpay:rl:*`)
 
 ## Transport and headers
 
-TLS only outside local dev. `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, no CORS by default (the API is server-to-server; the dashboard origin is explicitly allow-listed), API docs UI disabled in production.
+TLS only outside local dev. `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, no CORS by default (the API is server-to-server; the dashboard origin is explicitly allow-listed), API docs UI disabled in production. The dashboard's Vite dev and preview servers proxy `/v1` to the local API, so it runs same-origin in development without enabling CORS; a deployed dashboard is either served behind the same origin as the API or its origin is explicitly allow-listed.
 
 ## Logging
 

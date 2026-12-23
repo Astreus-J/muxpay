@@ -19,6 +19,7 @@ ENV NPM_CONFIG_UPDATE_NOTIFIER=false \
 FROM base AS manifests
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
+COPY apps/dashboard/package.json apps/dashboard/
 COPY packages/config/package.json packages/config/
 COPY packages/sdk/package.json packages/sdk/
 COPY packages/shared/package.json packages/shared/

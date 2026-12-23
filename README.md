@@ -37,7 +37,7 @@ We do not claim to be the first project to use CAP-84 deposit addresses; see [co
 | TypeScript SDK | Planned |
 | Signed webhooks with retries | Planned |
 | Reconciliation against vault balance | Planned (P1) |
-| Read-only dashboard | Planned (P1, go/no-go on 2026-12-24) |
+| Read-only dashboard | In progress: Vite + React + TypeScript + Tailwind scaffold with routing, base layout and SDK-backed read-only connect flow (D-01); screens in D-02..D-06 |
 | Mainnet use, security audit | Not planned for the hackathon |
 
 ## Architecture overview
@@ -98,7 +98,7 @@ Start reading at [docs/README.md](docs/README.md). The hackathon scenario is in 
 
 ```
 apps/api            NestJS app: HTTP API, indexer, worker      (planned)
-apps/dashboard      Read-only dashboard                        (planned, optional)
+apps/dashboard      Read-only dashboard (Vite + React scaffold, D-01)
 packages/stellar    Stellar integration library                (planned)
 packages/shared     Zod schemas, types, error codes            (planned)
 packages/sdk        TypeScript SDK                             (planned)
