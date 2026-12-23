@@ -125,7 +125,7 @@ export class WebhookEndpointsService {
       ip,
       details: {
         host: new URL(updated.url).host,
-        previousSecretExpiresAt: previousSecretExpiresAt?.toISOString() ?? null,
+        overlapEndsAt: previousSecretExpiresAt?.toISOString() ?? null,
       },
     });
     return { ...toView(updated), secret, previousSecretExpiresAt: previousSecretExpiresAt?.toISOString() ?? null };

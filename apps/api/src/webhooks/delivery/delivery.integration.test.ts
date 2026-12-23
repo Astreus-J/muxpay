@@ -84,6 +84,7 @@ async function endpointFor(
         events: ["reconciliation.mismatch"],
         status: patch.status ?? "active",
         disabledAt: disabled ? new Date(T0) : null,
+        createdAt: new Date(T0.getTime() - 86_400_000),
         secretCiphertext: new Uint8Array(sealed.ciphertext),
         secretKeyId: sealed.keyId,
         ...(previous === null

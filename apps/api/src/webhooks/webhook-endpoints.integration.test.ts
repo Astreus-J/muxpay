@@ -336,7 +336,7 @@ describe.skipIf(!shouldRunDatabaseTests)("POST /v1/webhook-endpoints/:id/rotate-
       actorKeyId: keys["a"]?.keyId,
       resourceType: "webhook_endpoint",
       ip: expect.stringMatching(/^(::ffff:)?127\.0\.0\.1$/) as string,
-      details: { host: "hooks.example.com", previousSecretExpiresAt: body["previousSecretExpiresAt"] },
+      details: { host: "hooks.example.com", overlapEndsAt: body["previousSecretExpiresAt"] },
     });
     expect(JSON.stringify(audit)).not.toContain("whsec_");
   });
