@@ -46,3 +46,5 @@ export { checkDeployInput, DEPLOY_NETWORK_PASSPHRASE, deployVault, renderDeploym
 export type { DeployChain, DeployedVault, DeployVaultOptions, VaultDeployErrorReason, VaultRoles } from "./vault-deploy.js";
 export { DEFAULT_OUT_PATH, DEFAULT_RPC_URL, DEFAULT_SECRET_FILE, DEFAULT_WASM_PATH, DEPLOY_HELP, runDeployCli, SECRET_VARIABLE } from "./vault-deploy-cli.js";
 export type { DeployCliIo, DeployCliOptions } from "./vault-deploy-cli.js";
+export { verifyVaultCode } from "./vault-verification.js";
+export type { VaultCodePolicy, VaultCodeRefusal, VaultCodeVerdict } from "./vault-verification.js";

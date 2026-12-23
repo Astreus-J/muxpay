@@ -1,0 +1,29 @@
+{
+  "note": "Testnet only. The contract instance of the MuxPayVault deployed by scripts/deploy-vault.mjs (C-05) from the C-03 build, as getLedgerEntries answered it, untouched. The Wasm hash is the SHA-256 of contracts/vault/target/wasm32v1-none/release/muxpay_vault.wasm; the `contracts` workflow printed the same hash on a CI build of the same source, and `stellar contract fetch` of this contract gives a Wasm with the same SHA-256. Captured for S-05. liveUntilLedgerSeq is lastModifiedLedgerSeq plus 1555200 ledgers (90 days): the TTL that init sets.",
+  "network": "testnet",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "capturedAtLedger": 6404213,
+  "contractId": "CC7IYIV4BIJH2OZ2NYYCAL2A4QX3G7FWR3GPIROP33MKQJE3O632EOLH",
+  "wasmHash": "3d10b58a7fece8c7ae4c5c3592cb8a662b6ee3e4b14614a8571ccea02472a1eb",
+  "roles": {
+    "owner": "GAL7T3CZ3UI6WNQLJPX4YWQJH4WJPYNDXFDIAYKSXVHDUHGYGPHP4S7S",
+    "operator": "GCWZHQ6ZK4H3VWFLZ3ZKPIYXAUQT5V6RXP5SOK75VO6BWQAPZ4FNR73J",
+    "treasury": "GDWPFJ5G6UVQRHC4VPV6ES5DV6NK2NPNMSZ6L2NI7HE252TCIA2CC5SF"
+  },
+  "deployTransactions": {
+    "upload": "3ce0a1aaa08f15b6d1715d81669758136b3ac918fb9fa579c3d1b324cef8995a",
+    "create": "b56be6b361d4e866b3f8900965c6ef3038c67c206ad6dbe81926be2c2e042d46",
+    "init": "8e27cb35e42e98170316d30dcb7157a73978410cca6b3dc368e6044bca6fc5f6"
+  },
+  "response": {
+    "entries": [
+      {
+        "key": "AAAABgAAAAG+jCK8ChJ9OzpuMCAvQOQvs3y2jsz0Rc/e2Kgkm3e3ogAAABQAAAAB",
+        "xdr": "AAAABgAAAAAAAAABvowivAoSfTs6bjAgL0DkL7N8to7M9EXP3tioJJt3t6IAAAAUAAAAAQAAABMAAAAAPRC1in/s6MeuTFw1ksuKZitu4+SxRhSoVxzOoCRyoesAAAABAAAAAwAAABAAAAABAAAAAQAAAA8AAAAIT3BlcmF0b3IAAAASAAAAAAAAAACtk8PZVw+62KvO8qejFwUhPtfRu/snK/2rvBtAD88K2AAAABAAAAABAAAAAQAAAA8AAAAFT3duZXIAAAAAAAASAAAAAAAAAAAX+exZ3RHrNgtL78xaCT8sl+GjuUaAYVK9Tjoc2DPO/gAAABAAAAABAAAAAQAAAA8AAAAIVHJlYXN1cnkAAAASAAAAAAAAAADs8qem9SsInFyr6+JLo6+arTXtZLPl6aj5ya7qYkA0IQ==",
+        "lastModifiedLedgerSeq": 6403822,
+        "liveUntilLedgerSeq": 7959022
+      }
+    ],
+    "latestLedger": 6404213
+  }
+}
