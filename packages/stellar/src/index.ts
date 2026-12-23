@@ -42,3 +42,7 @@ export {
   RpcUnavailableError,
 } from "./rpc-errors.js";
 export type { RetryReason, RpcErrorKind } from "./rpc-errors.js";
+export { checkDeployInput, DEPLOY_NETWORK_PASSPHRASE, deployVault, renderDeploymentEnv, sha256Hex, VaultDeployError } from "./vault-deploy.js";
+export type { DeployChain, DeployedVault, DeployVaultOptions, VaultDeployErrorReason, VaultRoles } from "./vault-deploy.js";
+export { DEFAULT_OUT_PATH, DEFAULT_RPC_URL, DEFAULT_SECRET_FILE, DEFAULT_WASM_PATH, DEPLOY_HELP, runDeployCli, SECRET_VARIABLE } from "./vault-deploy-cli.js";
+export type { DeployCliIo, DeployCliOptions } from "./vault-deploy-cli.js";
