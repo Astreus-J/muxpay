@@ -6,16 +6,19 @@ import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../app.module.js";
+import { AuditService } from "../audit/audit.service.js";
 import { createTenantKey, type SeededKey } from "../auth/seed.js";
 import { configureApp } from "../bootstrap.js";
 import { createLogger } from "../common/logging.js";
 import { SecretBox } from "../common/secret-box.js";
 import { testConfig } from "../common/test-config.js";
 import { APP_CONFIG, LOGGER, PG_POOL, REDIS_CLIENT } from "../common/tokens.js";
+import { PrismaService } from "../database/prisma.service.js";
 import { createTestDatabase, shouldRunDatabaseTests, type TestDatabase } from "../database/test-database.js";
+import { TenantDbService } from "../database/tenant-db.js";
 import { RATE_LIMIT_STORE } from "../rate-limit/rate-limit.js";
 import type { RateLimitHit, RateLimitStore } from "../rate-limit/rate-limit.store.js";
-import { webhookSecretContext } from "./webhook-endpoints.service.js";
+import { WebhookEndpointsService, webhookSecretContext } from "./webhook-endpoints.service.js";
 
 const PEPPER = "webhook-endpoints-test-pepper-0123456789";
 const ENCRYPTION_KEY = randomBytes(32).toString("base64");
@@ -362,6 +365,87 @@ describe.skipIf(!shouldRunDatabaseTests)("POST /v1/webhook-endpoints/:id/rotate-
       second["secret"],
     );
     expect(await db.prisma.auditLog.count({ where: { resourceId: first["id"] as string, action: "webhook_endpoint.secret_rotated" } })).toBe(2);
+  });
+
+  it("waits for a rotation that holds the row, and keeps the secret that one left as the previous one", async () => {
+    const endpoint = await create("a");
+    const id = endpoint["id"] as string;
+    const box = new SecretBox([ENCRYPTION_KEY]);
+    const context = webhookSecretContext((await db.prisma.webhookEndpoint.findUniqueOrThrow({ where: { id } })).tenantId);
+    const other = `whsec_${"x".repeat(43)}`;
+    const sealed = box.seal(other, context);
+
+    // Another rotation is in flight: it holds the row and has already replaced the secret, but has not committed yet.
+    const client = await db.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT id FROM webhook_endpoints WHERE id = $1 FOR UPDATE", [id]);
+      const pending = call(`/${id}/rotate-secret`, { method: "POST", key: key("a") });
+      let settled = false;
+      void pending.then(() => (settled = true));
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(settled).toBe(false);
+      await client.query("UPDATE webhook_endpoints SET secret_ciphertext = $2, secret_key_id = $3 WHERE id = $1", [id, sealed.ciphertext, sealed.keyId]);
+      await client.query("COMMIT");
+
+      const res = await pending;
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as Record<string, unknown>;
+      created.push(body["secret"] as string);
+      const row = await db.prisma.webhookEndpoint.findUniqueOrThrow({ where: { id } });
+      expect(box.open({ keyId: row.secretKeyId, ciphertext: Buffer.from(row.secretCiphertext) }, context)).toBe(body["secret"]);
+      // Read before the lock, the previous secret would be the original one and the other rotation's secret would be lost.
+      expect(box.open({ keyId: row.previousSecretKeyId as string, ciphertext: Buffer.from(row.previousSecretCiphertext as Uint8Array) }, context)).toBe(other);
+    } finally {
+      await client.query("ROLLBACK").catch(() => undefined);
+      client.release();
+    }
+  });
+
+  it("rolls the rotation back when the audit row cannot be written, so no secret is replaced that nobody was shown", async () => {
+    const endpoint = await create("a");
+    const id = endpoint["id"] as string;
+    const before = await db.prisma.webhookEndpoint.findUniqueOrThrow({ where: { id } });
+    await db.prisma.$executeRawUnsafe(
+      `CREATE FUNCTION fail_rotation_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+         IF NEW.action = 'webhook_endpoint.secret_rotated' THEN RAISE EXCEPTION 'audit refused'; END IF;
+         RETURN NEW;
+       END $$`,
+    );
+    await db.prisma.$executeRawUnsafe("CREATE TRIGGER fail_rotation_audit BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION fail_rotation_audit()");
+    try {
+      const res = await call(`/${id}/rotate-secret`, { method: "POST", key: key("a") });
+      expect(res.status).toBe(500);
+    } finally {
+      await db.prisma.$executeRawUnsafe("DROP TRIGGER IF EXISTS fail_rotation_audit ON audit_log");
+      await db.prisma.$executeRawUnsafe("DROP FUNCTION IF EXISTS fail_rotation_audit()");
+    }
+    const after = await db.prisma.webhookEndpoint.findUniqueOrThrow({ where: { id } });
+    expect(Buffer.from(after.secretCiphertext).equals(Buffer.from(before.secretCiphertext))).toBe(true);
+    expect([after.previousSecretCiphertext, after.previousSecretExpiresAt]).toEqual([null, null]);
+  });
+
+  it("keeps no previous secret when the overlap is 0, and says so", async () => {
+    const config = testConfig({ DATABASE_URL: db.url, API_KEY_PEPPER: PEPPER, APP_ENCRYPTION_KEY: ENCRYPTION_KEY, WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS: 0 });
+    const prisma = new PrismaService(config);
+    try {
+      const tenantDb = new TenantDbService(prisma);
+      const service = new WebhookEndpointsService(tenantDb, prisma, new SecretBox([ENCRYPTION_KEY]), config, new AuditService(tenantDb));
+      const endpoint = await create("a");
+      const id = endpoint["id"] as string;
+      const owner = keys["a"] as SeededKey;
+
+      const rotated = await service.rotateSecret({ tenantId: owner.tenantId, keyId: owner.keyId, scopes: ["read", "write", "admin"] }, id, null);
+
+      expect(rotated.previousSecretExpiresAt).toBeNull();
+      created.push(rotated.secret);
+      const row = await db.prisma.webhookEndpoint.findUniqueOrThrow({ where: { id } });
+      expect([row.previousSecretCiphertext, row.previousSecretKeyId, row.previousSecretExpiresAt]).toEqual([null, null, null]);
+      const box = new SecretBox([ENCRYPTION_KEY]);
+      expect(box.open({ keyId: row.secretKeyId, ciphertext: Buffer.from(row.secretCiphertext) }, webhookSecretContext(owner.tenantId))).toBe(rotated.secret);
+    } finally {
+      await prisma.$disconnect();
+    }
   });
 
   it("answers 409 for a disabled endpoint, leaves the secret alone and writes no audit entry", async () => {
