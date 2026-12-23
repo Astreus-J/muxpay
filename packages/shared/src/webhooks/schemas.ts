@@ -6,7 +6,7 @@ import { z } from "zod";
  */
 export const WEBHOOK_API_VERSION = "v1" as const;
 
-export const WEBHOOK_EVENT_TYPES = ["payment.confirmed", "payment.unattributed", "reconciliation.mismatch"] as const;
+export const WEBHOOK_EVENT_TYPES = ["payment.confirmed", "payment.unattributed", "payment.reversed", "reconciliation.mismatch"] as const;
 
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
 
@@ -77,6 +77,18 @@ export const PaymentUnattributedDataSchema = z.object({
   ...paymentDetails,
 });
 
+/**
+ * A payment that was reversed by hand (P-05). It keeps what it had: the customer and destination it was attributed to,
+ * or none when it was never attributed, so both may be null.
+ */
+export const PaymentReversedDataSchema = z.object({
+  id: uuidSchema,
+  status: z.literal("reversed"),
+  customerId: uuidSchema.nullable(),
+  destinationId: uuidSchema.nullable(),
+  ...paymentDetails,
+});
+
 /** Candidate explanations for a vault balance vs subledger difference (P-04). */
 export const ReconciliationMismatchCauseSchema = z.enum(["unindexed_ledger", "unattributed", "clawback"]);
 
@@ -121,6 +133,14 @@ export const PaymentUnattributedEventSchema = z.object({
   data: PaymentUnattributedDataSchema,
 });
 
+export const PaymentReversedEventSchema = z.object({
+  id: eventIdSchema,
+  type: z.literal("payment.reversed"),
+  api_version: apiVersionSchema,
+  created_at: timestampSchema,
+  data: PaymentReversedDataSchema,
+});
+
 export const ReconciliationMismatchEventSchema = z.object({
   id: eventIdSchema,
   type: z.literal("reconciliation.mismatch"),
@@ -133,14 +153,17 @@ export const ReconciliationMismatchEventSchema = z.object({
 export const WebhookEventSchema = z.discriminatedUnion("type", [
   PaymentConfirmedEventSchema,
   PaymentUnattributedEventSchema,
+  PaymentReversedEventSchema,
   ReconciliationMismatchEventSchema,
 ]);
 
 export type PaymentConfirmedData = z.infer<typeof PaymentConfirmedDataSchema>;
+export type PaymentReversedData = z.infer<typeof PaymentReversedDataSchema>;
 export type PaymentUnattributedData = z.infer<typeof PaymentUnattributedDataSchema>;
 export type ReconciliationMismatchCause = z.infer<typeof ReconciliationMismatchCauseSchema>;
 export type ReconciliationMismatchData = z.infer<typeof ReconciliationMismatchDataSchema>;
 export type PaymentConfirmedEvent = z.infer<typeof PaymentConfirmedEventSchema>;
+export type PaymentReversedEvent = z.infer<typeof PaymentReversedEventSchema>;
 export type PaymentUnattributedEvent = z.infer<typeof PaymentUnattributedEventSchema>;
 export type ReconciliationMismatchEvent = z.infer<typeof ReconciliationMismatchEventSchema>;
 export type WebhookEvent = z.infer<typeof WebhookEventSchema>;

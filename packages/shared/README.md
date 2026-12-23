@@ -11,6 +11,7 @@ Zod schemas, DTO types, error codes and the webhook event catalog shared by the 
 - Envelope: `{ id: "evt_…", type, api_version: "v1", created_at, data }`.
 - `payment.confirmed`: payment with `status: "confirmed"`, `customerId` and `destinationId`.
 - `payment.unattributed`: payment with `status: "unattributed"`; `customerId` and `destinationId` are `null`.
+- `payment.reversed`: payment with `status: "reversed"` (P-05); it keeps its `customerId` and `destinationId`, which are `null` when it was never attributed.
 - `reconciliation.mismatch`: `vaultId`, `assetId`, `onChainBalance`, `subledgerBalance`, `difference`, `indexedLedger`, `chainLedger` and candidate `causes` (`unindexed_ledger`, `unattributed`, `clawback`; may be empty). `difference` must equal `onChainBalance - subledgerBalance` and is never zero.
 
 Amounts and balances are base-unit decimal strings, never JSON numbers, and fit a Stellar `i128` (at most 2^127 - 1). Within `v1`, new fields are additive: the schemas ignore unknown envelope and data fields so older consumers keep working.

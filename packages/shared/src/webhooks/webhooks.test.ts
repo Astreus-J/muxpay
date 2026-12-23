@@ -36,12 +36,13 @@ function rejection(input: unknown): string {
 const validFixtures = [
   ["payment-confirmed.json", "payment.confirmed"],
   ["payment-unattributed.json", "payment.unattributed"],
+  ["payment-reversed.json", "payment.reversed"],
   ["reconciliation-mismatch.json", "reconciliation.mismatch"],
 ] as const;
 
 describe("webhook event schemas", () => {
   it("advertises the supported event catalog", () => {
-    expect(WEBHOOK_EVENT_TYPES).toEqual(["payment.confirmed", "payment.unattributed", "reconciliation.mismatch"]);
+    expect(WEBHOOK_EVENT_TYPES).toEqual(["payment.confirmed", "payment.unattributed", "payment.reversed", "reconciliation.mismatch"]);
   });
 
   for (const [file, type] of validFixtures) {
@@ -112,6 +113,7 @@ describe("each field is validated, and the error names it", () => {
   it.each([
     ["payment-confirmed.json", "payment.confirmed"],
     ["payment-unattributed.json", "payment.unattributed"],
+    ["payment-reversed.json", "payment.reversed"],
   ])("accepts a mint (no sender, from = null) in %s", (name, type) => {
     const event = WebhookEventSchema.parse(withData(name, { from: null }));
     expect(event.type).toBe(type);
@@ -129,6 +131,16 @@ describe("each field is validated, and the error names it", () => {
     expect(rejection(withData(unattributed, { customerId }))).toContain("data.customerId:");
     expect(rejection(withData(unattributed, { destinationId: customerId }))).toContain("data.destinationId:");
     expect(rejection(withData(unattributed, { status: "confirmed" }))).toContain("data.status:");
+  });
+
+  it("accepts a reversed payment that was never attributed, and one that was", () => {
+    expect(WebhookEventSchema.parse(withData("payment-reversed.json", { customerId: null, destinationId: null })).type).toBe("payment.reversed");
+    expect(WebhookEventSchema.parse(readFixture("payment-reversed.json")).type).toBe("payment.reversed");
+  });
+
+  it("rejects a payment.reversed that says it is not reversed", () => {
+    expect(rejection(withData("payment-reversed.json", { status: "confirmed" }))).toContain("data.status:");
+    expect(rejection(withData("payment-reversed.json", { customerId: "7" }))).toContain("data.customerId:");
   });
 
   it("rejects an event whose data belongs to another event type", () => {
@@ -191,7 +203,7 @@ describe("reconciliation.mismatch fields", () => {
 describe("parseWebhookEvent errors", () => {
   it("rejects an unknown event type with the type and supported catalog in the message", () => {
     expect(rejection(readFixture("unknown-event-type.json"))).toBe(
-      'Unknown webhook event type "payment.refunded". Supported types: payment.confirmed, payment.unattributed, reconciliation.mismatch.',
+      'Unknown webhook event type "payment.refunded". Supported types: payment.confirmed, payment.unattributed, payment.reversed, reconciliation.mismatch.',
     );
   });
 

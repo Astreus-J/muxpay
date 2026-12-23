@@ -56,6 +56,13 @@ const UNATTRIBUTED_BODY = JSON.stringify({
   data: { ...CONFIRMED.data, id: IDS.payment, status: "unattributed", customerId: null, destinationId: null, amount: "7000000", from: null },
 });
 
+const REVERSED_BODY = JSON.stringify({
+  ...CONFIRMED,
+  id: "evt_demo_4",
+  type: "payment.reversed",
+  data: { ...CONFIRMED.data, status: "reversed" },
+});
+
 const MISMATCH_BODY = JSON.stringify({
   id: "evt_demo_3",
   type: "reconciliation.mismatch",
@@ -221,14 +228,16 @@ describe("the demo webhook receiver", () => {
     expect(result).toMatchObject({ status: 401, json: { accepted: false, reason: "signature:no_matching_signature" } });
   });
 
-  it("accepts and prints payment.unattributed and reconciliation.mismatch events", async () => {
+  it("accepts and prints payment.unattributed, payment.reversed and reconciliation.mismatch events", async () => {
     const { url } = await startReceiver();
 
     expect((await post(url, UNATTRIBUTED_BODY)).status).toBe(200);
+    expect((await post(url, REVERSED_BODY)).status).toBe(200);
     expect((await post(url, MISMATCH_BODY)).status).toBe(200);
 
     expect(lines).toEqual([
       "ACCEPTED payment.unattributed evt_demo_2 amount=7000000 tx=" + TX_HASH,
+      "ACCEPTED payment.reversed evt_demo_4 amount=" + CONFIRMED.data.amount + " tx=" + TX_HASH,
       "ACCEPTED reconciliation.mismatch evt_demo_3 difference=1000000",
     ]);
   });

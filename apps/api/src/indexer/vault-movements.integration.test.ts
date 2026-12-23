@@ -217,7 +217,7 @@ describe.skipIf(!shouldRunDatabaseTests)("vault movements", { tags: ["integratio
       const t = await setup("overdrawn");
       await index([t.sac], [deposit(t, 10n), sweep(t, 25n)]);
       expect(await vaultHoldings(db.prisma, t.vaultId, t.assetId)).toBe(-15n);
-      expect(await balancesOf(t)).toEqual([{ assetId: t.assetId, total: "-15", attributed: "0", unattributed: "10", outflows: "25" }]);
+      expect(await balancesOf(t)).toEqual([{ assetId: t.assetId, total: "-15", attributed: "0", unattributed: "10", owedBack: "0", outflows: "25" }]);
     });
   });
 
@@ -346,13 +346,13 @@ describe.skipIf(!shouldRunDatabaseTests)("vault movements", { tags: ["integratio
           removalEvent({ sac: t.sac, ledger: ledger(), from: t.vaultAddress, amount: 10n, kind: "clawback" }),
         ],
       );
-      expect(await balancesOf(t)).toEqual([{ assetId: t.assetId, total: "80", attributed: "100", unattributed: "30", outflows: "50" }]);
+      expect(await balancesOf(t)).toEqual([{ assetId: t.assetId, total: "80", attributed: "100", unattributed: "30", owedBack: "0", outflows: "50" }]);
     });
 
     it("shows a vault that has no outflow as before, with a zero", async () => {
       const t = await setup("api-none");
       await index([t.sac], [deposit(t, 100n, { muxId: 7n })]);
-      expect(await balancesOf(t)).toEqual([{ assetId: t.assetId, total: "100", attributed: "100", unattributed: "0", outflows: "0" }]);
+      expect(await balancesOf(t)).toEqual([{ assetId: t.assetId, total: "100", attributed: "100", unattributed: "0", owedBack: "0", outflows: "0" }]);
     });
   });
 });

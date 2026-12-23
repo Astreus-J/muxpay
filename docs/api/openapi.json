@@ -105,6 +105,512 @@
         "security": []
       }
     },
+    "/v1/payments/{id}/reversal": {
+      "post": {
+        "description": "Requires the `admin` scope and the strict rate limit (10 requests per minute per key; Redis failures answer 503). The action is written to the audit log with its reason. The payment becomes `reversed` and stays so. A reversal journal cancels the payment journal, which is kept, so the vault holdings and the customer (or the unattributed pool) change by the payment amount. A `payment.reversed` webhook is queued. Accepts an optional Idempotency-Key.",
+        "operationId": "reversePayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional key of 1 to 255 visible ASCII characters. The first successful response is stored for 24 hours and replayed for the same method, target and body; a different request with the same key answers 422. Replays carry `Idempotent-Replayed: true`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[!-~]{1,255}$"
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": false,
+            "description": "Optional request id matching `[A-Za-z0-9._-]{8,64}`. Echoed in the response; otherwise one is generated.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{8,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReversePaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The payment, now reversed.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotent-Replayed": {
+                "description": "Present with value `true` when the response was replayed for a stored Idempotency-Key.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid: `validation_failed` (bad body, query, path or header) or `bad_request` (malformed JSON or invalid cursor).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, malformed, unknown, revoked or expired (`unauthorized`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "Bearer challenge sent with every 401.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required scope or the tenant is suspended (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Payment not found (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The payment is already reversed, the account that holds it no longer has the amount, or the same Idempotency-Key is still being processed (`conflict`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The Idempotency-Key was already used with another method, target or body (`idempotency_key_reuse`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The rate limit was exceeded (`rate_limited`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Whole seconds until the rate-limit window resets.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (`internal_error`). Details are logged and never returned.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The strict rate limiter cannot reach Redis (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reverse a payment",
+        "tags": [
+          "corrections"
+        ]
+      }
+    },
+    "/v1/adjustments": {
+      "post": {
+        "description": "Requires the `admin` scope and the strict rate limit (10 requests per minute per key; Redis failures answer 503). The action is written to the audit log with its reason. An adjustment journal moves the amount; the vault holdings do not change. `credit_customer` takes from the vault's unattributed money and fails with 409 when that is less than the amount; `debit_customer` gives from the customer back to it. Accepts an optional Idempotency-Key.",
+        "operationId": "createAdjustment",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional key of 1 to 255 visible ASCII characters. The first successful response is stored for 24 hours and replayed for the same method, target and body; a different request with the same key answers 422. Replays carry `Idempotent-Replayed: true`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[!-~]{1,255}$"
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": false,
+            "description": "Optional request id matching `[A-Za-z0-9._-]{8,64}`. Echoed in the response; otherwise one is generated.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{8,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAdjustmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The adjustment was booked.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotent-Replayed": {
+                "description": "Present with value `true` when the response was replayed for a stored Idempotency-Key.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdjustmentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid: `validation_failed` (bad body, query, path or header) or `bad_request` (malformed JSON or invalid cursor).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, malformed, unknown, revoked or expired (`unauthorized`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "Bearer challenge sent with every 401.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required scope or the tenant is suspended (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The vault, the customer or the asset is not the caller's (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The giving account holds less than the amount, or the same Idempotency-Key is still being processed (`conflict`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The Idempotency-Key was already used with another method, target or body (`idempotency_key_reuse`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The rate limit was exceeded (`rate_limited`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Whole seconds until the rate-limit window resets.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (`internal_error`). Details are logged and never returned.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The strict rate limiter cannot reach Redis (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Move money between a vault's unattributed pool and a customer",
+        "tags": [
+          "corrections"
+        ]
+      }
+    },
     "/v1/customers": {
       "post": {
         "description": "Creates a customer in the caller's tenant. Accepts an optional Idempotency-Key. A repeated externalId in the same tenant answers 409 conflict.",
@@ -4607,6 +5113,212 @@
           "indexer"
         ]
       },
+      "ReversePaymentDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why the correction is made. Kept in the audit log, with who made it."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "PaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "unattributed",
+              "reversed"
+            ]
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Null while the payment is unattributed.",
+            "nullable": true
+          },
+          "destinationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "nullable": true
+          },
+          "vaultId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "assetId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Amount in base units, as a decimal string."
+          },
+          "from": {
+            "description": "The sender's address; null for a mint.",
+            "type": "string",
+            "nullable": true
+          },
+          "txHash": {
+            "type": "string",
+            "description": "Chain evidence: the transaction."
+          },
+          "ledger": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Chain evidence: the ledger it closed in."
+          },
+          "eventId": {
+            "type": "string",
+            "description": "Chain evidence: the contract event, `<TOID>-<index>`."
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "When the ledger closed."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "customerId",
+          "destinationId",
+          "vaultId",
+          "assetId",
+          "amount",
+          "from",
+          "txHash",
+          "ledger",
+          "eventId",
+          "occurredAt"
+        ]
+      },
+      "CreateAdjustmentDto": {
+        "type": "object",
+        "properties": {
+          "vaultId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "assetId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "description": "Amount in base units, as a decimal string, at least 1."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "credit_customer",
+              "debit_customer"
+            ],
+            "description": "`credit_customer` moves the amount from the vault's unattributed money to the customer; `debit_customer` moves it back."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why the correction is made. Kept in the audit log, with who made it."
+          }
+        },
+        "required": [
+          "vaultId",
+          "assetId",
+          "customerId",
+          "amount",
+          "direction",
+          "reason"
+        ]
+      },
+      "AdjustmentDto": {
+        "type": "object",
+        "properties": {
+          "vaultId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "assetId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "description": "Amount in base units, as a decimal string, at least 1."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "credit_customer",
+              "debit_customer"
+            ],
+            "description": "`credit_customer` moves the amount from the vault's unattributed money to the customer; `debit_customer` moves it back."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why the correction is made. Kept in the audit log, with who made it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The adjustment journal."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "vaultId",
+          "assetId",
+          "customerId",
+          "amount",
+          "direction",
+          "reason",
+          "id",
+          "createdAt"
+        ]
+      },
       "CreateCustomerDto__schema0": {
         "anyOf": [
           {
@@ -5120,91 +5832,6 @@
           "nextCursor"
         ]
       },
-      "PaymentDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "confirmed",
-              "unattributed",
-              "reversed"
-            ]
-          },
-          "customerId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "description": "Null while the payment is unattributed.",
-            "nullable": true
-          },
-          "destinationId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "nullable": true
-          },
-          "vaultId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "assetId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "amount": {
-            "type": "string",
-            "pattern": "^[0-9]+$",
-            "description": "Amount in base units, as a decimal string."
-          },
-          "from": {
-            "description": "The sender's address; null for a mint.",
-            "type": "string",
-            "nullable": true
-          },
-          "txHash": {
-            "type": "string",
-            "description": "Chain evidence: the transaction."
-          },
-          "ledger": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "description": "Chain evidence: the ledger it closed in."
-          },
-          "eventId": {
-            "type": "string",
-            "description": "Chain evidence: the contract event, `<TOID>-<index>`."
-          },
-          "occurredAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-            "description": "When the ledger closed."
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "customerId",
-          "destinationId",
-          "vaultId",
-          "assetId",
-          "amount",
-          "from",
-          "txHash",
-          "ledger",
-          "eventId",
-          "occurredAt"
-        ]
-      },
       "BalancesDto": {
         "type": "object",
         "properties": {
@@ -5263,7 +5890,7 @@
                 "total": {
                   "type": "string",
                   "pattern": "^-?[0-9]+$",
-                  "description": "What the subledger says the vault holds in this asset: attributed plus unattributed, minus what left it. Below zero when more left than the subledger saw arrive, for example funds that were there before the vault was registered."
+                  "description": "What the subledger says the vault holds in this asset: attributed plus unattributed plus owed back, minus what left it. Below zero when more left than the subledger saw arrive, for example funds that were there before the vault was registered."
                 },
                 "attributed": {
                   "type": "string",
@@ -5274,6 +5901,11 @@
                   "type": "string",
                   "pattern": "^[0-9]+$",
                   "description": "The part that arrived without a known destination and waits for an owner."
+                },
+                "owedBack": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$",
+                  "description": "What reversals have moved out of customers' and the unattributed balances to be paid back, in total. It is credited to no one and is not reduced when a refund is booked: the refund lowers `total` and `outflows` instead."
                 },
                 "outflows": {
                   "type": "string",
@@ -5286,6 +5918,7 @@
                 "total",
                 "attributed",
                 "unattributed",
+                "owedBack",
                 "outflows"
               ]
             },
@@ -5782,6 +6415,7 @@
               "enum": [
                 "payment.confirmed",
                 "payment.unattributed",
+                "payment.reversed",
                 "reconciliation.mismatch"
               ]
             },
@@ -5811,6 +6445,7 @@
               "enum": [
                 "payment.confirmed",
                 "payment.unattributed",
+                "payment.reversed",
                 "reconciliation.mismatch"
               ]
             }
@@ -5871,6 +6506,7 @@
                     "enum": [
                       "payment.confirmed",
                       "payment.unattributed",
+                      "payment.reversed",
                       "reconciliation.mismatch"
                     ]
                   }
@@ -5928,6 +6564,7 @@
               "enum": [
                 "payment.confirmed",
                 "payment.unattributed",
+                "payment.reversed",
                 "reconciliation.mismatch"
               ]
             }

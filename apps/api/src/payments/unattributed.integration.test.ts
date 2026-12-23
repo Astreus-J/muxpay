@@ -34,7 +34,7 @@ interface Body {
   id: string;
   data: Record<string, unknown>[];
   nextCursor: string | null;
-  assets: { assetId: string; total: string; attributed: string; unattributed: string; outflows: string }[];
+  assets: { assetId: string; total: string; attributed: string; unattributed: string; owedBack: string; outflows: string }[];
   [key: string]: unknown;
 }
 const get = async (path: string, key: string): Promise<{ status: number; body: Body }> => {
@@ -132,7 +132,10 @@ describe.skipIf(!shouldRunDatabaseTests)("unattributed payments through the API"
 
     const { status, body } = await get(`/v1/vaults/${t.vaultId}/balances`, t.key);
     expect(status).toBe(200);
-    expect(body).toEqual({ vaultId: t.vaultId, assets: [{ assetId: t.assetId, total: "650", attributed: "500", unattributed: "150", outflows: "0" }] });
+    expect(body).toEqual({
+      vaultId: t.vaultId,
+      assets: [{ assetId: t.assetId, total: "650", attributed: "500", unattributed: "150", owedBack: "0", outflows: "0" }],
+    });
     // Nobody's balance includes the unattributed part.
     const customer = await get(`/v1/customers/${t.customerId}/balances`, t.key);
     expect(customer.body["balances"]).toEqual([{ assetId: t.assetId, amount: "500" }]);
@@ -187,7 +190,7 @@ describe.skipIf(!shouldRunDatabaseTests)("unattributed payments through the API"
     ]);
     const first = await get(`/v1/vaults/${t.vaultId}/balances`, t.key);
     const other = await get(`/v1/vaults/${second.id}/balances`, t.key);
-    expect(first.body.assets).toEqual([{ assetId: t.assetId, total: "11", attributed: "0", unattributed: "11", outflows: "0" }]);
-    expect(other.body.assets).toEqual([{ assetId: t.assetId, total: "22", attributed: "0", unattributed: "22", outflows: "0" }]);
+    expect(first.body.assets).toEqual([{ assetId: t.assetId, total: "11", attributed: "0", unattributed: "11", owedBack: "0", outflows: "0" }]);
+    expect(other.body.assets).toEqual([{ assetId: t.assetId, total: "22", attributed: "0", unattributed: "22", owedBack: "0", outflows: "0" }]);
   });
 });

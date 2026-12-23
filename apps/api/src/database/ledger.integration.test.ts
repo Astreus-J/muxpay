@@ -58,7 +58,7 @@ async function book(tenantId: string, lines: Line[], options: { kind?: string; p
     await client.query("BEGIN");
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO journals (id, tenant_id, kind, payment_id) VALUES (gen_random_uuid(), $1, $2::journal_kind, $3) RETURNING id`,
-      [tenantId, options.kind ?? "payment", options.paymentId ?? null],
+      [tenantId, options.kind ?? "adjustment", options.paymentId ?? null],
     );
     const journalId = onlyRow(rows).id;
     for (const line of lines) {
@@ -125,6 +125,8 @@ describe.skipIf(!shouldRunDatabaseTests)("accounts", { tags: ["integration"] }, 
       { tenant: w.tenant, type: "customer", vault: w.vault, customer: c, asset: w.asset },
       { tenant: w.tenant, type: "customer", asset: w.asset },
       { tenant: w.tenant, type: "unattributed", asset: w.asset },
+      { tenant: w.tenant, type: "reversal_payable", asset: w.asset },
+      { tenant: w.tenant, type: "reversal_payable", vault: w.vault, customer: c, asset: w.asset },
       { tenant: w.tenant, type: "vault_holdings", vault: w.vault, customer: c, asset: w.asset },
     ];
     for (const columns of invalid) {
@@ -161,7 +163,7 @@ describe.skipIf(!shouldRunDatabaseTests)("journals and postings", { tags: ["inte
     try {
       await client.query("BEGIN");
       const journal = onlyRow(
-        (await client.query<{ id: string }>(`INSERT INTO journals (id, tenant_id, kind) VALUES (gen_random_uuid(), $1, 'payment') RETURNING id`, [w.tenant]))
+        (await client.query<{ id: string }>(`INSERT INTO journals (id, tenant_id, kind) VALUES (gen_random_uuid(), $1, 'adjustment') RETURNING id`, [w.tenant]))
           .rows,
       ).id;
       await expect(
@@ -231,11 +233,22 @@ describe.skipIf(!shouldRunDatabaseTests)("journals and postings", { tags: ["inte
       { account: w.customerAccount, asset: w.asset, amount: -10n },
     ];
     const paymentId = await insertPaymentRow(db.pool, { tenantId: w.tenant, vaultId: w.vault, assetId: w.asset });
-    await book(w.tenant, lines, { paymentId });
-    expect((await failure(book(w.tenant, lines, { paymentId })))?.code).toBe("23505");
+    await book(w.tenant, lines, { kind: "payment", paymentId });
+    expect((await failure(book(w.tenant, lines, { kind: "payment", paymentId })))?.code).toBe("23505");
     await expect(book(w.tenant, lines, { kind: "reversal", paymentId })).resolves.toBeDefined();
     await expect(book(w.tenant, lines, { kind: "adjustment" })).resolves.toBeDefined();
     await expect(book(w.tenant, lines, { kind: "adjustment" })).resolves.toBeDefined();
+  });
+
+  it("name a payment on payment and reversal journals only (journals_payment_link)", async () => {
+    const w = await world();
+    const lines: Line[] = [
+      { account: w.holdings, asset: w.asset, amount: 10n },
+      { account: w.customerAccount, asset: w.asset, amount: -10n },
+    ];
+    const paymentId = await insertPaymentRow(db.pool, { tenantId: w.tenant, vaultId: w.vault, assetId: w.asset });
+    for (const kind of ["payment", "reversal"]) expect((await failure(book(w.tenant, lines, { kind })))?.code, `${kind} without a payment`).toBe("23514");
+    expect((await failure(book(w.tenant, lines, { kind: "adjustment", paymentId })))?.code, "adjustment with a payment").toBe("23514");
   });
 
   it("cannot post to another tenant's account", async () => {

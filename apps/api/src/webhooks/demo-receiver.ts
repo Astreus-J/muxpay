@@ -55,6 +55,8 @@ export function formatReceiverVerdict(verdict: ReceiverVerdict): string {
       return `ACCEPTED payment.confirmed ${event.id} customer=${event.data.customerId} amount=${event.data.amount} tx=${event.data.txHash}`;
     case "payment.unattributed":
       return `ACCEPTED payment.unattributed ${event.id} amount=${event.data.amount} tx=${event.data.txHash}`;
+    case "payment.reversed":
+      return `ACCEPTED payment.reversed ${event.id} amount=${event.data.amount} tx=${event.data.txHash}`;
     case "reconciliation.mismatch":
       return `ACCEPTED reconciliation.mismatch ${event.id} difference=${event.data.difference}`;
   }

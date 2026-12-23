@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { MAX_I128 } from "./amounts.js";
-import { planMovementPostings, planPaymentPostings, type MovementPostingInput, type PaymentPostingInput, type PostingLeg } from "./posting-plan.js";
+import {
+  planAdjustmentPostings,
+  planMovementPostings,
+  planPaymentPostings,
+  planReversalPostings,
+  type AdjustmentPostingInput,
+  type MovementPostingInput,
+  type PaymentPostingInput,
+  type PostingLeg,
+} from "./posting-plan.js";
 
 const TENANT = "0192f1b0-1111-7111-8111-111111111111";
 const PAYMENT = "0192f1c0-6666-7666-8666-666666666666";
@@ -128,5 +137,75 @@ describe("planMovementPostings", () => {
 
   it.each([0n, -1n, MAX_I128 + 1n])("refuses the amount %s before anything is written", (amount) => {
     expect(() => planMovementPostings(movement({ amount }))).toThrow(RangeError);
+  });
+});
+
+describe("planReversalPostings", () => {
+  const payable = { type: "reversal_payable", tenantId: TENANT, vaultId: VAULT, assetId: ASSET };
+
+  it.each([CUSTOMER, null])("takes the payment out of the account that held it and owes it back (customer %s)", (customerId) => {
+    const payment = planPaymentPostings(input({ customerId }));
+    const reversal = planReversalPostings(input({ customerId }));
+    expect(reversal.journal).toEqual({ tenantId: TENANT, kind: "reversal", paymentId: PAYMENT });
+    expect(reversal.legs).toEqual([
+      { account: payment.legs[1].account, amount: 2_500n },
+      { account: payable, amount: -2_500n },
+    ]);
+  });
+
+  it("never touches the vault holdings: the money is still in the vault until the refund leaves it", () => {
+    for (const customerId of [CUSTOMER, null]) {
+      expect(planReversalPostings(input({ customerId })).legs.map((leg) => leg.account.type)).not.toContain("vault_holdings");
+    }
+  });
+
+  it("balances to zero, also for the largest i128, and refuses an amount that is not a payment amount", () => {
+    for (const total of sumByAsset(planReversalPostings(input({ amount: MAX_I128 })).legs).values()) expect(total).toBe(0n);
+    expect(() => planReversalPostings(input({ amount: 0n }))).toThrow(RangeError);
+  });
+});
+
+describe("planAdjustmentPostings", () => {
+  const adjustment = (over: Partial<AdjustmentPostingInput> = {}): AdjustmentPostingInput => ({
+    tenantId: TENANT,
+    vaultId: VAULT,
+    assetId: ASSET,
+    customerId: CUSTOMER,
+    amount: 400n,
+    direction: "credit_customer",
+    ...over,
+  });
+  const pool = { type: "unattributed", tenantId: TENANT, vaultId: VAULT, assetId: ASSET };
+  const customer = { type: "customer", tenantId: TENANT, customerId: CUSTOMER, assetId: ASSET };
+
+  it("credits the customer out of the unattributed pool", () => {
+    const plan = planAdjustmentPostings(adjustment());
+    expect(plan.journal).toEqual({ tenantId: TENANT, kind: "adjustment" });
+    expect(plan.legs).toEqual([
+      { account: pool, amount: 400n },
+      { account: customer, amount: -400n },
+    ]);
+    expect(plan.source).toEqual(pool);
+  });
+
+  it("debits the customer back into the pool", () => {
+    const plan = planAdjustmentPostings(adjustment({ direction: "debit_customer" }));
+    expect(plan.legs).toEqual([
+      { account: customer, amount: 400n },
+      { account: pool, amount: -400n },
+    ]);
+    expect(plan.source).toEqual(customer);
+  });
+
+  it("never touches the vault holdings and balances to zero", () => {
+    for (const direction of ["credit_customer", "debit_customer"] as const) {
+      const { legs } = planAdjustmentPostings(adjustment({ direction, amount: MAX_I128 }));
+      expect(legs.map((leg) => leg.account.type)).not.toContain("vault_holdings");
+      for (const total of sumByAsset(legs).values()) expect(total).toBe(0n);
+    }
+  });
+
+  it.each([0n, -1n, MAX_I128 + 1n])("refuses the amount %s", (amount) => {
+    expect(() => planAdjustmentPostings(adjustment({ amount }))).toThrow(RangeError);
   });
 });

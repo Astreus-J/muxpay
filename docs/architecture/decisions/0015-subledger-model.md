@@ -19,3 +19,12 @@ Reconciliation compares `VAULT_HOLDINGS` with the on-chain vault balance and rep
 + Auditable, balanced, replay-safe; reconciliation has a well-defined left side.
 − More tables and triggers than a naive design; needs tests (P-01, Q-02).
 − The subledger says nothing about funds actually in the vault; only reconciliation does.
+
+## Manual corrections (P-05)
+
+`reversal` and `adjustment` journals are written by two admin routes, never by the indexer (see the API README, *Manual corrections*).
+
+- A **reversal** names its payment (one per payment: `UNIQUE(kind, payment_id)`) and has two postings: it debits the account that holds the payment now (the customer's or the unattributed one) and credits the vault's `reversal_payable` account (what is owed back to the payer). The vault holdings do not move: the money is still in the vault until the refund is sent, and that refund is booked later as a vault movement (I-09), so the holdings agree with the chain at every step (payment, reversal, refund). The payable is not cleared when the refund is booked; clearing it needs the movement to name the reversal it refunds, which is not decided here. The payment row goes to `reversed` in the same transaction, after the row is locked, so a second reversal finds it final.
+- An **adjustment** names no payment and no movement. It moves money between a customer's account and the vault's unattributed account and leaves the holdings alone.
+- `journals_payment_link` (CHECK) keeps the shapes honest: `payment` and `reversal` journals name a payment, `adjustment` and `movement` journals do not. The database does not tie the payment's status to the existence of its reversal journal (the status trigger of P-03 is a separate fence); the service does both under one lock and the tests pin it.
+- A correction that would take more than an account holds is refused (`409`), so a customer or the pool never goes below zero through a correction. The giving account is locked first (`FOR UPDATE`, ids in order).

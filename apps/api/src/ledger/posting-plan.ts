@@ -84,3 +84,72 @@ export function planMovementPostings(input: MovementPostingInput): MovementPosti
     ],
   };
 }
+
+export interface ReversalPostingPlan {
+  readonly journal: { readonly tenantId: string; readonly kind: "reversal"; readonly paymentId: string };
+  /** The debit of the account that held the payment first, then the credit of the vault's reversal-payable account; the amounts sum to zero. */
+  readonly legs: readonly [PostingLeg, PostingLeg];
+}
+
+/**
+ * Plans the journal that undoes a payment (P-05): the account that holds the payment, the customer's or the unattributed
+ * one, gives it up (debit, `+X`) and the vault's reversal-payable account takes it (credit, `-X`): what is owed back to the payer.
+ * The vault holdings do not move, because the money is still in the vault until the refund is sent; that refund is booked
+ * later as a vault movement (I-09), so the holdings and the chain agree at every step. The payment journal is never edited.
+ */
+export function planReversalPostings(input: PaymentPostingInput): ReversalPostingPlan {
+  const payment = planPaymentPostings(input);
+  const [, holder] = payment.legs;
+  const { tenantId, paymentId } = payment.journal;
+  return {
+    journal: { tenantId, kind: "reversal", paymentId },
+    legs: [
+      { account: holder.account, amount: -holder.amount },
+      { account: { type: "reversal_payable", tenantId, vaultId: input.vaultId, assetId: input.assetId }, amount: holder.amount },
+    ],
+  };
+}
+
+/** Which way a manual adjustment moves money between the unattributed pool of a vault and one customer. */
+export const ADJUSTMENT_DIRECTIONS = ["credit_customer", "debit_customer"] as const;
+export type AdjustmentDirection = (typeof ADJUSTMENT_DIRECTIONS)[number];
+
+export interface AdjustmentPostingInput {
+  tenantId: string;
+  vaultId: string;
+  assetId: string;
+  customerId: string;
+  /** Base units, 1 to i128::MAX. */
+  amount: bigint;
+  direction: AdjustmentDirection;
+}
+
+export interface AdjustmentPostingPlan {
+  readonly journal: { readonly tenantId: string; readonly kind: "adjustment" };
+  /** The account that gives first, then the one that receives. The amounts sum to zero. */
+  readonly legs: readonly [PostingLeg, PostingLeg];
+  /** The account that gives the money: it must hold at least the amount. */
+  readonly source: LedgerAccountKey;
+}
+
+/**
+ * Plans an adjustment (P-05, and P-07 for assigning an unattributed payment): money moves between the vault's
+ * unattributed account and a customer's account. The vault holdings do not change, because no money entered or left
+ * the vault: only who it belongs to changes. `credit_customer` takes from the unattributed pool; `debit_customer` gives back.
+ */
+export function planAdjustmentPostings(input: AdjustmentPostingInput): AdjustmentPostingPlan {
+  assertPaymentAmount(input.amount);
+  const { tenantId, vaultId, assetId, customerId, amount, direction } = input;
+  const pool: LedgerAccountKey = { type: "unattributed", tenantId, vaultId, assetId };
+  const customer: LedgerAccountKey = { type: "customer", tenantId, customerId, assetId };
+  // Accounts are credit-normal here: a balance is the negated sum, so giving money away is a debit (`+X`).
+  const [from, to] = direction === "credit_customer" ? [pool, customer] : [customer, pool];
+  return {
+    journal: { tenantId, kind: "adjustment" },
+    legs: [
+      { account: from, amount },
+      { account: to, amount: -amount },
+    ],
+    source: from,
+  };
+}

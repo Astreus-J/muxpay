@@ -113,7 +113,7 @@ The indexer operates under a system role and derives `tenant_id` from the matche
 
 ## What P-01 implemented, and where it differs from the subledger tables above
 
-- Enums `account_type` (`vault_holdings`, `customer`, `unattributed`) and `journal_kind` (`payment`, `reversal`, `adjustment`).
+- Enums `account_type` (`vault_holdings`, `customer`, `unattributed`, `vault_outflows`, `reversal_payable`) and `journal_kind` (`payment`, `reversal`, `adjustment`).
 - `accounts`: `vault_holdings` and `unattributed` accounts set `vault_id` and leave `customer_id` NULL; `customer` accounts set `customer_id` and leave `vault_id` NULL, so a customer has one account per asset across vaults. A CHECK enforces this. The unique index is `NULLS NOT DISTINCT`, written by hand in the migration because Prisma cannot express it. `ensureAccount` (`src/ledger/ledger-account.ts`) creates an account on first use, safely under concurrency.
 - `journals.payment_id` has no foreign key yet: the `payments` table arrives with I-03, which adds it (done, see "What I-03 implemented"). `UNIQUE(kind, payment_id)` already makes a payment bookable once per kind.
 - `postings` carry `tenant_id` and `asset_id`. Two composite foreign keys keep a posting inside one tenant: `(tenant_id, journal_id)` and `(tenant_id, account_id, asset_id)`, the second also forcing the posting's asset to equal the account's asset. Amounts are non-zero.

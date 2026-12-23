@@ -10,6 +10,7 @@ import { configureApp } from "../bootstrap.js";
 import { createLogger } from "../common/logging.js";
 import { testConfig } from "../common/test-config.js";
 import { APP_CONFIG, LOGGER, PG_POOL, REDIS_CLIENT } from "../common/tokens.js";
+import { RATE_LIMIT_STORE } from "../rate-limit/rate-limit.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 
 const PEPPER = "http-test-pepper-0123456789abcdef0123";
@@ -27,6 +28,8 @@ export interface TestApp {
   prisma: PrismaClient;
   /** Sends a request to the running application, authenticated when a key is given. */
   call(path: string, options?: RequestOptions): Promise<Response>;
+  /** The rate-limit buckets the application has counted against, in order (the store here never refuses). */
+  rateLimitBuckets: string[];
   /** Creates a tenant with one API key. */
   tenantKey(name: string, scopes?: readonly ("read" | "write" | "admin")[]): Promise<SeededKey>;
   close(): Promise<void>;
@@ -34,6 +37,7 @@ export interface TestApp {
 
 /** The real HTTP application (AppModule and `configureApp`) on a test database, listening on a free port. */
 export async function createTestApp(databaseUrl: string, prisma: PrismaClient): Promise<TestApp> {
+  const rateLimitBuckets: string[] = [];
   const config = testConfig({ PORT: 0, LOG_LEVEL: "silent", DATABASE_URL: databaseUrl, API_KEY_PEPPER: PEPPER });
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(APP_CONFIG)
@@ -44,6 +48,14 @@ export async function createTestApp(databaseUrl: string, prisma: PrismaClient): 
     .useValue({ query: vi.fn().mockResolvedValue({}), end: vi.fn() })
     .overrideProvider(REDIS_CLIENT)
     .useValue({ ping: vi.fn().mockResolvedValue("PONG"), quit: vi.fn() })
+    // Redis is not running here, and the strict limit (admin routes) refuses requests when it cannot count: every request counts as the first.
+    .overrideProvider(RATE_LIMIT_STORE)
+    .useValue({
+      hit: (bucket: string, windowMs: number) => {
+        rateLimitBuckets.push(bucket);
+        return Promise.resolve({ count: 1, resetMs: windowMs });
+      },
+    })
     .compile();
   const app = moduleRef.createNestApplication();
   configureApp(app);
@@ -53,6 +65,7 @@ export async function createTestApp(databaseUrl: string, prisma: PrismaClient): 
   return {
     app,
     prisma,
+    rateLimitBuckets,
     call: (path, { method = "GET", key, body, headers = {} } = {}) =>
       fetch(base + path, {
         method,
