@@ -207,11 +207,62 @@ describe.skipIf(!shouldRunDatabaseTests)("POST /v1/webhook-deliveries/:id/redeli
     });
     expect(audit).toMatchObject({
       actorKeyId: t.keyId,
+      ip: expect.stringMatching(/^(::ffff:)?127\.0\.0\.1$/) as string,
       action: "webhook_delivery.redelivered",
       details: { eventId: item.eventId, endpointId: route, attemptCount: 9 },
     });
     expect(JSON.stringify(audit)).not.toContain("whsec_");
     expect(JSON.stringify(audit)).not.toContain(SECRET);
+  });
+
+  it("lists the attempt log oldest first and makes the next attempt due now, not later", async () => {
+    const t = await tenant("order");
+    const route = await endpoint(t.tenantId);
+    const item = await delivery(t.tenantId, route, { status: "failed", attemptCount: 2 });
+    for (const attemptNumber of [1, 2]) {
+      await db.prisma.webhookAttempt.create({
+        data: { tenantId: t.tenantId, deliveryId: item.id, attemptNumber, attemptedAt: T0, statusCode: 500, durationMs: 5, error: "HTTP 500" },
+      });
+    }
+
+    const before = Date.now();
+    const res = await redeliver(item.id, t.key);
+    const after = Date.now();
+    expect(res.status).toBe(202);
+    const body = (await res.json()) as DeliveryBody;
+    expect(body.attempts.map((attempt) => attempt["attemptNumber"])).toEqual([1, 2]);
+    const due = new Date(body.nextAttemptAt as string).getTime();
+    expect(due).toBeGreaterThanOrEqual(before - 1000);
+    expect(due).toBeLessThanOrEqual(after + 1000);
+  });
+
+  it("queues one attempt when the delivery changes between the read and the update, and answers 409 to the loser", async () => {
+    const t = await tenant("race");
+    const route = await endpoint(t.tenantId);
+    const item = await delivery(t.tenantId, route, { status: "failed", attemptCount: 3 });
+
+    // Another request holds the row: it will make the delivery pending (as its own redelivery would) and commit.
+    const other = await db.pool.connect();
+    try {
+      await other.query("BEGIN");
+      await other.query("SELECT id FROM webhook_deliveries WHERE id = $1 FOR UPDATE", [item.id]);
+      const pending = redeliver(item.id, t.key);
+      let settled = false;
+      void pending.then(() => (settled = true));
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(settled).toBe(false); // it read "failed" and is now waiting on the row
+      await other.query("UPDATE webhook_deliveries SET status = 'pending', next_attempt_at = now() WHERE id = $1", [item.id]);
+      await other.query("COMMIT");
+
+      const res = await pending;
+      expect(res.status).toBe(409);
+      expect(((await res.json()) as { code: string }).code).toBe("conflict");
+    } finally {
+      await other.query("ROLLBACK").catch(() => undefined);
+      other.release();
+    }
+    // The loser queued nothing and wrote no audit row.
+    expect(await db.prisma.auditLog.count({ where: { resourceId: item.id, action: "webhook_delivery.redelivered" } })).toBe(0);
   });
 
   it("also replays a delivered event, keeping the same event id", async () => {
