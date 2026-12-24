@@ -4,6 +4,9 @@ import type { CoverageOptions } from "vitest/node";
 /** The Vitest mode that lets tests tagged `testnet` run: `vitest run --mode testnet` (`npm run test:testnet`). */
 export const TESTNET_MODE = "testnet";
 
+/** The Vitest mode that lets tests tagged `volume` run: `vitest run --mode volume` (`npm run test:volume`). */
+export const VOLUME_MODE = "volume";
+
 /**
  * The tags a test may carry. An untagged test is a unit test: no network, no database, no containers.
  * A tag that is not defined here fails the run (Vitest `strictTags`, on by default).
@@ -18,6 +21,11 @@ export function testTags(mode: string): TestTagDefinition[] {
       name: "testnet",
       description: "Sends real transactions to Stellar testnet. Runs only with npm run test:testnet.",
       skip: mode !== TESTNET_MODE,
+    },
+    {
+      name: "volume",
+      description: "Measures throughput with thousands of synthetic events against Postgres and takes minutes. Runs only with npm run test:volume.",
+      skip: mode !== VOLUME_MODE,
     },
   ];
 }

@@ -1,0 +1,240 @@
+{
+  "measuredAt": "2026-12-24T16:20:39.289Z",
+  "machine": {
+    "cpu": "12th Gen Intel(R) Core(TM) i3-1215U",
+    "cores": 8,
+    "memoryGb": 11.4,
+    "node": "v22.23.5",
+    "platform": "linux 7.1.4-200.nobara.fc44.x86_64"
+  },
+  "world": {
+    "tenants": 5,
+    "destinationsPerVault": 200
+  },
+  "scenarios": [
+    {
+      "name": "ignored-only",
+      "what": "Every event goes to a wallet that is not a vault: stored in raw_events, matched to nothing",
+      "run": {
+        "ledgers": 5,
+        "eventsPerLedger": 2000,
+        "mix": {
+          "confirmed": 0,
+          "unknownId": 0,
+          "plain": 0,
+          "noise": 1
+        }
+      },
+      "report": {
+        "events": 10000,
+        "ledgers": 5,
+        "eventsPerLedger": 2000,
+        "pages": 10,
+        "pageLimit": 1000,
+        "stored": {
+          "rawEvents": 10000,
+          "payments": 0,
+          "confirmed": 0,
+          "unattributed": 0,
+          "postings": 0,
+          "webhookEvents": 0,
+          "webhookDeliveries": 0
+        },
+        "elapsedMs": 3301.1,
+        "eventsPerSecond": 3029,
+        "dbMs": 1759,
+        "dbShare": 0.533,
+        "queries": 30,
+        "nodeCpuMs": 2350.9,
+        "pageMs": {
+          "median": 312.7,
+          "p95": 557.6,
+          "max": 557.6
+        },
+        "memoryMb": {
+          "rssAtStart": 233.2,
+          "rssPeak": 281.9,
+          "heapPeak": 87.6
+        }
+      }
+    },
+    {
+      "name": "payments-only",
+      "what": "Every event is a payment for a known customer: a payment, a journal with two postings and a queued webhook each",
+      "run": {
+        "ledgers": 1,
+        "eventsPerLedger": 1000,
+        "mix": {
+          "confirmed": 1,
+          "unknownId": 0,
+          "plain": 0,
+          "noise": 0
+        }
+      },
+      "report": {
+        "events": 1000,
+        "ledgers": 1,
+        "eventsPerLedger": 1000,
+        "pages": 1,
+        "pageLimit": 1000,
+        "stored": {
+          "rawEvents": 1000,
+          "payments": 1000,
+          "confirmed": 1000,
+          "unattributed": 0,
+          "postings": 2000,
+          "webhookEvents": 1000,
+          "webhookDeliveries": 1000
+        },
+        "elapsedMs": 9910.2,
+        "eventsPerSecond": 101,
+        "dbMs": 5577.2,
+        "dbShare": 0.563,
+        "queries": 7011,
+        "nodeCpuMs": 8238.8,
+        "pageMs": {
+          "median": 9910.2,
+          "p95": 9910.2,
+          "max": 9910.2
+        },
+        "memoryMb": {
+          "rssAtStart": 290.8,
+          "rssPeak": 379.6,
+          "heapPeak": 156.6
+        }
+      }
+    },
+    {
+      "name": "default-mix",
+      "what": "60% known customers, 5% unknown mux ids, 5% plain transfers to a vault, 30% other wallets; the page limit is the API's default",
+      "run": {
+        "ledgers": 2,
+        "eventsPerLedger": 1500
+      },
+      "report": {
+        "events": 3000,
+        "ledgers": 2,
+        "eventsPerLedger": 1500,
+        "pages": 3,
+        "pageLimit": 1000,
+        "stored": {
+          "rawEvents": 3000,
+          "payments": 2100,
+          "confirmed": 1800,
+          "unattributed": 300,
+          "postings": 4200,
+          "webhookEvents": 2100,
+          "webhookDeliveries": 2100
+        },
+        "elapsedMs": 18751.9,
+        "eventsPerSecond": 160,
+        "dbMs": 10847.9,
+        "dbShare": 0.578,
+        "queries": 14733,
+        "nodeCpuMs": 12048.8,
+        "pageMs": {
+          "median": 6120.8,
+          "p95": 6682.3,
+          "max": 6682.3
+        },
+        "memoryMb": {
+          "rssAtStart": 390.3,
+          "rssPeak": 452.6,
+          "heapPeak": 228.3
+        }
+      }
+    },
+    {
+      "name": "page-100",
+      "what": "The same default mix with pages of 100 events",
+      "run": {
+        "ledgers": 1,
+        "eventsPerLedger": 1000,
+        "pageLimit": 100
+      },
+      "report": {
+        "events": 1000,
+        "ledgers": 1,
+        "eventsPerLedger": 1000,
+        "pages": 10,
+        "pageLimit": 100,
+        "stored": {
+          "rawEvents": 1000,
+          "payments": 700,
+          "confirmed": 600,
+          "unattributed": 100,
+          "postings": 1400,
+          "webhookEvents": 700,
+          "webhookDeliveries": 700
+        },
+        "elapsedMs": 6277.4,
+        "eventsPerSecond": 159,
+        "dbMs": 3688.2,
+        "dbShare": 0.588,
+        "queries": 5010,
+        "nodeCpuMs": 4013.5,
+        "pageMs": {
+          "median": 629.6,
+          "p95": 677.5,
+          "max": 677.5
+        },
+        "memoryMb": {
+          "rssAtStart": 452.6,
+          "rssPeak": 478.3,
+          "heapPeak": 239.9
+        }
+      }
+    },
+    {
+      "name": "page-500",
+      "what": "The same default mix with pages of 500 events",
+      "run": {
+        "ledgers": 1,
+        "eventsPerLedger": 1000,
+        "pageLimit": 500
+      },
+      "report": {
+        "events": 1000,
+        "ledgers": 1,
+        "eventsPerLedger": 1000,
+        "pages": 2,
+        "pageLimit": 500,
+        "stored": {
+          "rawEvents": 1000,
+          "payments": 700,
+          "confirmed": 600,
+          "unattributed": 100,
+          "postings": 1400,
+          "webhookEvents": 700,
+          "webhookDeliveries": 700
+        },
+        "elapsedMs": 6010.1,
+        "eventsPerSecond": 166,
+        "dbMs": 3520.3,
+        "dbShare": 0.586,
+        "queries": 4922,
+        "nodeCpuMs": 3653.1,
+        "pageMs": {
+          "median": 3068,
+          "p95": 3068,
+          "max": 3068
+        },
+        "memoryMb": {
+          "rssAtStart": 474.8,
+          "rssPeak": 476.6,
+          "heapPeak": 135.1
+        }
+      }
+    }
+  ],
+  "oversized": {
+    "name": "oversized-page",
+    "what": "A page at the node's largest size (10000 events, about 7000 payments) with the default mix",
+    "pageLimit": 10000,
+    "events": 10000,
+    "outcome": "committed",
+    "elapsedMs": 60391,
+    "rawEventsAfter": 10000,
+    "paymentsAfter": 7000
+  }
+}
