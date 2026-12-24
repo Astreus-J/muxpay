@@ -1,6 +1,6 @@
 # Technical Validation
 
-Status: living document. Last verified: 2026-12-17.
+Status: living document. Last verified: 2026-12-17; M1 exit gate reviewed 2026-12-24 (section 10).
 
 This document separates what was **verified against official sources**, what is an **assumption**, what is an **unverified hypothesis**, and what needs an **experiment** before the design depends on it. Nothing in `docs/architecture/` should rely on an item that is not marked "Verified" here without citing the experiment that resolves it.
 
@@ -68,17 +68,17 @@ Verification method: primary sources read on 2026-12-17 (stellar-protocol, stell
 |---|---|---|
 | A-01 | **Verified, see VF-24.** Ledger close gives finality; no `pending` state needed. Residual condition: quorum overlap. | Keep the idempotent upsert; a replayed event id with a different hash or value is logged as a critical conflict (cheap check, see indexer architecture). |
 | A-02 | **Verified, see VF-25** (5.0 s per ledger). A polling interval of 2–3 s is adequate. | Tune poll interval. Low impact. |
-| A-03 | The demo will use a self-issued testnet asset wrapped by a SAC deployed by us. Friendbot (`friendbot.stellar.org`) is reachable (HTTP 405 on `HEAD`, host responds) and funds accounts. | Fallback: another funded testnet account. |
-| A-04 | One vault contract per tenant (owner = tenant key) is acceptable as the custody model. | See ADR-0006 and ADR-0013. |
+| A-03 | **Verified (C-06, DM-01, 2026-12-24).** The demo uses a self-issued testnet asset wrapped by a SAC deployed by us. Friendbot (`friendbot.stellar.org`) funds the demo accounts, and the `MUXUSD` SAC and the vault hold and move the asset on testnet (three payments in DM-01). | Fallback: another funded testnet account. |
+| A-04 | One vault contract per tenant (owner = tenant key) is acceptable as the custody model. **Built and run** (C-03, C-05, DM-01); whether tenants accept it is a product question the MVP does not test. | See ADR-0006 and ADR-0013. |
 | A-05 | Hackathon window is 2026-12-14 to 2026-12-29, deadline 2026-12-29 20:00 UTC. Stated by the project owner; **three unrelated repositories** list the same window (see ecosystem analysis) but no official rules page was found by web search. | Re-verify the rules page (issue R-06). Submission requirements are unknown. |
 
 ## 3. Unverified hypotheses
 
 | ID | Hypothesis | How to test |
 |---|---|---|
-| H-01 | Ordinary wallets (Freighter, Lobstr, etc.) cannot yet send to a `W…` address. Likely, because it requires `InvokeHostFunction` UX. | E-04: survey; the demo does not depend on it (payer is a script). |
+| H-01 | Ordinary wallets (Freighter, Lobstr, etc.) cannot yet send to a `W…` address. Likely, because it requires `InvokeHostFunction` UX. | E-04: survey; the demo does not depend on it (payer is a script). **Deferred** (section 10). |
 | H-02 | **Supported (VF-31).** Reading and matching every `transfer` event of one large asset in process is cheap: USDC on mainnet is about 15,000 events per hour, and only registered SAC contract ids are requested (5 filters × 5 ids per call). Not yet tested end to end with the matcher. | E-05 done; matcher volume test is QA-07. |
-| H-03 | A tenant vault holding assets of several issuers needs `set_authorized` only for `AUTH_REQUIRED` assets. | E-02. |
+| H-03 | A tenant vault holding assets of several issuers needs `set_authorized` only for `AUTH_REQUIRED` assets. | E-02. **Deferred** (section 10); the demo asset has no `AUTH_REQUIRED` flag. |
 | H-04 | Classic payments to a `G…`/`M…` account emit the same `transfer` event shape (CAP-67), so the same indexer can later serve `M…` deposits. | E-06 (post-MVP). |
 | H-05 | **Confirmed with conditions (VF-32 to VF-39).** NestJS 12 + Prisma 7 + `nestjs-zod` 5 + BullMQ 6 work together on Node 24 once the app is ESM, two npm overrides are declared, `ioredis` is installed and passed as an instance, and `vite` is installed for Vitest. | Spike R-05 done. A compatibility smoke test runs in CI (B-01) so a dependency bump that breaks the combination is caught. |
 | H-06 | **Confirmed (VF-27, VF-28).** Ids are monotonic within and across pages and cursor resume is lossless on both networks. Caveat: tested by fresh requests with a saved cursor, not by killing an OS process; the cursor is a plain request parameter and the server holds no session. | E-03 done; crash tests with a real process kill are I-05. |
@@ -88,9 +88,9 @@ Verification method: primary sources read on 2026-12-17 (stellar-protocol, stell
 | ID | Question | Pass criterion | Issue |
 |---|---|---|---|
 | E-01 | Does SAC `transfer` to a `W…` of a deployed vault succeed and emit `to_muxed_id` readable via `getEvents`? | Event decoded: `to` = vault `C…`, `to_muxed_id` = chosen id, `amount` correct. | R-01 (**passed**, VF-21 to VF-23) |
-| E-02 | Behavior at the edges: id `0`, id `2^64-1`, undeployed contract, `AUTH_REQUIRED` asset, issuer as sender (`mint`), transfer of `i128` above `i64::MAX`. | Each case documented as success or specific error code. | R-02 |
+| E-02 | Behavior at the edges: id `0`, id `2^64-1`, undeployed contract, `AUTH_REQUIRED` asset, issuer as sender (`mint`), transfer of `i128` above `i64::MAX`. | Each case documented as success or specific error code. | R-02 (**deferred**, section 10) |
 | E-03 | Event ordering, id stability, resume via cursor, behavior outside retention, `getHealth` window on the public testnet RPC. | Documented values; resume test with forced restart loses nothing. | R-03 (**done**, VF-24 to VF-30) |
-| E-04 | Which senders can target `W…` today (js-stellar-sdk, stellar-cli, Freighter)? | Matrix filled. | R-04 |
+| E-04 | Which senders can target `W…` today (js-stellar-sdk, stellar-cli, Freighter)? | Matrix filled. | R-04 (**deferred**, section 10) |
 | E-05 | Event volume for a candidate asset, to size the in-process matching approach. | Events per ledger measured over 1 hour on testnet and mainnet (read-only). | R-03 (**done**, VF-31) |
 | E-06 | Event shape for a classic payment to an `M…` account. | Captured sample event. | P-08 (post-MVP) |
 
@@ -128,3 +128,23 @@ Tracked in [`docs/planning/open-questions.md`](../planning/open-questions.md).
 ## 9. R-05 spike recipe (the code was deleted, as the issue requires)
 
 Pin the versions in VF-32; use the overrides in VF-33; Nest app as ESM. Components exercised: `POST /v1/echo` with a `createZodDto` body, `POST /v1/events` writing a Prisma model, `POST` raw `UPDATE` against a table guarded by a trigger, `POST /v1/jobs` adding a BullMQ job with `delay: 1500` and a `@Processor` recording when it ran, OpenAPI written by `SwaggerModule` + `cleanupOpenApiDoc`, and one Vitest test using `@nestjs/testing`. Two throwaway containers (Postgres 17, Redis 7) on local ports. Not covered: Fastify, Prisma 8, PostgreSQL 16/18, the Docker build of the app, production-mode builds, load.
+
+## 10. M1 exit gate review (R-08, 2026-12-24)
+
+Every experiment, hypothesis and assumption above, with where it stands. "Deferred" means the MVP does not depend on the answer and the issue stays open; the reason is stated.
+
+| Item | State | Evidence or reason |
+|---|---|---|
+| E-01 | Passed | R-01, VF-21 to VF-23; repeated end to end by DM-01 (three payments, `to_muxed_id` read back, attributed). |
+| E-03, E-05 | Done | R-03, VF-24 to VF-31; I-06 and I-07 measured the retention window and bounded ranges (VF-50, VF-51). |
+| H-02, H-05, H-06 | Supported or confirmed | VF-31, VF-32 to VF-39, VF-27 and VF-28. |
+| A-01, A-02 | Verified | VF-24, VF-25. |
+| A-03, A-04 | Verified by use | C-05 and DM-01; see the rows. |
+| A-05, Q-04 | **Open** | No official rules page was found; R-06 (#6) needs the link from the owner. Nothing in the code depends on it; the evidence list does. |
+| E-02, H-03 | Deferred to R-02 (#2) | The cases are id `0`, id `2^64-1`, an undeployed contract, `AUTH_REQUIRED`, `mint` and amounts above `i64::MAX`. The MVP never allocates id `0` (ids are sequential from 1, ADR-0008, and the database refuses 0 or anything above `2^64-1`), the event parser reads amounts exactly for any `i128`, and the demo asset's issuer has none of the authorization flags (read from Horizon on 2026-12-24), so the demo cannot hit the `AUTH_REQUIRED` case. What stays unknown is the exact error for each edge; the API refuses a vault whose asset it cannot read (B-05). |
+| E-04, H-01 | Deferred to R-04 (#4) | The sender matrix is a positioning question (TR-01). The demo payer is a script that builds the SAC transfer itself (DM-01), which does not need any wallet. |
+| E-06, H-04 | Post-MVP | P-08 (#63). |
+
+Design changes the results forced, already made in the code and the docs: the SAC stores its asset code padded with NUL bytes and the parser strips them (found by DM-01, fixed in #175); everything else matched the plan.
+
+ADR statuses: the fourteen ADRs still marked Proposed (all but 0014) are built and in use; each says "awaiting owner approval", so moving them to Accepted is the owner's call and is not done here. None of the results above contradicts an ADR, except that ADR-0007's measurements were already folded in (amended 2026-12-18).

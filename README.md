@@ -78,7 +78,7 @@ Compatibility of the full stack is an open spike ([R-05](docs/planning/issue-ind
 The backend skeleton runs (health, errors, logging, database schema); there are no product endpoints yet. Needs Docker with Compose, Node 24 (`.nvmrc`) and Python 3.
 
 ```bash
-git clone <repository-url> && cd muxpay
+git clone https://github.com/Astreus-J/muxpay.git && cd muxpay
 cp .env.example .env                                  # placeholders; edit POSTGRES_PASSWORD (URL-safe) and the matching DATABASE_URL
 docker compose up -d postgres redis                   # Postgres 17 and Redis 7, both reach "healthy"
 npm ci && npm test                                    # database tests run when DATABASE_URL points at that Postgres
