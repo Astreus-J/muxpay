@@ -1,5 +1,7 @@
+import { PrismaPg } from "@prisma/adapter-pg";
 import type { PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PrismaClient } from "../generated/prisma/client.js";
 import { inTenantSession } from "./tenant-db.js";
 import type { PrismaService } from "./prisma.service.js";
 import { createTestDatabase, failure, fakeStrkey, fakeWasmHash, shouldRunDatabaseTests, type TestDatabase } from "./test-database.js";
@@ -110,6 +112,25 @@ describe.skipIf(!shouldRunDatabaseTests)("row-level security", { tags: ["integra
     await db.prisma.customer.create({ data: { id: aCustomer, tenantId: a, name: "ca" } });
   });
 
+  it("leaves no role and no tenant on the connection once a tenant operation is over, so the next query on it is the system role's", async () => {
+    // One connection only: whatever the tenant operation leaves on it is what the next query meets, which is what a pool does.
+    const single = new PrismaClient({ adapter: new PrismaPg({ connectionString: db.url, max: 1 }) });
+    try {
+      const scoped = single.$extends({
+        query: { customer: { $allOperations: inTenantSession(single as unknown as PrismaService, a, ({ args, query }) => query(args)) } },
+      });
+      expect((await scoped.customer.findMany()).map((row) => row.id)).toEqual([aCustomer]);
+
+      const [after] = await single.$queryRaw<
+        { role: string; tenant: string | null }[]
+      >`SELECT current_user AS role, current_setting('app.tenant_id', true) AS tenant`;
+      expect(after?.role).not.toBe("muxpay_tenant");
+      expect(after?.tenant ?? "").toBe("");
+    } finally {
+      await single.$disconnect();
+    }
+  });
+
   it("shows nothing when no tenant is set, or an empty one", async () => {
     await asTenant(null, async (client) => {
       for (const table of ["customers", "vaults", "audit_log", "webhook_endpoints", "api_keys"]) expect(await count(client, table), table).toBe(0);
@@ -178,6 +199,54 @@ describe.skipIf(!shouldRunDatabaseTests)("row-level security", { tags: ["integra
         expect((await failure(client.query(statement)))?.code, statement).toBe("42501");
       });
     }
+  });
+
+  it("gives the tenant role exactly the privileges the tenant-facing code needs on every table, and none on a table that is not listed", async () => {
+    const readOnly = "SELECT";
+    const writable = "SELECT,INSERT,UPDATE";
+    const expected: Record<string, string> = {
+      assets: readOnly,
+      vault_assets: readOnly,
+      accounts: readOnly,
+      journals: readOnly,
+      postings: readOnly,
+      payments: readOnly,
+      vault_movements: readOnly,
+      webhook_events: readOnly,
+      webhook_deliveries: readOnly,
+      webhook_attempts: readOnly,
+      vaults: writable,
+      destinations: writable,
+      webhook_endpoints: writable,
+      api_keys: writable,
+      customers: "SELECT,INSERT,UPDATE,DELETE",
+      idempotency_keys: "SELECT,INSERT,UPDATE,DELETE",
+      audit_log: "SELECT,INSERT",
+    };
+    const { rows } = await db.pool.query<{ table_name: string; granted: string }>(`
+      SELECT c.relname AS table_name,
+             concat_ws(',',
+               CASE WHEN has_table_privilege('muxpay_tenant', c.oid, 'SELECT') THEN 'SELECT' END,
+               CASE WHEN has_table_privilege('muxpay_tenant', c.oid, 'INSERT') THEN 'INSERT' END,
+               CASE WHEN has_table_privilege('muxpay_tenant', c.oid, 'UPDATE') THEN 'UPDATE' END,
+               CASE WHEN has_table_privilege('muxpay_tenant', c.oid, 'DELETE') THEN 'DELETE' END
+             ) AS granted
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relkind = 'r'
+      ORDER BY c.relname`);
+    expect(Object.fromEntries(rows.map((row) => [row.table_name, row.granted]))).toEqual({
+      ...Object.fromEntries(rows.map((row) => [row.table_name, ""])),
+      ...expected,
+    });
+  });
+
+  it("creates a vault's mux counter with its owner's rights and a fixed search path, so a tenant cannot put its own objects in front", async () => {
+    const { rows } = await db.pool.query<{ prosecdef: boolean; proconfig: string[] | null }>(
+      "SELECT prosecdef, proconfig FROM pg_proc WHERE proname = 'create_vault_mux_counter'",
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.prosecdef).toBe(true);
+    expect(rows[0]?.proconfig?.some((setting) => /^search_path=.*pg_temp/.test(setting))).toBe(true);
   });
 
   it("is a role that is not a superuser and does not bypass the policies", async () => {
