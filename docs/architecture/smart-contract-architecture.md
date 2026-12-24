@@ -86,4 +86,4 @@ What these numbers are not: the host's metering of one call in a test, with the 
 
 ## Known unknowns
 
-Behavior with `AUTH_REQUIRED` assets (E-02); TTL strategy (Q-06); `sweep` and `withdraw` fit the limits by a wide margin (see [Resource budget](#resource-budget)); what is still unknown is the fee on the live network, which depends on its settings at the time.
+Behavior with `AUTH_REQUIRED` assets (known since E-02: the vault is refused with `#11` until the issuer authorizes it, see the validation record, section 11); TTL strategy (Q-06); `sweep` and `withdraw` fit the limits by a wide margin (see [Resource budget](#resource-budget)); what is still unknown is the fee on the live network, which depends on its settings at the time.

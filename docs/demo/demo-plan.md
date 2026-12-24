@@ -34,7 +34,7 @@ Status: plan. **The flow depends on experiments E-01 to E-03** ([technical-valid
 | SAC for `MUXUSD` | Token interface | Deployed once by script |
 | Vault contract | Receives payments | Built from `contracts/vault`, deployed by script |
 
-If the vault asset has `AUTH_REQUIRED`, the script calls `set_authorized` for the vault (E-02). The demo asset is created without auth flags unless E-02 shows they are required.
+If the vault asset has `AUTH_REQUIRED`, the script calls `set_authorized` for the vault (E-02). The demo asset is created without auth flags: E-02 showed the flag is the only case that needs the call, and that only the issuer can make it.
 
 ## Transaction flow (per payment)
 
