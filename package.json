@@ -28,6 +28,8 @@
     "test:integration": "vitest run --tags-filter=integration",
     "pretest:testnet": "npm run prisma:generate -w @muxpay/api",
     "test:testnet": "vitest run --mode testnet --tags-filter=testnet",
+    "pretest:volume": "npm run prisma:generate -w @muxpay/api",
+    "test:volume": "vitest run --mode volume --tags-filter=volume",
     "pretest:coverage": "npm run prisma:generate -w @muxpay/api",
     "test:coverage": "vitest run --coverage --tags-filter=\"!testnet\"",
     "openapi:snapshot": "node scripts/openapi-snapshot.mjs",

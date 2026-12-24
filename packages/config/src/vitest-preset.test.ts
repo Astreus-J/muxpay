@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TESTNET_MODE, coverage, testTags } from "./vitest-preset.js";
+import { TESTNET_MODE, VOLUME_MODE, coverage, testTags } from "./vitest-preset.js";
 
 const tag = (mode: string, name: string) => testTags(mode).find((definition) => definition.name === name);
 
@@ -8,6 +8,14 @@ describe("testTags", () => {
     expect(tag("test", "testnet")?.skip).toBe(true);
     expect(tag("production", "testnet")?.skip).toBe(true);
     expect(tag(TESTNET_MODE, "testnet")?.skip).toBe(false);
+  });
+
+  it("skips volume tests unless the run asks for volume mode, so no other run spends minutes on a measurement", () => {
+    expect(tag("test", "volume")?.skip).toBe(true);
+    expect(tag("production", "volume")?.skip).toBe(true);
+    expect(tag(TESTNET_MODE, "volume")?.skip).toBe(true);
+    expect(tag(VOLUME_MODE, "volume")?.skip).toBe(false);
+    expect(tag(VOLUME_MODE, "testnet")?.skip).toBe(true);
   });
 
   it("never skips integration tests by itself: npm test leaves them out with a tag filter", () => {
