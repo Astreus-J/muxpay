@@ -1,10 +1,12 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { StrKey } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { keyFromSeedOutput, runDemo, runSetup, seedCommandArgs, TENANT_FILE } from "./cli.ts";
+import { keyFromSeedOutput, OTHER_TENANT_FILE, runDemo, runResilience, runSetup, seedCommandArgs, TENANT_FILE } from "./cli.ts";
 import type { CliContext } from "./cli.ts";
-import { FakeApi, FakeChain } from "./fake-api.testing.ts";
+import { FakeApi, FakeChain, FakeDatabase, FakeIndexer } from "./fake-api.testing.ts";
+import type { FakeIndexerOptions } from "./fake-api.testing.ts";
 
 const DEMO_ENV = [
   "DEMO_NETWORK=testnet",
@@ -182,5 +184,112 @@ describe("run", () => {
   it("prints its usage", async () => {
     expect(await runDemo(context(new FakeApi(), { argv: ["-h"] }))).toBe(0);
     expect(out.join("\n")).toMatch(/Usage: node scripts\/demo\/run\.ts/);
+  });
+});
+
+describe("resilience", () => {
+  const VAULT = StrKey.encodeContract(Buffer.alloc(32, 9));
+  const ARGV = ["--indexer-stop", "stop-it", "--indexer-start", "start-it"];
+
+  /** The demo as run.ts leaves it, and the seams of the resilience command around one fake stack. */
+  async function demoStack(indexerOptions: FakeIndexerOptions = {}) {
+    writeFileSync(join(root, ".env.vault"), `VAULT_NETWORK=testnet\nVAULT_CONTRACT_ID=${VAULT}\n`);
+    const api = new FakeApi();
+    const indexer = new FakeIndexer(api, indexerOptions);
+    const db = new FakeDatabase(api, indexer);
+    const commands: { stop: string; start: string }[] = [];
+    const seeded: string[] = [];
+    const base = {
+      seedTenant: (_env: unknown, name: string) => {
+        seeded.push(name);
+        return name === "other-co" ? api.otherTenantKey : SEEDED_KEY;
+      },
+      makeChain: () => new FakeChain(api, { indexer }),
+      makeDb: () => db,
+      makeIndexer: (given: { stop: string; start: string }) => {
+        commands.push(given);
+        return indexer;
+      },
+    };
+    expect(await runSetup(context(api, base))).toBe(0);
+    expect(await runDemo(context(api, base))).toBe(0);
+    out.length = 0;
+    return { api, indexer, db, commands, seeded, base, run: (overrides: Partial<CliContext>) => runResilience(context(api, { ...base, ...overrides })) };
+  }
+
+  it("runs the four beats, keeps the second tenant's key in a private file, never prints a key and closes the database", async () => {
+    const { api, db, commands, seeded, run } = await demoStack();
+    expect(await run({ argv: ARGV, env: { DATABASE_URL: "postgres://unused" } })).toBe(0);
+
+    expect(commands).toEqual([{ stop: "stop-it", start: "start-it" }]);
+    expect(seeded).toEqual(["acme-pay", "other-co"]);
+    const path = join(root, OTHER_TENANT_FILE);
+    expect(readFileSync(path, "utf8")).toContain(`MUXPAY_API_KEY=${api.otherTenantKey}`);
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+    const text = [...out, ...err].join("\n");
+    expect(text).not.toContain(SEEDED_KEY);
+    expect(text).not.toContain(api.otherTenantKey);
+    for (const beat of ["unattributed", "restart", "replay", "isolation"]) expect(text).toContain(`== ${beat} ==`);
+    expect(out.at(-1)).toBe("All resilience beats passed.");
+    expect(api.payments.filter((p) => p.status === "unattributed")).toHaveLength(2);
+    expect(db.closed).toBe(true);
+    expect(err).toEqual([]);
+  });
+
+  it("run twice sends nothing the second time and seeds no second tenant again", async () => {
+    const { api, seeded, run } = await demoStack();
+    expect(await run({ argv: ARGV, env: { DATABASE_URL: "postgres://unused" } })).toBe(0);
+    const payments = api.payments.length;
+    expect(await run({ argv: ARGV, env: { DATABASE_URL: "postgres://unused" } })).toBe(0);
+    expect(api.payments).toHaveLength(payments);
+    expect(seeded).toEqual(["acme-pay", "other-co"]);
+  });
+
+  it("--only isolation needs no database and no indexer commands", async () => {
+    const { commands, run } = await demoStack();
+    expect(await run({ argv: ["--only", "isolation"] })).toBe(0);
+    expect(commands).toEqual([]);
+    expect(out.join("\n")).not.toContain("== replay ==");
+  });
+
+  it("takes the stop and start commands from the environment", async () => {
+    const { commands, run } = await demoStack();
+    const env = { DATABASE_URL: "postgres://unused", DEMO_INDEXER_STOP: "env-stop", DEMO_INDEXER_START: "env-start" };
+    expect(await run({ argv: ["--only", "replay"], env })).toBe(0);
+    expect(commands).toEqual([{ stop: "env-stop", start: "env-start" }]);
+  });
+
+  it.each([
+    [["--only", "restart"], { DATABASE_URL: "postgres://unused" }, /need --indexer-stop and --indexer-start/],
+    [["--only", "replay", "--indexer-stop", "a", "--indexer-start", "b"], {}, /set DATABASE_URL/],
+    [["--only", "nothing"], {}, /Unknown beat: nothing\. The beats are unattributed, restart, replay, isolation/],
+    [["--wait-seconds", "0"], {}, /--wait-seconds must be a positive number/],
+    [["--only", "replay", "--replay-from-ledger", "abc"], {}, /--replay-from-ledger must be a ledger number/],
+  ])("refuses %j before it sends or changes anything", async (argv, env, message) => {
+    const { api, run } = await demoStack();
+    const payments = api.payments.length;
+    expect(await run({ argv, env })).toBe(1);
+    expect(err.join("\n")).toMatch(message);
+    expect(api.payments).toHaveLength(payments);
+  });
+
+  it("asks for setup when there is no API key", async () => {
+    const { run } = await demoStack();
+    rmSync(join(root, TENANT_FILE));
+    expect(await run({ argv: ["--only", "isolation"] })).toBe(1);
+    expect(err.join("\n")).toMatch(/run scripts\/demo\/setup.ts first/);
+  });
+
+  it("exits 1 with the reason when a beat fails, and still closes the database", async () => {
+    const { db, run } = await demoStack({ ignoresStop: true });
+    expect(await run({ argv: ["--only", "restart", ...ARGV], env: { DATABASE_URL: "postgres://unused" } })).toBe(1);
+    expect(err.join("\n")).toMatch(/did not stop it/);
+    expect(db.closed).toBe(true);
+  });
+
+  it("prints its usage", async () => {
+    const api = new FakeApi();
+    expect(await runResilience(context(api, { argv: ["--help"] }))).toBe(0);
+    expect(out.join("\n")).toMatch(/Usage: node scripts\/demo\/resilience.ts/);
   });
 });

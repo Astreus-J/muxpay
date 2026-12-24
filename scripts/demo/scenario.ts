@@ -5,7 +5,7 @@ import type { DemoConfig, PayerRef } from "./config.ts";
 
 /** Seven decimals: the unit of a Stellar asset is 0.0000001 of it. */
 const DECIMALS = 7;
-const UNIT = 10n ** BigInt(DECIMALS);
+export const UNIT = 10n ** BigInt(DECIMALS);
 
 export interface DemoCustomer {
   readonly externalId: string;
@@ -74,7 +74,7 @@ async function findCustomer(mux: MuxPay, externalId: string): Promise<Customer |
   return undefined;
 }
 
-async function ensureCustomer(mux: MuxPay, spec: DemoCustomer): Promise<{ customer: Customer; created: boolean }> {
+export async function ensureCustomer(mux: MuxPay, spec: DemoCustomer): Promise<{ customer: Customer; created: boolean }> {
   const known = await findCustomer(mux, spec.externalId);
   if (known !== undefined) return { customer: known, created: false };
   try {
@@ -88,7 +88,7 @@ async function ensureCustomer(mux: MuxPay, spec: DemoCustomer): Promise<{ custom
   }
 }
 
-async function ensureDestination(mux: MuxPay, customer: Customer, vault: Vault): Promise<{ destination: Destination; created: boolean }> {
+export async function ensureDestination(mux: MuxPay, customer: Customer, vault: Vault): Promise<{ destination: Destination; created: boolean }> {
   const known = await mux.destinations.list({ customerId: customer.id, vaultId: vault.id, limit: 1 }).page();
   const first = known.data[0];
   if (first !== undefined) return { destination: first, created: false };
@@ -118,7 +118,7 @@ export async function prepare(mux: MuxPay, config: DemoConfig, log: Log): Promis
   return { asset, vault, rows };
 }
 
-async function allPayments(mux: MuxPay, query: Record<string, string>): Promise<Payment[]> {
+export async function allPayments(mux: MuxPay, query: Record<string, string>): Promise<Payment[]> {
   const out: Payment[] = [];
   let cursor: string | undefined;
   for (;;) {
@@ -164,18 +164,38 @@ export interface Evidence {
   readonly paymentsInTenant: number;
 }
 
-function problems(payment: Payment, expected: { customerId: string; destinationId: string; vaultId: string; assetId: string; amount: string }): string[] {
+export interface ExpectedPayment {
+  /** `null` for a payment nobody owns. */
+  readonly customerId: string | null;
+  readonly destinationId: string | null;
+  readonly vaultId: string;
+  readonly assetId: string;
+  readonly amount: string;
+  /** Default `confirmed`. */
+  readonly status?: "confirmed" | "unattributed";
+}
+
+/** Everything that differs between what the API recorded and what was paid. Empty means the record is right. */
+export function problems(payment: Payment, expected: ExpectedPayment): string[] {
   const out: string[] = [];
-  if (payment.status !== "confirmed") out.push(`status is ${payment.status}, not confirmed`);
-  if (payment.customerId !== expected.customerId) out.push(`attributed to ${payment.customerId ?? "nobody"}, not to the customer who paid`);
-  if (payment.destinationId !== expected.destinationId) out.push(`destination is ${payment.destinationId ?? "none"}, not the one that was paid`);
+  const status = expected.status ?? "confirmed";
+  if (payment.status !== status) out.push(`status is ${payment.status}, not ${status}`);
+  if (payment.customerId !== expected.customerId) {
+    out.push(
+      expected.customerId === null
+        ? `attributed to ${payment.customerId ?? "nobody"}, but nobody owns that destination`
+        : `attributed to ${payment.customerId ?? "nobody"}, not to the customer who paid`,
+    );
+  }
+  if (payment.destinationId !== expected.destinationId)
+    out.push(`destination is ${payment.destinationId ?? "none"}, not ${expected.destinationId === null ? "none" : "the one that was paid"}`);
   if (payment.vaultId !== expected.vaultId) out.push("another vault");
   if (payment.assetId !== expected.assetId) out.push("another asset");
   if (payment.amount !== expected.amount) out.push(`amount is ${payment.amount}, not ${expected.amount}`);
   return out;
 }
 
-async function waitForPayment(mux: MuxPay, txHash: string, deps: RunDeps): Promise<Payment> {
+export async function waitForPayment(mux: MuxPay, txHash: string, deps: RunDeps): Promise<Payment> {
   const deadline = deps.now() + deps.waitMs;
   for (;;) {
     const found = (await allPayments(mux, {})).find((payment) => payment.txHash === txHash);
