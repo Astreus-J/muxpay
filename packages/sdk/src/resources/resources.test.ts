@@ -68,6 +68,7 @@ describe("payments resource", () => {
     expect(seen).toEqual([first.id, second.id, third.id]);
     expect(calls).toHaveLength(2);
     expect(calls[0]?.url.pathname).toBe("/v1/payments");
+    expect(calls[0]?.init.method).toBe("GET");
     expect(calls[0]?.url.searchParams.get("customerId")).toBe(CUSTOMER_ID);
     expect(calls[0]?.url.searchParams.get("status")).toBe("confirmed");
     expect(calls[0]?.url.searchParams.get("limit")).toBe("1");
