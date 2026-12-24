@@ -195,3 +195,22 @@ describe("isBlockedAddress range edges", () => {
     });
   });
 });
+
+describe("IPv4-translated IPv6 addresses (QA-09)", () => {
+  it.each(["::ffff:0:7f00:1", "::ffff:0:127.0.0.1", "::ffff:0:a00:1", "::ffff:0:a9fe:a9fe", "0:0:0:0:ffff:0:c0a8:1"])(
+    "blocks %s, which a translator would deliver to a private IPv4 address",
+    (address) => {
+      expect(isBlockedAddress(address)).toBe(true);
+      expect(reasonOf(`https://[${address}]/`)).toBe("must not target a private, loopback or link-local address");
+    },
+  );
+
+  it("still allows the public IPv6 addresses around that prefix", () => {
+    for (const address of ["2606:4700:4700::1111", "2001:4860:4860::8888", "::ffff:1:0:0:0"]) expect(isBlockedAddress(address), address).toBe(false);
+  });
+
+  it("keeps treating an IPv4-mapped address as the IPv4 address it carries", () => {
+    expect(isBlockedAddress("::ffff:127.0.0.1")).toBe(true);
+    expect(isBlockedAddress("::ffff:8.8.8.8")).toBe(false);
+  });
+});

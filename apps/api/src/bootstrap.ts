@@ -7,6 +7,7 @@ import type { Logger } from "pino";
 import { PinoLoggerService, createRequestLogging } from "./common/logging.js";
 import { ProblemDetailsFilter } from "./common/problem-details.filter.js";
 import { requestIdMiddleware } from "./common/request-context.js";
+import { securityHeaders } from "./common/security-headers.js";
 import { ShutdownController, type ShutdownRequest } from "./common/shutdown.js";
 import type { AppConfig } from "./common/config.js";
 import { APP_CONFIG, LOGGER } from "./common/tokens.js";
@@ -25,6 +26,7 @@ export function configureApp(app: INestApplication): void {
   const adapter = app.getHttpAdapter();
   if (adapter instanceof ExpressAdapter) adapter.disable("x-powered-by");
   app.use(requestIdMiddleware);
+  app.use(securityHeaders);
   app.use(createRequestLogging(logger));
   app.useGlobalFilters(new ProblemDetailsFilter(logger));
   app.useGlobalPipes(new ZodValidationPipe());
