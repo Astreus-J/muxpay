@@ -37,7 +37,7 @@ Redis-backed fixed one-minute windows (an atomic Lua script, keys `muxpay:rl:*`)
 
 ## Idempotency
 
-`Idempotency-Key` required for `POST` creating money-adjacent or addressable resources (destinations). Same key and body returns the stored response; same key with different body returns `422 idempotency_key_reuse`. Keys retained 24 h.
+`Idempotency-Key` is accepted on the mutating `POST`s and is optional for the API (the SDK always sends one, and reuses it across retries). Without it a retried `POST /v1/destinations` takes another mux id: a gap, not a loss, because ids are never reused. Same key and body returns the stored response; same key with different body returns `422 idempotency_key_reuse`. Keys retained 24 h.
 
 ## Error hygiene
 
@@ -45,7 +45,7 @@ Redis-backed fixed one-minute windows (an atomic Lua script, keys `muxpay:rl:*`)
 
 ## Transport and headers
 
-TLS only outside local dev. `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, no CORS by default (the API is server-to-server; the dashboard origin is explicitly allow-listed), API docs UI disabled in production. The dashboard's Vite dev and preview servers proxy `/v1` to the local API, so it runs same-origin in development without enabling CORS; a deployed dashboard is either served behind the same origin as the API or its origin is explicitly allow-listed.
+TLS only outside local dev; the API does not end TLS itself, so `Strict-Transport-Security` is set by what does. The API sets `X-Content-Type-Options: nosniff` and `Cache-Control: no-store` on every answer, errors and health probes included (answers hold customer data and, once, a secret), and `X-Powered-By` is off. No CORS by default (the API is server-to-server; the dashboard origin is explicitly allow-listed), API docs UI disabled in production. The dashboard's Vite dev and preview servers proxy `/v1` to the local API, so it runs same-origin in development without enabling CORS; a deployed dashboard is either served behind the same origin as the API or its origin is explicitly allow-listed.
 
 ## Logging
 

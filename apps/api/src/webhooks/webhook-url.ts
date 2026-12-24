@@ -34,6 +34,8 @@ for (const [network, prefix] of [
   // NAT64, 6to4 and Teredo carry an IPv4 address inside; a gateway would deliver to it.
   ["64:ff9b::", 96],
   ["64:ff9b:1::", 48],
+  // IPv4-translated (RFC 2765, SIIT): ::ffff:0:a.b.c.d, not to be mixed up with the IPv4-mapped ::ffff:a.b.c.d that BlockList already reads as IPv4.
+  ["::ffff:0:0:0", 96],
   ["2001::", 32],
   ["2001:db8::", 32],
   ["2002::", 16],
