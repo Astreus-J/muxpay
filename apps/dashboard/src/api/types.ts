@@ -51,3 +51,11 @@ export interface ListPaymentsQuery {
   readonly from?: string;
   readonly to?: string;
 }
+
+export type ApiKeyScope = "read" | "write" | "admin";
+
+/** `GET /v1/api-keys/current`: the key that made the request. */
+export interface CurrentApiKey {
+  readonly id: string;
+  readonly scopes: readonly ApiKeyScope[];
+}

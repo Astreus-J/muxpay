@@ -1,5 +1,7 @@
 export { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, pageOf, pageQuerySchema } from "./common.js";
 export type { Page, PageRequest } from "./common.js";
+export { apiKeyScopeSchema, currentApiKeySchema } from "./api-keys.js";
+export type { ApiKeyScope, CurrentApiKey } from "./api-keys.js";
 export { createCustomerSchema, customerSchema, listCustomersQuerySchema, updateCustomerSchema } from "./customers.js";
 export type { CreateCustomerInput, Customer, ListCustomersQuery, UpdateCustomerInput } from "./customers.js";
 export { createDestinationSchema, destinationFiltersSchema, destinationSchema, listDestinationsQuerySchema } from "./destinations.js";

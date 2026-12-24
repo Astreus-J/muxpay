@@ -22,7 +22,7 @@ export function SettingsPage(): ReactNode {
             </div>
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-slate-500">Access</dt>
-              <dd className="text-slate-200">Read-only</dd>
+              <dd className={session?.canWrite === true ? "text-amber-200" : "text-slate-200"}>{session?.canWrite === true ? "Key can write" : "Read-only"}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-slate-500">Key storage</dt>

@@ -32,6 +32,7 @@ Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids 
 | POST | `/v1/adjustments` | `{ vaultId, assetId, customerId, amount, direction, reason }` → `201` the adjustment. Admin, strict rate limit, audited (Idempotency-Key) | P2 (done) |
 | POST | `/v1/webhook-deliveries/{id}/redeliver` | Queue a manual redelivery of a failed or delivered event (same event id; strict rate limit) | P2 (done) |
 | POST | `/v1/reconciliations` | Run reconciliation `{ vaultId, assetId }` → `{ status, onChainBalance, subledgerBalance, difference, indexedLedger, chainLedger, lagLedgers, causes, … }` (Idempotency-Key, strict rate limit). See *Reconciliation* below | P1 (done) |
+| GET | `/v1/api-keys/current` | The calling key's `{ id, scopes }` (never the secret, prefix or tenant); any key with `read`. The dashboard uses it to warn about a key that can write | P1 (done) |
 | GET | `/v1/api-keys`, POST, DELETE | Key management | P1 |
 | GET | `/health/live`, `/health/ready` | Probes (unversioned); readiness also reports the indexer's lag, informationally | P0 |
 
