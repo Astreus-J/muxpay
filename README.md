@@ -2,7 +2,7 @@
 
 **Developer-first payment identification, indexing, and reconciliation infrastructure for Stellar.**
 
-> **Status: planning phase. Pre-alpha, nothing functional is built yet.** This repository currently contains research, product definition, architecture, security design and an execution plan. Feature status is tracked honestly in the [table below](#development-status).
+> **Status: pre-alpha hackathon MVP (checked against `develop` on 2026-12-24).** The vault contract, the API, the indexer, the subledger, signed webhooks and the three-customer demo scenario are built and have run on Stellar **testnet**. The TypeScript SDK is partial and the dashboard is a scaffold. Nothing here is audited or meant for mainnet. Each row of the [status table](#key-capabilities-and-development-status) says what it was checked against.
 
 ## Problem
 
@@ -26,19 +26,22 @@ We do not claim to be the first project to use CAP-84 deposit addresses; see [co
 
 ## Key capabilities and development status
 
-| Capability | Status |
-|---|---|
-| Research and CAP-84 technical validation | Documented; experiments **not yet run** ([technical-validation](docs/research/technical-validation.md)) |
-| Vault contract (Soroban) | Planned |
-| `W…` destination generation | Planned |
-| Event indexer (resumable, replay-safe) | In progress: poll loop (I-01) and transactional storage with single-writer lock (I-02) done; matching and replay command planned |
-| Payment identification and subledger | Planned |
-| REST API `/v1` + OpenAPI | Planned |
-| TypeScript SDK | Planned |
-| Signed webhooks with retries | Planned |
-| Reconciliation against vault balance | Planned (P1) |
-| Read-only dashboard | In progress: Vite + React + TypeScript + Tailwind scaffold with routing, base layout and SDK-backed read-only connect flow (D-01); screens in D-02..D-06 |
-| Mainnet use, security audit | Not planned for the hackathon |
+Checked on 2026-12-24 against `develop`: unit and integration tests pass in CI, and the vault, indexer and API ran end to end on Stellar testnet (the demo scenario, DM-01 and DM-03, and the opt-in CAP-84 flow test, QA-03). "Done" means built and tested at that level, not production-ready.
+
+| Capability | Status | Where it is, and how it was checked |
+|---|---|---|
+| Research and CAP-84 technical validation | Done, with items deferred | Experiments E-01, E-03 and E-05 run on testnet; E-02 and E-04 deferred, E-06 post-MVP; A-05 (official rules page) still open. [technical-validation](docs/research/technical-validation.md), section 10 |
+| Vault contract (Soroban, soroban-sdk 30) | Done, testnet only | `contracts/vault`: roles, withdraw, sweep, role rotation; 26 tests pass (1 ignored), resource budget checked on the built Wasm, a rule-by-rule mutation check; deployed to testnet by `scripts/deploy-vault.mjs` with its Wasm hash verified. Property tests (C-08) and a non-SAC deposit entry point (C-07) are not built |
+| `W…` destination generation | Done | `POST /v1/destinations` derives the address with `@muxpay/stellar` (encode, decode, validation) |
+| Event indexer (resumable, replay-safe) | Done | Poll loop with cursor paging, raw events and the cursor stored in one transaction under a single-writer lock, retention-gap stop, RPC failover and backoff, lag metrics, vault outflows. Crash recovery and replay are tested (I-05) and shown on testnet (DM-03). There is no separate replay command: the demo rewinds the cursor. Backfill beyond RPC retention (I-10) is not built |
+| Payment identification and subledger | Done | Matcher creates payments by (vault, mux id); unattributed transfers are kept and reported; append-only balanced journals; reversals and adjustments; reconciliation of the vault balance against the subledger (`POST /v1/reconciliations`). Manual assignment of an unattributed payment (P-07) and payment requests (P-06) are not built |
+| REST API `/v1` + OpenAPI | Done | 28 operations (26 under `/v1`, plus the two health checks) in [docs/api/openapi.json](docs/api/openapi.json): customers, assets, vaults, destinations, payments, balances, reconciliations, webhook endpoints and deliveries. API keys with scopes, idempotency keys, rate limits, an audit log and row-level security |
+| TypeScript SDK | Partial | `@muxpay/sdk`: client with retries and idempotency, typed errors, resources for customers, vaults, assets, destinations and webhook endpoints, and `buildSacTransfer` to pay a `W…`. Payments and balances resources with pagination (K-04) and contract tests against a running API (K-05) are not merged |
+| Signed webhooks with retries | Done | Events written in the payment's own transaction, HMAC signatures with shared test vectors, BullMQ delivery with a retry schedule and an SSRF guard, delivery log, manual redelivery, secret rotation with a dual-signing window. The demo has a local receiver that verifies signatures |
+| Read-only dashboard | Scaffold only | Vite + React 19 + Tailwind 4 with routing and layout (D-01). Authentication, live feed, customers, payment detail and settings (D-02 to D-06) are not built; a terminal feed (DM-05) is the fallback |
+| Demo scenario on testnet | Done, evidence capture pending | `node scripts/demo/setup.ts`, `run.ts` and `resilience.ts`: three customers paid 25, 40 and 7.5 MUXUSD, unattributed transfers, indexer restart, replay, a second tenant that cannot see the first. Recording, screenshots and the evidence report (DM-04) are not done |
+| Opt-in testnet test of the CAP-84 flow | Done | `npm run test:testnet` (needs Postgres and a funded payer); skipped everywhere else. The manual GitHub workflow needs the `testnet` environment to be created by the repository owner |
+| Mainnet use, security audit | Not planned for the hackathon | A review of key authentication, tenant isolation and webhook code (QA-09) is still open |
 
 ## Architecture overview
 
@@ -58,24 +61,24 @@ flowchart LR
 
 Details: [architecture overview](docs/architecture/overview.md), [ADRs](docs/architecture/decisions/README.md).
 
-## Technology stack (proposed; versions verified 2026-12-17)
+## Technology stack (versions from the lockfile on 2026-12-24)
 
 | Layer | Choice |
 |---|---|
 | Language | TypeScript (strict), Node.js 24; Rust for the contract |
-| API | NestJS, REST, OpenAPI, Zod validation |
-| Chain | `@stellar/stellar-sdk` ≥ 17.3.0, Stellar RPC, Soroban SDK 30 |
-| Data | PostgreSQL, Prisma (raw SQL for constraints) |
-| Async | Postgres outbox + BullMQ on Redis |
-| SDK | TypeScript, zero runtime dependencies |
-| Dashboard | React, TypeScript, Tailwind (optional) |
+| API | NestJS 12, REST, OpenAPI, Zod 4 validation |
+| Chain | `@stellar/stellar-sdk` 17.5, Stellar RPC, Soroban SDK 30 |
+| Data | PostgreSQL 17, Prisma 7 (raw SQL for constraints and row-level security) |
+| Async | Postgres outbox + BullMQ 6 on Redis 7 |
+| SDK | TypeScript (partial, see the table) |
+| Dashboard | React 19, Vite 8, Tailwind 4 (scaffold) |
 | Infra | Docker, Docker Compose, GitHub Actions |
 
-Compatibility of the full stack is an open spike ([R-05](docs/planning/issue-index.md)).
+The stack's compatibility was settled by spike R-05 (see [technical-validation](docs/research/technical-validation.md)); the details are in the lockfile.
 
 ## Getting started
 
-The backend skeleton runs (health, errors, logging, database schema); there are no product endpoints yet. Needs Docker with Compose, Node 24 (`.nvmrc`) and Python 3.
+The API, the indexer and the webhook worker run from one codebase. Needs Docker with Compose, Node 24 (`.nvmrc`) and Python 3. To run the whole demo on Stellar testnet (deploy a vault, create the demo asset and accounts, pay three customers), follow the [deployment runbook](docs/operations/deployment.md).
 
 ```bash
 git clone https://github.com/Astreus-J/muxpay.git && cd muxpay
@@ -97,18 +100,18 @@ Start reading at [docs/README.md](docs/README.md). The hackathon scenario is in 
 ## Repository structure
 
 ```
-apps/api            NestJS app: HTTP API, indexer, worker      (planned)
+apps/api            NestJS app: HTTP API, indexer, webhook worker
 apps/dashboard      Read-only dashboard (Vite + React scaffold, D-01)
-packages/stellar    Stellar integration library                (planned)
-packages/shared     Zod schemas, types, error codes            (planned)
-packages/sdk        TypeScript SDK                             (planned)
-packages/config     TS / lint presets                          (planned)
-contracts/vault     Soroban vault (Rust)                       (planned)
+packages/stellar    Stellar integration: RPC client, W address codec, SAC event parser, vault verification
+packages/shared     Zod schemas, error codes, webhook events and signatures
+packages/sdk        TypeScript SDK (partial) and the sender helper
+packages/config     TS / lint presets
+contracts/vault     Soroban vault (Rust)
 infrastructure/     Dockerfile, scripts                        (docker-compose.yml at the root)
-tests/              integration, e2e, fixtures                 (planned)
+tests/              fixtures and the plans for integration and e2e tests (the e2e automation, QA-04, is not built)
 docs/               research, product, architecture, security, operations, demo, planning
 planning/           machine-readable issue, label and milestone manifests
-scripts/            planning tool, docs check
+scripts/            demo scenario, testnet setup, vault deploy, planning tool, docs check
 .github/            templates, CI
 ```
 
