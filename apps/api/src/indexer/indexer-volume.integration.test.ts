@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase, shouldRunDatabaseTests, type TestDatabase } from "../database/test-database.js";
 import { customerBalance, unattributedBalance, vaultHoldings } from "../ledger/balances.js";
-import { MAX_PAGE_EVENTS, runVolume, seedVolumeWorld, type VolumeWorld } from "../testing/indexer-volume.js";
+import { MAX_PAGE_EVENTS, runVolume, seedVolumeWorld, summarizePages, type VolumeWorld } from "../testing/indexer-volume.js";
 import { mixCounts, DEFAULT_MIX } from "../testing/synthetic-load.js";
 
 /**
@@ -46,9 +46,34 @@ describe.skipIf(!shouldRunDatabaseTests)("the indexer volume harness", { tags: [
     // The CPU of the pages, not of the process since it started: a few threads at most work while the sink does.
     expect(report.nodeCpuMs).toBeLessThan(report.elapsedMs * 3);
     expect(report.dbMs).toBeLessThanOrEqual(report.elapsedMs);
+    expect(report.dbShare).toBeGreaterThan(0);
+    expect(report.dbShare).toBeCloseTo(report.dbMs / report.elapsedMs, 2);
     expect(report.pageMs.max).toBeGreaterThanOrEqual(report.pageMs.median);
     expect(report.memoryMb.rssPeak).toBeGreaterThanOrEqual(report.memoryMb.rssAtStart);
   }, 120_000);
+
+  it("seeds the world it says it did: the destinations of every vault, and the total it reports", async () => {
+    expect(world.destinations).toBe(80);
+    for (const vault of world.vaults) {
+      const { rows } = await db.pool.query<{ n: string }>("SELECT count(*) AS n FROM destinations WHERE vault_id = $1", [vault.vaultId]);
+      expect(Number(rows[0]?.n)).toBe(40);
+    }
+  });
+
+  it("gives the same payments to the same seed in any ledgers, and other payments to another seed", async () => {
+    const amounts = async (startLedger: number, seed?: number): Promise<string> => {
+      const base = { ledgers: 2, eventsPerLedger: 20, startLedger };
+      await runVolume(db, world, seed === undefined ? base : { ...base, seed });
+      const { rows } = await db.pool.query<{ total: string }>("SELECT sum(amount)::text AS total FROM payments WHERE ledger >= $1 AND ledger < $2", [
+        startLedger,
+        startLedger + 2,
+      ]);
+      return rows[0]?.total ?? "0";
+    };
+    const first = await amounts(30_000);
+    expect(await amounts(31_000)).toBe(first);
+    expect(await amounts(32_000, 2)).not.toBe(first);
+  }, 60_000);
 
   it("does not count a payment that was never made: events for no vault are stored and nothing more", async () => {
     const before = await db.pool.query<{ n: string }>("SELECT count(*) AS n FROM payments");
@@ -91,5 +116,15 @@ describe.skipIf(!shouldRunDatabaseTests)("the indexer volume harness", { tags: [
 
   it.each([0, 1.5, MAX_PAGE_EVENTS + 1])("refuses a page limit of %s, which the node would refuse too", async (pageLimit) => {
     await expect(runVolume(db, world, { ledgers: 1, eventsPerLedger: 10, startLedger: 90_000, pageLimit })).rejects.toThrow(RangeError);
+  });
+});
+
+describe("summarizePages", () => {
+  it("reads the median, the 95th percentile and the slowest page of the times, in any order, and zeros for no pages", () => {
+    expect(summarizePages([30, 10, 50, 20, 40])).toEqual({ median: 30, p95: 50, max: 50 });
+    const twenty = Array.from({ length: 20 }, (_, index) => ((index * 7) % 20) + 1);
+    expect(summarizePages(twenty)).toEqual({ median: 11, p95: 20, max: 20 });
+    expect(summarizePages([7])).toEqual({ median: 7, p95: 7, max: 7 });
+    expect(summarizePages([])).toEqual({ median: 0, p95: 0, max: 0 });
   });
 });

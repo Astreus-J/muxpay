@@ -117,6 +117,12 @@ const mb = (bytes: number): number => Math.round((bytes / 1024 / 1024) * 10) / 1
 const quantile = (sorted: number[], q: number): number => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
 const round = (value: number): number => Math.round(value * 10) / 10;
 
+/** The median, the 95th percentile and the slowest of the page times, in milliseconds. */
+export function summarizePages(pageTimes: number[]): VolumeReport["pageMs"] {
+  const sorted = [...pageTimes].sort((x, y) => x - y);
+  return { median: round(quantile(sorted, 0.5)), p95: round(quantile(sorted, 0.95)), max: round(sorted[sorted.length - 1] ?? 0) };
+}
+
 /** Counts of what a run wrote, read after it with the owner's role, so row-level security does not hide any. */
 async function stored(db: TestDatabase, vaultIds: string[]): Promise<VolumeReport["stored"]> {
   const one = async (sql: string, params: unknown[] = []): Promise<number> => Number((await db.pool.query<{ n: string }>(sql, params)).rows[0]?.n ?? 0);
@@ -217,7 +223,6 @@ export async function runVolume(db: TestDatabase, world: VolumeWorld, run: Volum
       clearInterval(sampler);
     }
     const elapsedMs = pageTimes.reduce((sum, ms) => sum + ms, 0);
-    const sorted = [...pageTimes].sort((a, b) => a - b);
     return {
       events,
       ledgers: run.ledgers,
@@ -234,7 +239,7 @@ export async function runVolume(db: TestDatabase, world: VolumeWorld, run: Volum
       dbShare: Math.round((dbMs / elapsedMs) * 1000) / 1000,
       queries,
       nodeCpuMs: round(cpuMs),
-      pageMs: { median: round(quantile(sorted, 0.5)), p95: round(quantile(sorted, 0.95)), max: round(sorted[sorted.length - 1] ?? 0) },
+      pageMs: summarizePages(pageTimes),
       memoryMb: { rssAtStart: mb(rssAtStart), rssPeak: mb(rssPeak), heapPeak: mb(heapPeak) },
     };
   } finally {

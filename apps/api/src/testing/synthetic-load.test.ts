@@ -25,6 +25,8 @@ describe("mixCounts", () => {
   it("gives whole events that add up to the total and follow the weights", () => {
     expect(mixCounts(1000, DEFAULT_MIX)).toEqual({ confirmed: 600, unknownId: 50, plain: 50, noise: 300 });
     expect(mixCounts(10, { confirmed: 1, unknownId: 1, plain: 1, noise: 1 })).toEqual({ confirmed: 3, unknownId: 3, plain: 2, noise: 2 });
+    // 5.33 and 4.67: the event that is left over goes to the larger remainder, not to the first kind.
+    expect(mixCounts(10, { confirmed: 16, unknownId: 0, plain: 0, noise: 14 })).toEqual({ confirmed: 5, unknownId: 0, plain: 0, noise: 5 });
     for (const total of [0, 1, 7, 99, 1234]) {
       const counts = mixCounts(total, DEFAULT_MIX);
       expect(Object.values(counts).reduce((sum, count) => sum + count, 0)).toBe(total);
@@ -67,6 +69,8 @@ describe("syntheticLedger", () => {
     expect(events.map((event) => event.id)).toEqual([...events.map((event) => event.id)].sort());
     expect(new Set(events.map((event) => event.id)).size).toBe(200);
     expect(new Set(events.map((event) => event.txHash)).size).toBe(200);
+    // Nor does a transaction hash repeat in another ledger.
+    expect(new Set([...syntheticLedger(spec, 1), ...events].map((event) => event.txHash)).size).toBe(400);
     expect(events.every((event) => /^[0-9a-f]{64}$/.test(event.txHash))).toBe(true);
   });
 
