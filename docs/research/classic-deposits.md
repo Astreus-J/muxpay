@@ -36,7 +36,7 @@ What this shows against CAP-67:
 Read from `payment-matcher.ts`, `match-decision.ts` and `sac-event.ts`:
 
 - A payment of a registered asset to an `M...` or a `G...` with a `MEMO_ID`: parsed, then `decideMatch` looks up `to` among the verified vaults, finds none and **ignores it** (`not_a_vault`). The raw event is kept. No payment, no journal, no webhook.
-- With a `MEMO_TEXT` or `MEMO_HASH`: the parser returns `unrecognized` and the matcher logs one warning per page (`unrecognized event of a registered SAC; stored raw, no payment`), also with no payment.
+- With a `MEMO_TEXT` or `MEMO_HASH`: the parser returns `unrecognized` and the matcher logs one warning per reason per page (`unrecognized event of a registered SAC; stored raw, no payment`), also with no payment.
 - Nothing is lost: the raw event stays, and the indexer already reads every transfer of a registered asset (the `getEvents` filter names the asset's SAC, not the vault), so the classic events are already arriving. What is missing is a registry that says which `G...` is ours.
 
 ## 4. Proposal: what would have to change
