@@ -20,6 +20,9 @@ const NATIVE_ID = rpcCapture.nativeSacContractId;
 const nativeResponse = rpcCapture.results.getLedgerEntries.body.result;
 const nativeEntry = nativeResponse.entries[0]!;
 const usdcEntry = usdcCapture.response.entries[0]!;
+const muxusdCapture = readJson<{ contractId: string; asset: { code: string; issuer: string }; response: GetLedgerEntriesResponse }>(
+  "sac-instance-muxusd-testnet.json",
+);
 
 const fakeNode = (response: GetLedgerEntriesResponse): LedgerEntryReader & { asked: string[][] } => {
   const asked: string[][] = [];
@@ -98,6 +101,14 @@ describe("parseContractInstance, real captures", () => {
     expect(new Asset(parsed.asset.code, parsed.asset.issuer).contractId(Networks.TESTNET)).toBe(usdcCapture.contractId);
   });
 
+  it("reads the AlphaNum12 SAC of the demo asset, whose code the chain stores padded with NUL bytes", () => {
+    expect(parseContractInstance(muxusdCapture.response.entries[0]!.xdr, muxusdCapture.contractId)).toEqual({
+      kind: "stellar_asset",
+      asset: { type: "credit", code: "MUXUSD", issuer: muxusdCapture.asset.issuer },
+      decimals: 7,
+    });
+  });
+
   it("does not take one contract's entry for another's", () => {
     expect(() => parseContractInstance(usdcEntry.xdr, NATIVE_ID)).toThrow(/another contract/);
     expect(() => parseContractInstance(nativeEntry.xdr, usdcCapture.contractId)).toThrow(/another contract/);
@@ -126,6 +137,24 @@ describe("parseContractInstance, synthetic", () => {
       asset: { type: "credit", code: "LONGERCODE", issuer: issuerKey.publicKey() },
       decimals: 7,
     });
+  });
+
+  it("strips the NUL padding the SAC stores after the code: 4 bytes for AlphaNum4, 12 for AlphaNum12", () => {
+    const padded = (variant: string, code: string, width: number): string =>
+      instanceEntry(SYNTHETIC_ID, sacExecutable, [metadata(7), assetInfo(variant, code.padEnd(width, "\0"), issuerKey.rawPublicKey())]);
+    expect(parseContractInstance(padded("AlphaNum4", "ABC", 4), SYNTHETIC_ID)).toMatchObject({ asset: { code: "ABC" } });
+    expect(parseContractInstance(padded("AlphaNum4", "A", 4), SYNTHETIC_ID)).toMatchObject({ asset: { code: "A" } });
+    expect(parseContractInstance(padded("AlphaNum12", "MUXUSD", 12), SYNTHETIC_ID)).toMatchObject({ asset: { code: "MUXUSD" } });
+    expect(parseContractInstance(padded("AlphaNum12", "LONGERCODE12", 12), SYNTHETIC_ID)).toMatchObject({ asset: { code: "LONGERCODE12" } });
+  });
+
+  it("refuses a code with a NUL inside it or nothing but padding, and a code that does not fit its variant once unpadded", () => {
+    const entryWith = (variant: string, code: string): string =>
+      instanceEntry(SYNTHETIC_ID, sacExecutable, [metadata(7), assetInfo(variant, code, issuerKey.rawPublicKey())]);
+    expect(() => parseContractInstance(entryWith("AlphaNum4", "A\0C\0"), SYNTHETIC_ID)).toThrow(/code or issuer that is not valid/);
+    expect(() => parseContractInstance(entryWith("AlphaNum4", "\0\0\0\0"), SYNTHETIC_ID)).toThrow(/code or issuer that is not valid/);
+    expect(() => parseContractInstance(entryWith("AlphaNum12", "ABC\0\0\0\0\0\0\0\0\0"), SYNTHETIC_ID)).toThrow(/code or issuer that is not valid/);
+    expect(() => parseContractInstance(entryWith("AlphaNum4", "ABCDE\0\0\0"), SYNTHETIC_ID)).toThrow(/code or issuer that is not valid/);
   });
 
   it("reports the decimals the contract says, whatever they are", () => {

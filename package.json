@@ -21,7 +21,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "pretypecheck": "npm run build:packages",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p scripts/demo/tsconfig.json",
     "pretest": "npm run prisma:generate -w @muxpay/api",
     "test": "vitest run --tags-filter=\"!integration && !testnet\"",
     "pretest:integration": "npm run prisma:generate -w @muxpay/api",

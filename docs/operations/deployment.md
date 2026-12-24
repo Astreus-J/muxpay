@@ -12,15 +12,15 @@ Status: plan; nothing here has been executed. Architecture: [deployment-architec
 | **Stellar CLI** | **not installed**; v30.1.0 exists for Linux x86_64. Installing it downloads a binary and needs the owner's approval |
 | `psql`, `redis-cli` | not installed (use `docker compose exec`) |
 
-## Steps (to be automated by issues F-06, C-05, C-06, DM-01)
+## Steps (F-06, C-05, C-06 and DM-01 are done; the webhook beats are DM-02 and DM-03)
 
 1. `cp .env.example .env` and fill values (no real secrets are committed).
 2. `docker compose up -d postgres redis`
-3. `npm ci`, run migrations, seed the demo tenant (prints the API key once).
+3. `npm ci`, `npm run build:packages`, `npm run build -w @muxpay/api`, run the migrations (`npm run db:migrate -w @muxpay/api`). The demo tenant is created by step 7.
 4. Build the vault: `scripts/vault-wasm-hash.sh` (prints its hash). Deploy it with `scripts/deploy-vault.mjs` (see below).
-5. `scripts/demo/setup-testnet`: generates accounts into `.env.demo`, funds via Friendbot, issues the demo asset, deploys the SAC and vault, authorizes if needed, prints the contract ids.
-6. Start `api`, `indexer`, `worker`. For webhooks to the local receiver below, set `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` in `.env` (development only; refused when `NODE_ENV=production`).
-7. Run `scripts/demo/run-scenario`.
+5. `scripts/testnet-setup.sh`: generates the demo accounts into the Stellar CLI keystore, funds them via Friendbot, issues the demo asset `MUXUSD`, deploys its SAC and writes the public values to `.env.demo`. The vault is the one of step 4, whose `.env.vault` the demo reads.
+6. Start `api` and `indexer` (`npm run start:api -w @muxpay/api`, `npm run start:indexer -w @muxpay/api`) with `STELLAR_NETWORK=testnet` and the vault's hash from step 4 in `MUXPAY_VAULT_WASM_HASHES`; set `INDEXER_START_LEDGER` a few ledgers below the current one so the indexer does not scan old history. For webhooks to the local receiver below, also start `worker` and set `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` in `.env` (development only; refused when `NODE_ENV=production`).
+7. `node scripts/demo/setup.ts`, then `node scripts/demo/run.ts` (see [Running the demo scenario](#running-the-demo-scenario-dm-01)).
 8. Capture evidence (see demo plan).
 
 ## Deploying a vault (C-05)
@@ -62,6 +62,21 @@ The demo's webhook receiver is `apps/api/src/cli/webhook-receiver.ts` (built to 
    ```
 
    With the switch on, the receiver appends one byte to every body before verification, so a correctly signed delivery prints `REJECTED signature:no_matching_signature` and answers `401`. A delivery whose body was altered after signing is rejected the same way with the switch off. Accepted deliveries answer `200` with `{ "accepted": true, "eventId": "...", "type": "..." }`; rejections answer `401` (signature), `400` (invalid event payload) or `413` (body over 256 KiB).
+
+## Running the demo scenario (DM-01)
+
+Two commands, both written in TypeScript and run by Node directly (24 or later), from the repository root, after steps 1 to 6. Neither takes a key on its command line or prints one.
+
+```bash
+node scripts/demo/setup.ts   # tenant, vault, asset, customers, destinations
+node scripts/demo/run.ts     # three testnet payments, then the evidence
+```
+
+`setup.ts` takes the demo tenant's API key from `MUXPAY_API_KEY` or `.env.demo.tenant`. With neither, it creates the tenant `acme-pay` with the API's own `seed-tenant` command (it needs `DATABASE_URL` and `API_KEY_PEPPER` in the environment) and keeps the key in `.env.demo.tenant`, which git ignores and only its owner can read; the key is not printed. Then it registers the demo asset's SAC and the vault from `.env.vault` (the API reads both from the chain and refuses a vault whose Wasm hash is not on `MUXPAY_VAULT_WASM_HASHES`), lets the vault hold the asset, and creates the customers `alice`, `bob` and `carol` with one destination (a `W...` address) each. It looks before it creates, so it can run again: nothing is duplicated.
+
+`run.ts` pays 25, 40 and 7.5 `MUXUSD` from payer 1, 2 and 3 to the three destinations with the SDK's `buildSacTransfer`, signing with each payer's own key. The key is read from the Stellar CLI keystore for the length of the payment and is not printed or written. It waits until the API has a payment for each transaction (up to 120 s, `--wait-seconds`; if the indexer is not running it says so) and checks that each one is `confirmed`, attributed to the customer who paid, to the destination that was paid, on the demo vault and asset, with the amount that was sent. Any difference ends the run with exit code 1. Then it prints the evidence: for each customer the `W...` address, the payment id, the ledger, the transaction with its testnet explorer link and the balance, and the vault's balance split into attributed and unattributed. A customer who already has a confirmed payment of the demo amount is not paid again, so a second run sends nothing and prints the same records; `--again` sends another round.
+
+What it does not do: the webhook receiver, the tamper switch and the resilience beats (unattributed transfers, restarting the indexer, replay, a second tenant) are DM-02 and DM-03. The payments and balances are read with the SDK's HTTP client until the SDK has its own payments resource (K-04).
 
 ## Reset between rehearsals
 

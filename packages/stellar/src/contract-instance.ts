@@ -132,7 +132,8 @@ function readAssetInfo(info: xdr.ScVal): SacAsset {
   const code = field("asset_code");
   const issuer = field("issuer");
   if (code?.type !== "scvString" || issuer?.type !== "scvBytes") throw unreadable("has an AssetInfo without code and issuer");
-  const codeText = code.str.toString();
+  // The SAC stores the code padded with NUL bytes to 4 or 12 characters ("MUXUSD" is six characters in twelve bytes).
+  const codeText = code.str.toString().replace(/\0+$/, "");
   if (!pattern.test(codeText) || issuer.bytes.value.length !== 32) throw unreadable("has an asset code or issuer that is not valid");
   return { type: "credit", code: codeText, issuer: StrKey.encodeEd25519PublicKey(Buffer.from(issuer.bytes.value)) };
 }

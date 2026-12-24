@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Demo scenario scripts (DM-01). Not a workspace: run from the repository root, after npm ci and npm run build:packages.",
+  "dependencies": {
+    "@muxpay/sdk": "*",
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}
