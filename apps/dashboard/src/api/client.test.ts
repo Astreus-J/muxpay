@@ -151,3 +151,49 @@ describe("DashboardApi.verifyReadAccess", () => {
     expect(dashboardErrorMessage(error)).toBe("The API did not say what this key may do.");
   });
 });
+
+describe("DashboardApi lookups and health", () => {
+  const empty = (): Promise<Response> => Promise.resolve(jsonResponse({ data: [], nextCursor: null }));
+
+  it("reads assets and vaults through the SDK, one page of 100 each", async () => {
+    const fetch = vi.fn((input: string, init: RequestInit): Promise<Response> => {
+      void input;
+      void init;
+      return empty();
+    });
+    const api = createDashboardApi({ apiKey: KEY, baseUrl: BASE, fetch });
+
+    await api.listAssets();
+    await api.listVaults();
+
+    expect(fetch.mock.calls.map((call) => call[0])).toEqual([`${BASE}/v1/assets?limit=100`, `${BASE}/v1/vaults?limit=100`]);
+    expect((fetch.mock.calls[0]?.[1]?.headers as Record<string, string>)["Authorization"]).toBe(`Bearer ${KEY}`);
+  });
+
+  it.each([200, 503])("reads the unversioned readiness probe without the key, and its body on %i", async (status) => {
+    const body = {
+      status: status === 200 ? "ok" : "unavailable",
+      checks: {},
+      indexer: { health: "ok", lagLedgers: 2, lastLedger: 100, latestLedger: 102, reasons: [] },
+    };
+    const fetch = vi.fn((input: string, init: RequestInit): Promise<Response> => {
+      void input;
+      void init;
+      return Promise.resolve(jsonResponse(body, status));
+    });
+    const api = createDashboardApi({ apiKey: KEY, baseUrl: `${BASE}/`, fetch });
+
+    expect(await api.readHealth()).toEqual(body);
+    const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE}/health/ready`);
+    expect(init.method).toBe("GET");
+    expect(JSON.stringify(init.headers)).not.toContain(KEY);
+  });
+
+  it("fails on any other status of the probe", async () => {
+    const fetch = vi.fn((): Promise<Response> => Promise.resolve(new Response("nope", { status: 404 })));
+    const api = createDashboardApi({ apiKey: KEY, baseUrl: BASE, fetch });
+
+    await expect(api.readHealth()).rejects.toThrow("The health probe answered with status 404.");
+  });
+});

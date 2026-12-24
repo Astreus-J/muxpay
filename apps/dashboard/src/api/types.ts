@@ -59,3 +59,37 @@ export interface CurrentApiKey {
   readonly id: string;
   readonly scopes: readonly ApiKeyScope[];
 }
+
+export type Network = "testnet" | "mainnet";
+
+export interface Asset {
+  readonly id: string;
+  readonly network: Network;
+  readonly sacContractId: string;
+  readonly code: string;
+  readonly issuer: string | null;
+  readonly decimals: number;
+}
+
+export interface Vault {
+  readonly id: string;
+  readonly network: Network;
+  readonly contractId: string;
+}
+
+export type AssetPage = Page<Asset>;
+export type VaultPage = Page<Vault>;
+
+/** The `indexer` part of `GET /health/ready`: informational, it never makes the API unready. */
+export interface IndexerHealth {
+  readonly health: "ok" | "degraded" | "down" | "unknown";
+  readonly lagLedgers: number | null;
+  readonly lastLedger: number | null;
+  readonly latestLedger: number | null;
+  readonly reasons: readonly string[];
+}
+
+export interface ReadyHealth {
+  readonly status: "ok" | "unavailable";
+  readonly indexer: IndexerHealth;
+}
