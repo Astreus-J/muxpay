@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { verifyVaultCode, type ContractInstance, type VaultCodeRefusal } from "@muxpay/stellar";
 import type { Logger } from "pino";
 import type { TenantContext } from "../auth/tenant-context.js";
 import type { AppConfig } from "../common/config.js";
@@ -26,6 +27,12 @@ const present = (row: VaultRow): VaultView => ({
   assets: row.assets.map((held) => ({ assetId: held.assetId, enabled: held.enabled })).sort((a, b) => a.assetId.localeCompare(b.assetId)),
 });
 
+const REFUSAL: Record<VaultCodeRefusal["reason"], string> = {
+  not_found: "No contract was found at that address on the network.",
+  not_wasm: "The contract is not a Wasm contract, so it cannot be a MuxPay vault.",
+  unknown_code: "The contract's code is not one MuxPay trusts as a vault (its Wasm hash is not on the allow-list).",
+};
+
 const INCLUDE_ASSETS = { assets: true } as const;
 const vaultNotFound = (): AppException => new AppException(404, ErrorCode.NotFound, "Vault not found.");
 const isUniqueViolation = (err: unknown): boolean => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
@@ -52,10 +59,7 @@ export class VaultsService {
     if (own !== null) return { item: present(own), created: false };
 
     const { instance, latestLedger } = await readForRegistration(this.readContract, input.contractId, ErrorCode.VaultNotVerified);
-    if (instance === null) throw new AppException(422, ErrorCode.VaultNotVerified, "No contract was found at that address on the network.");
-    if (instance.kind !== "wasm")
-      throw new AppException(422, ErrorCode.VaultNotVerified, "The contract is not a Wasm contract, so it cannot be a MuxPay vault.");
-    this.assertTrusted(instance.wasmHash, input.contractId);
+    const wasmHash = this.verifyCode(instance, input.contractId);
 
     try {
       const row = await vaults.create({
@@ -63,7 +67,7 @@ export class VaultsService {
           tenantId: ctx.tenantId,
           network: input.network,
           contractId: input.contractId,
-          wasmHash: instance.wasmHash,
+          wasmHash,
           status: "verified",
           registeredFromLedger: BigInt(latestLedger),
         },
@@ -117,15 +121,13 @@ export class VaultsService {
     return { item: { vaultId, assetId, enabled: true }, created: held === undefined };
   }
 
-  private assertTrusted(wasmHash: string, contractId: string): void {
-    if (this.config.MUXPAY_VAULT_WASM_HASHES.includes(wasmHash)) return;
-    if (!this.config.ALLOW_UNVERIFIED_VAULTS) {
-      throw new AppException(
-        422,
-        ErrorCode.VaultNotVerified,
-        "The contract's code is not one MuxPay trusts as a vault (its Wasm hash is not on the allow-list).",
-      );
+  /** The Wasm hash of the contract, once it is known to be a vault: on the allow-list, or any Wasm code when development allows it. */
+  private verifyCode(instance: ContractInstance | null, contractId: string): string {
+    const verdict = verifyVaultCode(instance, { allowList: this.config.MUXPAY_VAULT_WASM_HASHES, allowUnverified: this.config.ALLOW_UNVERIFIED_VAULTS });
+    if (verdict.status === "refused") throw new AppException(422, ErrorCode.VaultNotVerified, REFUSAL[verdict.reason]);
+    if (verdict.status === "unverified") {
+      this.logger.warn({ contractId, wasmHash: verdict.wasmHash }, "registering a vault whose Wasm hash is not on the allow-list (ALLOW_UNVERIFIED_VAULTS)");
     }
-    this.logger.warn({ contractId, wasmHash }, "registering a vault whose Wasm hash is not on the allow-list (ALLOW_UNVERIFIED_VAULTS)");
+    return verdict.wasmHash;
   }
 }

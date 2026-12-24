@@ -38,5 +38,6 @@ export type WebhookAttemptView = z.infer<typeof webhookAttemptSchema>;
 export type WebhookDeliveryView = z.infer<typeof webhookDeliverySchema>;
 export type ListWebhookDeliveriesQuery = z.infer<typeof listWebhookDeliveriesQuerySchema>;
 
+export class WebhookDeliveryDto extends createZodDto(webhookDeliverySchema) {}
 export class WebhookDeliveryPageDto extends createZodDto(pageOf(webhookDeliverySchema)) {}
 export class ListWebhookDeliveriesQueryDto extends createZodDto(listWebhookDeliveriesQuerySchema) {}

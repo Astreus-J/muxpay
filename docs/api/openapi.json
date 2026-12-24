@@ -4521,6 +4521,224 @@
         ]
       }
     },
+    "/v1/webhook-endpoints/{id}/rotate-secret": {
+      "post": {
+        "description": "Requires the `admin` scope and the strict rate limit (10 requests per minute per key; Redis failures answer 503). Issues a new signing secret, returned only in this response with Cache-Control: no-store, and keeps the replaced secret valid until previousSecretExpiresAt (WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS; null when the overlap is 0). During the overlap deliveries carry one v1 signature per secret. Another rotation replaces the previous secret. A disabled endpoint answers 409 conflict. Sending Idempotency-Key is refused with 400 validation_failed because a stored response would keep the secret.",
+        "operationId": "rotateWebhookEndpointSecret",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Webhook endpoint id (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": false,
+            "description": "Optional request id matching `[A-Za-z0-9._-]{8,64}`. Echoed in the response; otherwise one is generated.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{8,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The secret was rotated. The new signing secret is shown only in this response.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "Always `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotatedWebhookEndpointDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid: `validation_failed` (bad body, query, path or header) or `bad_request` (malformed JSON or invalid cursor).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, malformed, unknown, revoked or expired (`unauthorized`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "Bearer challenge sent with every 401.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required scope or the tenant is suspended (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Webhook endpoint not found (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The webhook endpoint is disabled (`conflict`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The rate limit was exceeded (`rate_limited`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Whole seconds until the rate-limit window resets.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (`internal_error`). Details are logged and never returned.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The strict rate limiter cannot reach Redis (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Rotate a webhook endpoint's signing secret",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
     "/v1/webhook-endpoints/{id}": {
       "delete": {
         "description": "Requires the `admin` scope and the strict rate limit (10 requests per minute per key; Redis failures answer 503). Disabling is idempotent: a disabled endpoint stays disabled and the row stays for the delivery log. An unknown or another tenant's id answers 404 not_found. Accepts an optional Idempotency-Key.",
@@ -4957,6 +5175,254 @@
           }
         },
         "summary": "List webhook deliveries, oldest first, with their attempts",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/v1/webhook-deliveries/{id}/redeliver": {
+      "post": {
+        "description": "Takes the strict rate limit (10 requests per minute per key; Redis failures answer 503). Queues a new delivery attempt for a failed or delivered delivery, keeping the same event id and stored payload. The delivery becomes pending with the next attempt due immediately; its attempt log stays and the next attempt number continues from it. A pending delivery or an endpoint that is disabled answers 409 conflict. An unknown or another tenant's id answers 404 not_found. Accepts an optional Idempotency-Key.",
+        "operationId": "redeliverWebhookDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Webhook delivery id (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional key of 1 to 255 visible ASCII characters. The first successful response is stored for 24 hours and replayed for the same method, target and body; a different request with the same key answers 422. Replays carry `Idempotent-Replayed: true`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[!-~]{1,255}$"
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": false,
+            "description": "Optional request id matching `[A-Za-z0-9._-]{8,64}`. Echoed in the response; otherwise one is generated.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{8,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The delivery is queued for another attempt under the same event id.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotent-Replayed": {
+                "description": "Present with value `true` when the response was replayed for a stored Idempotency-Key.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDeliveryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid: `validation_failed` (bad body, query, path or header) or `bad_request` (malformed JSON or invalid cursor).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, malformed, unknown, revoked or expired (`unauthorized`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "Bearer challenge sent with every 401.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required scope or the tenant is suspended (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Webhook delivery not found (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The delivery is already pending, its endpoint is disabled, or the same Idempotency-Key is still being processed (`conflict`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The Idempotency-Key was already used with another method, target or body (`idempotency_key_reuse`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The rate limit was exceeded (`rate_limited`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Whole seconds until the rate-limit window resets.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (`internal_error`). Details are logged and never returned.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The strict rate limiter cannot reach Redis (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Request id, echoed when the client sent a well-formed one or generated otherwise.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Queue a manual redelivery of a webhook event",
         "tags": [
           "webhooks"
         ]
@@ -6546,6 +7012,70 @@
           "data"
         ]
       },
+      "RotatedWebhookEndpointDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "url": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "payment.confirmed",
+                "payment.unattributed",
+                "payment.reversed",
+                "reconciliation.mismatch"
+              ]
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "disabledAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "nullable": true
+          },
+          "secret": {
+            "type": "string",
+            "description": "New signing secret, shown only in this response."
+          },
+          "previousSecretExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "When the previous secret stops being signed; null when the rotation had no overlap window.",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "events",
+          "status",
+          "createdAt",
+          "disabledAt",
+          "secret",
+          "previousSecretExpiresAt"
+        ]
+      },
       "WebhookEndpointDto": {
         "type": "object",
         "properties": {
@@ -6734,6 +7264,128 @@
         "required": [
           "data",
           "nextCursor"
+        ]
+      },
+      "WebhookDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "eventId": {
+            "type": "string",
+            "description": "Stable event id sent to the endpoint."
+          },
+          "endpointId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "delivered",
+              "failed"
+            ]
+          },
+          "attemptCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lastStatusCode": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 599,
+            "description": "Status of the latest attempt; null when nothing answered.",
+            "nullable": true
+          },
+          "lastError": {
+            "description": "Why the latest attempt failed; null for a 2xx.",
+            "type": "string",
+            "nullable": true
+          },
+          "nextAttemptAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "When the next attempt is due while pending; null otherwise.",
+            "nullable": true
+          },
+          "deliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "When a 2xx was received; null otherwise.",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "attemptNumber": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Attempt number of this delivery, from 1."
+                },
+                "attemptedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "description": "When the attempt started."
+                },
+                "statusCode": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 599,
+                  "description": "HTTP status the endpoint answered with; null when there was no answer.",
+                  "nullable": true
+                },
+                "durationMs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "How long the attempt took, in milliseconds."
+                },
+                "error": {
+                  "description": "Why the attempt failed; null for a 2xx. Never a response body.",
+                  "type": "string",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "attemptNumber",
+                "attemptedAt",
+                "statusCode",
+                "durationMs",
+                "error"
+              ]
+            },
+            "description": "Every recorded attempt of this delivery, oldest first."
+          }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "endpointId",
+          "status",
+          "attemptCount",
+          "lastStatusCode",
+          "lastError",
+          "nextAttemptAt",
+          "deliveredAt",
+          "createdAt",
+          "attempts"
         ]
       },
       "ProblemDetailsDto": {

@@ -129,6 +129,42 @@ describe("payments resource", () => {
     const iterated = client(fetch).payments.list({ limit: 10, cursor: "first-cursor" });
     for await (const item of iterated) expect(item).toBeDefined();
     expect(calls).toHaveLength(2);
+    expect(calls[1]?.url.searchParams.get("limit")).toBe("10");
+    expect(calls[1]?.url.searchParams.get("cursor")).toBe("first-cursor");
+  });
+
+  it("lets the page() options override the list() options one by one", async () => {
+    const { fetch, calls } = scripted({ data: [], nextCursor: null });
+    const list = client(fetch).payments.list({ limit: 1, cursor: "from-list" });
+
+    await list.page();
+    await list.page({ limit: 5 });
+    await list.page({ cursor: "from-page" });
+    await list.page({ limit: 7, cursor: "both" });
+
+    const seen = calls.map((call) => [call.url.searchParams.get("limit"), call.url.searchParams.get("cursor")]);
+    expect(seen).toEqual([
+      ["1", "from-list"],
+      ["5", "from-list"],
+      ["1", "from-page"],
+      ["7", "both"],
+    ]);
+  });
+
+  it("follows the cursor of each page while iterating, and keeps the filters and the limit on every request", async () => {
+    const { fetch, calls } = scripted(
+      { data: [payment("0192f1c0-0000-7000-8000-000000000040")], nextCursor: "page-2" },
+      { data: [payment("0192f1c0-0000-7000-8000-000000000041")], nextCursor: "page-3" },
+      { data: [], nextCursor: null },
+    );
+
+    for await (const item of client(fetch).payments.list({ status: "reversed", limit: 1 })) void item;
+
+    expect(calls.map((call) => call.url.searchParams.get("cursor"))).toEqual([null, "page-2", "page-3"]);
+    for (const call of calls) {
+      expect(call.url.searchParams.get("status")).toBe("reversed");
+      expect(call.url.searchParams.get("limit")).toBe("1");
+    }
   });
 
   it("does not fetch the next page until the previous page is exhausted", async () => {
@@ -155,6 +191,25 @@ describe("payments resource", () => {
     expect(calls[0]?.init.method).toBe("GET");
     expect(calls[0]?.headers.Authorization).toBe(`Bearer ${API_KEY}`);
     expect(calls[0]?.headers["Idempotency-Key"]).toBeUndefined();
+  });
+});
+
+describe("ids in paths", () => {
+  // An id the caller took from user input must stay one path segment: it can neither climb out of the resource nor add a query.
+  const HOSTILE = "a/../b?x=1#h";
+  const ENCODED = "a%2F..%2Fb%3Fx%3D1%23h";
+
+  it.each([
+    ["payments.get", `/v1/payments/${ENCODED}`, (m: MuxPay) => m.payments.get(HOSTILE)],
+    ["customers.balances", `/v1/customers/${ENCODED}/balances`, (m: MuxPay) => m.customers.balances(HOSTILE)],
+  ])("%s encodes the id", async (_name, pathname, run) => {
+    const { fetch, calls } = scripted({});
+
+    await run(client(fetch));
+
+    expect(calls[0]?.url.pathname).toBe(pathname);
+    expect(calls[0]?.url.search).toBe("");
+    expect(calls[0]?.url.hash).toBe("");
   });
 });
 

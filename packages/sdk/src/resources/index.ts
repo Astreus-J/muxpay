@@ -1,5 +1,12 @@
+export { AssetsResource } from "./assets.js";
 export { CustomersResource } from "./customers.js";
+export { DestinationsResource } from "./destinations.js";
+export type { ListDestinationsParams } from "./destinations.js";
+export { mutationOptions } from "./options.js";
+export type { MutationOptions } from "./options.js";
 export { paginated } from "./pagination.js";
 export type { Page, PageRequest, Paginated } from "./pagination.js";
 export { PaymentsResource } from "./payments.js";
 export type { ListPaymentsParams } from "./payments.js";
+export { VaultsResource } from "./vaults.js";
+export { WebhookEndpointsResource } from "./webhook-endpoints.js";

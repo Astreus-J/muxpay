@@ -17,9 +17,11 @@ import { StrictRateLimit } from "../rate-limit/rate-limit.js";
 import {
   CreateWebhookEndpointDto,
   CreatedWebhookEndpointDto,
+  RotatedWebhookEndpointDto,
   WebhookEndpointDto,
   WebhookEndpointListDto,
   type CreatedWebhookEndpointView,
+  type RotatedWebhookEndpointView,
   type WebhookEndpointView,
 } from "./webhook-endpoint.dto.js";
 import { WebhookEndpointsService } from "./webhook-endpoints.service.js";
@@ -65,6 +67,32 @@ export class WebhookEndpointsController {
   @ApiServiceUnavailableProblem("The strict rate limiter cannot reach Redis (`service_unavailable`).")
   async list(@Tenant() ctx: TenantContext): Promise<{ data: WebhookEndpointView[] }> {
     return { data: await this.endpoints.list(ctx) };
+  }
+
+  /**
+   * Rotates the signing secret: the new one is returned once, the old one stays valid during the overlap window.
+   * Like creation, the response carries a secret and must not be cached or stored as an idempotent response.
+   */
+  @Post(":id/rotate-secret")
+  @IdempotencyUnsupported()
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    operationId: "rotateWebhookEndpointSecret",
+    summary: "Rotate a webhook endpoint's signing secret",
+    description: `${STRICT_RATE_LIMIT_NOTE} Issues a new signing secret, returned only in this response with Cache-Control: no-store, and keeps the replaced secret valid until previousSecretExpiresAt (WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS; null when the overlap is 0). During the overlap deliveries carry one v1 signature per secret. Another rotation replaces the previous secret. A disabled endpoint answers 409 conflict. Sending Idempotency-Key is refused with 400 validation_failed because a stored response would keep the secret.`,
+  })
+  @ApiParam({ name: "id", description: "Webhook endpoint id (UUID).", schema: { type: "string", format: "uuid" } })
+  @ApiOkResponse({
+    description: "The secret was rotated. The new signing secret is shown only in this response.",
+    type: RotatedWebhookEndpointDto,
+    headers: responseHeaders({ "Cache-Control": { description: "Always `no-store`.", schema: { type: "string", enum: ["no-store"] } } }),
+  })
+  @ApiNotFoundProblem("Webhook endpoint not found (`not_found`).")
+  @ApiConflictProblem("The webhook endpoint is disabled (`conflict`).")
+  @ApiServiceUnavailableProblem("The strict rate limiter cannot reach Redis (`service_unavailable`).")
+  rotateSecret(@Tenant() ctx: TenantContext, @Param("id") id: string, @ClientIp() ip: string | null): Promise<RotatedWebhookEndpointView> {
+    return this.endpoints.rotateSecret(ctx, id, ip);
   }
 
   /** Disables the endpoint: no further deliveries. The row stays for the delivery log. */

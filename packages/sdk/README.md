@@ -1,6 +1,6 @@
 # @muxpay/sdk
 
-Status: **In progress** (K-01 package scaffold and typed errors, K-02 client core, K-04 payments and balances, K-07 sender helper). Other resources come with K-03.
+Status: **In progress** (K-01 package scaffold and typed errors, K-02 client core, K-03 typed resources, K-04 payments and balances, K-07 sender helper).
 
 TypeScript client SDK with typed errors, retries, idempotency keys and webhook verification. See [SDK architecture](../../docs/architecture/sdk-architecture.md).
 
@@ -57,6 +57,18 @@ import { MuxPay } from "@muxpay/sdk";
 
 const muxpay = new MuxPay({ apiKey: process.env.MUXPAY_API_KEY!, baseUrl: "https://api.example.com" });
 
+const customer = await muxpay.customers.create({ externalId: "acme", name: "Acme" });
+const asset = await muxpay.assets.register({ network: "testnet", sacContractId });
+const vault = await muxpay.vaults.register({ network: "testnet", contractId });
+await muxpay.vaults.enableAsset(vault.id, { assetId: asset.id });
+const destination = await muxpay.destinations.create({ customerId: customer.id, vaultId: vault.id });
+console.log(destination.wAddress); // W...
+
+const endpoint = await muxpay.webhookEndpoints.create({
+  url: "https://receiver.example.com/hooks",
+  events: ["payment.confirmed"],
+});
+
 // Lists lazily across pages. Only one page is held in memory; iteration stops when nextCursor is null.
 for await (const payment of muxpay.payments.list({ customerId, status: "confirmed", limit: 50 })) {
   console.log(payment.id, payment.amount, payment.txHash);
@@ -66,10 +78,16 @@ const payment = await muxpay.payments.get(paymentId);
 const balances = await muxpay.customers.balances(customerId);
 ```
 
+- `customers`: `create`, `list` (cursor-paginated), `get`, `update`, `balances`.
+- `assets`: `register`, `list` (cursor-paginated).
+- `vaults`: `register`, `list` (cursor-paginated), `get`, `enableAsset` (input object or asset id).
+- `destinations`: `create` returning `wAddress`, `list` (cursor-paginated; `customerId` and `vaultId` filters), `get`.
+- `webhookEndpoints`: `create` (returns the signing secret once and sends no `Idempotency-Key`, because the route refuses it), `list`, `disable`.
+- Paginated `list` methods return an async iterable; `.page()` reads one `{ data, nextCursor }` page. Amounts, mux ids and ledgers are strings.
+- Mutating methods accept an optional `{ idempotencyKey }` except `webhookEndpoints.create`.
 - `payments.list(filters?)` returns an async iterable. Filters `customerId`, `status`, `assetId`, `vaultId`, `from`, `to`, `limit` and `cursor` map to the same query parameters as `GET /v1/payments`; filters are sent on every page. `.page(options?)` reads a single page (`{ data, nextCursor }`) and accepts `limit` or `cursor` overrides.
 - `payments.get(id)` reads one payment with its chain evidence (`txHash`, `ledger`, `eventId`).
 - `customers.balances(customerId)` reads attributed balances per asset from the ledger; amounts are decimal strings.
-- Amounts and ids are strings so values above 53 bits never lose precision.
 
 ## Sender helper (`@muxpay/sdk/stellar`)
 

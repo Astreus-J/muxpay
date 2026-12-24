@@ -1,6 +1,10 @@
 import { HttpClient, type HttpClientInternals, type HttpClientOptions } from "./http.js";
+import { AssetsResource } from "./resources/assets.js";
 import { CustomersResource } from "./resources/customers.js";
+import { DestinationsResource } from "./resources/destinations.js";
 import { PaymentsResource } from "./resources/payments.js";
+import { VaultsResource } from "./resources/vaults.js";
+import { WebhookEndpointsResource } from "./resources/webhook-endpoints.js";
 
 export interface MuxPayOptions extends HttpClientOptions {
   /**
@@ -28,20 +32,33 @@ function consoleWarn(message: string): void {
 }
 
 /**
- * The MuxPay API client. Typed resources sit on top of `http`: `customers` and `payments`.
+ * The MuxPay API client. Typed resources sit on top of `http`: `customers`, `payments`, `vaults`, `assets`,
+ * `destinations` and `webhookEndpoints`.
  */
 export class MuxPay {
   /** The HTTP layer every resource uses. */
   readonly http: HttpClient;
   /** Payment reads and async-iterator pagination. */
   readonly payments: PaymentsResource;
-  /** Customer reads and attributed balances. */
+  /** Customer create, list, read, update and attributed balances. */
   readonly customers: CustomersResource;
+  /** Vault registration, list, read and asset enablement. */
+  readonly vaults: VaultsResource;
+  /** Asset registry registration and list. */
+  readonly assets: AssetsResource;
+  /** Destination allocation, list and read. */
+  readonly destinations: DestinationsResource;
+  /** Webhook endpoint registration, list and disablement. */
+  readonly webhookEndpoints: WebhookEndpointsResource;
 
   constructor(options: MuxPayOptions, internals?: HttpClientInternals) {
     this.http = new HttpClient(options, internals);
     this.payments = new PaymentsResource(this.http);
     this.customers = new CustomersResource(this.http);
+    this.vaults = new VaultsResource(this.http);
+    this.assets = new AssetsResource(this.http);
+    this.destinations = new DestinationsResource(this.http);
+    this.webhookEndpoints = new WebhookEndpointsResource(this.http);
     if (options.dangerouslyAllowBrowser !== true && inBrowser()) (options.warn ?? consoleWarn)(BROWSER_WARNING);
   }
 }

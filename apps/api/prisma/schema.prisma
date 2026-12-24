@@ -491,6 +491,10 @@ model WebhookEndpoint {
   secretCiphertext Bytes                 @map("secret_ciphertext")
   /// Which encryption key sealed the secret, so the key can be rotated.
   secretKeyId      String                @map("secret_key_id")
+  /// The secret replaced by the last rotation (W-08), signed alongside the current one until it expires.
+  previousSecretCiphertext Bytes?        @map("previous_secret_ciphertext")
+  previousSecretKeyId      String?       @map("previous_secret_key_id")
+  previousSecretExpiresAt  DateTime?     @map("previous_secret_expires_at") @db.Timestamptz(3)
   createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   disabledAt       DateTime?             @map("disabled_at") @db.Timestamptz(3)
 
