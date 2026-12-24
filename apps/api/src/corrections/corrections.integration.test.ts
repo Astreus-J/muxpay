@@ -112,6 +112,22 @@ describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integra
     });
   });
 
+  describe("the reason of a correction", () => {
+    it.each([
+      ["reversal", (w: World, id: string, reason: unknown) => send(`/v1/payments/${id}/reversal`, w.key, { reason })],
+      ["assignment", (w: World, id: string, reason: unknown) => send(`/v1/payments/${id}/assignment`, w.key, { customerId: w.customerId, reason })],
+    ])("on %s accepts 1 to 500 characters and refuses empty, longer, NUL and non-text", async (name, call) => {
+      const w = await setup(`reason-${name}`);
+      const id = await payment(w, 1n, name === "reversal");
+
+      for (const bad of ["", "a".repeat(501), "why\u0000not", 7, null]) {
+        expect((await call(w, id, bad)).status, JSON.stringify(bad)).toBe(400);
+      }
+      expect(await db.prisma.auditLog.count({ where: { tenantId: w.tenantId, action: { in: ["payment.reversed", "payment.assigned"] } } })).toBe(0);
+      expect((await call(w, id, "a".repeat(500))).status).toBe(200);
+    });
+  });
+
   describe("POST /v1/payments/:id/reversal", () => {
     it("reverses a confirmed payment: the journal stays, the customer gives the amount up and the holdings do not move", async () => {
       const w = await setup("reverse-confirmed");
@@ -367,6 +383,41 @@ describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integra
 
       expect(await balancesOf(w)).toEqual(before);
       expect(await db.prisma.journal.count({ where: { tenantId: w.tenantId, kind: "adjustment" } })).toBe(0);
+    });
+
+    it("keeps no audit row and no webhook event when it refuses", async () => {
+      const w = await setup("assign-refused");
+      const confirmed = await payment(w, 10n, true);
+      const audit = () => db.prisma.auditLog.count({ where: { tenantId: w.tenantId, action: "payment.assigned" } });
+      const events = () => db.prisma.webhookEvent.count({ where: { paymentId: confirmed } });
+      const before = { audit: await audit(), events: await events() };
+
+      expect((await assign(w, confirmed)).status).toBe(409);
+
+      expect({ audit: await audit(), events: await events() }).toEqual(before);
+    });
+
+    it("replays the same answer for the same Idempotency-Key and books one journal", async () => {
+      const w = await setup("assign-idempotent");
+      const id = await payment(w, 4n, false);
+      const headers = { "idempotency-key": "assign-once" };
+      const body = { customerId: w.customerId, reason: "Payer confirmed by e-mail" };
+
+      const first = await send(`/v1/payments/${id}/assignment`, w.key, body, headers);
+      const again = await send(`/v1/payments/${id}/assignment`, w.key, body, headers);
+
+      expect([first.status, again.status]).toEqual([200, 200]);
+      expect(again.body).toEqual(first.body);
+      expect(await db.prisma.journal.count({ where: { tenantId: w.tenantId, kind: "adjustment" } })).toBe(1);
+    });
+
+    it("answers 401 without a valid key and 400 for a customer that is not a UUID", async () => {
+      const w = await setup("assign-shape");
+      const id = await payment(w, 1n, false);
+
+      expect((await send(`/v1/payments/${id}/assignment`, "mp_test_nope", { customerId: w.customerId, reason: "x" })).status).toBe(401);
+      expect((await assign(w, id, { customerId: "not-a-uuid", reason: "x" })).status).toBe(400);
+      expect((await db.prisma.payment.findUniqueOrThrow({ where: { id } })).status).toBe("unattributed");
     });
 
     it("lets only one of several concurrent assignments through", async () => {
