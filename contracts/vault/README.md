@@ -1,6 +1,6 @@
 # contracts/vault
 
-Status: **Implemented** (C-03). Unit tests: `src/test.rs`. Property tests and the resource budget are C-08 and C-04.
+Status: **Implemented** (C-03). Unit tests: `src/test.rs`. Resource budget of the built Wasm: `src/budget.rs`. Property tests are C-08.
 
 Soroban `MuxPayVault` (Rust, `soroban-sdk` 30, target `wasm32v1-none`): a custody contract with a controlled exit for funds a SAC credits to a CAP-84 muxed address. It knows no customers and no balances, has no upgrade function and no owner transfer. See the [smart contract architecture](../../docs/architecture/smart-contract-architecture.md) and ADR-0006.
 
@@ -16,6 +16,8 @@ Soroban `MuxPayVault` (Rust, `soroban-sdk` 30, target `wasm32v1-none`): a custod
 cd contracts/vault
 cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 ../../scripts/vault-wasm-hash.sh   # builds the wasm and prints its SHA-256
+cargo test budget -- --ignored --test-threads=1 --nocapture   # resources of every call, on the built wasm
+../../scripts/vault-mutation-check.py   # removes each authorization and destination rule in turn: every test run must fail
 ```
 
 Deploy it on testnet and verify it against the build with `node scripts/deploy-vault.mjs` (C-05; see the [deployment runbook](../../docs/operations/deployment.md)).

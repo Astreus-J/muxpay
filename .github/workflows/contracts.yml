@@ -2,10 +2,10 @@ name: contracts
 
 on:
   pull_request:
-    paths: ["contracts/**", "scripts/vault-wasm-hash.sh", ".github/workflows/contracts.yml"]
+    paths: ["contracts/**", "scripts/vault-wasm-hash.sh", "scripts/vault-mutation-check.py", ".github/workflows/contracts.yml"]
   push:
     branches: [main, develop]
-    paths: ["contracts/**", "scripts/vault-wasm-hash.sh", ".github/workflows/contracts.yml"]
+    paths: ["contracts/**", "scripts/vault-wasm-hash.sh", "scripts/vault-mutation-check.py", ".github/workflows/contracts.yml"]
 
 permissions:
   contents: read
@@ -49,3 +49,9 @@ jobs:
           h="$(scripts/vault-wasm-hash.sh)"
           echo "vault wasm sha256: $h"
           echo "vault wasm sha256: \`$h\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Resource budget of the built Wasm
+        shell: bash
+        run: cargo test budget -- --ignored --test-threads=1 --nocapture | tee budget.log
+      - name: Print the budget
+        run: |
+          { echo "### Vault resource budget"; echo '```'; grep '^budget \|^wasm bytes' budget.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
