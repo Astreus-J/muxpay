@@ -44,6 +44,7 @@ Vitest runs once from the repository root (`vitest.config.mts`). Each app and pa
 | `npm test` | Unit tests: every untagged test. No network, no database |
 | `npm run test:integration` | Tests tagged `integration`. They need `DATABASE_URL`; locally they are skipped without it, CI never skips them |
 | `npm run test:testnet` | Tests tagged `testnet`, which send real transactions. Skipped in every other run, including a plain `npx vitest` |
+| `npm run test:volume` | Tests tagged `volume`: the indexer volume measurement (QA-07), which takes minutes and needs `DATABASE_URL`. Skipped in every other run |
 | `npm run test:coverage` | Unit and integration tests with a coverage report in `coverage/`, no thresholds |
 | `npm test -- --project @muxpay/api` | One project only (the same works for the other scripts) |
 
@@ -61,6 +62,12 @@ Integration tests share a few utilities. One server serves every test file: Post
 | A Stellar RPC node | `FakeStellarRpc` in `apps/api/src/testing/fake-stellar-rpc.ts` | Serves `getHealth`, `getLatestLedger` and `getEvents` with the cursor, id, retention and error behaviour measured in VF-27 to VF-29; `fail()` scripts HTTP errors, JSON-RPC errors, garbage, hangs and dropped connections |
 
 Locally, database and Redis tests skip without `DATABASE_URL` and `REDIS_URL`; in CI a missing variable fails the run instead. The whole integration suite takes under ten seconds on a laptop.
+
+### Volume tests
+
+`apps/api/src/indexer/indexer-volume.volume.test.ts` (QA-07) measures how much the in-process matcher can take: synthetic ledgers from `src/testing/synthetic-load.ts` (deterministic, real XDR, a mix of known customers, unknown mux ids, plain transfers and other wallets) go through the real `PostgresPageSink` and `PaymentMatcher` in pages of the size `INDEXER_PAGE_LIMIT` allows, and `src/testing/indexer-volume.ts` reports events per second, the time the queries took (as Prisma reports it), Node's CPU and the memory it held. Each scenario has a database of its own. `VOLUME_REPORT=<file> npm run test:volume` also writes the numbers as JSON. The report and what it means are in [indexer-volume](../research/indexer-volume.md); the numbers belong to the machine that produced them and are not a promise about another.
+
+`indexer-volume.integration.test.ts` runs the same harness at a size that fits a normal run, in CI too, so that a harness that quietly drops events cannot go unnoticed: every event is stored, every payment booked with its two postings, its webhook event and its delivery, and the books of each vault equal the payments matched.
 
 ### Testnet tests
 

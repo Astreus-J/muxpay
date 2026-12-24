@@ -41,7 +41,7 @@ Every process validates its environment at start with `apps/api/src/common/confi
 | `STELLAR_NETWORK_PASSPHRASE` | no | derived from the network | a value that does not match the network is refused |
 | `INDEXER_START_LEDGER` | no | | positive integer |
 | `INDEXER_POLL_INTERVAL_MS` | no | `2000` | at least 100 |
-| `INDEXER_PAGE_LIMIT` | no | `1000` | 1 to 10,000, the RPC `getEvents` limit (VF-15) |
+| `INDEXER_PAGE_LIMIT` | no | `1000` | 1 to 10,000, the RPC `getEvents` limit (VF-15). Keep the default: a page is one transaction with a 60-second timeout, and a page of 10,000 events is on its edge on the machine measured ([indexer-volume](../research/indexer-volume.md)) |
 | `INDEXER_LAG_DEGRADED_LEDGERS` | no | `20` | lag above this many ledgers makes readiness show the indexer as `degraded` |
 | `INDEXER_STALE_AFTER_SECONDS` | no | `120` | a cursor that has not moved for this long is `degraded`, whatever the last lag was |
 | `METRICS_PORT` | no | unset (no listener) | port of the internal `/internal/metrics` listener, 1 to 65535, different from `PORT` |
