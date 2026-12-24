@@ -1,7 +1,9 @@
 name: testnet
 
 # Manual only: these tests send real transactions to Stellar testnet. They never run on pull requests.
-# Stub until the CAP-84 flow test exists (NFR-07); the tests it will run are tagged `testnet`.
+# It runs the tests tagged `testnet` (QA-03: the CAP-84 flow; the SDK's transfer test). The payer's secret key is a secret and
+# the rest are public values, all of them in the GitHub environment `testnet`, never in the repository (see
+# docs/development/conventions.md#testnet-tests).
 on:
   workflow_dispatch:
 
@@ -16,6 +18,28 @@ jobs:
   testnet:
     name: testnet
     runs-on: ubuntu-latest
+    environment: testnet
+    services:
+      # A throwaway server: the CAP-84 flow test creates and drops its own database on it.
+      postgres:
+        image: postgres:17.12-alpine3.25@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/postgres
+      MUXPAY_TESTNET_PAYER_SECRET: ${{ secrets.MUXPAY_TESTNET_PAYER_SECRET }}
+      MUXPAY_TESTNET_ASSET_CODE: ${{ vars.MUXPAY_TESTNET_ASSET_CODE }}
+      MUXPAY_TESTNET_ASSET_ISSUER: ${{ vars.MUXPAY_TESTNET_ASSET_ISSUER }}
+      MUXPAY_TESTNET_ASSET_SAC_ID: ${{ vars.MUXPAY_TESTNET_ASSET_SAC_ID }}
+      MUXPAY_TESTNET_VAULT_ID: ${{ vars.MUXPAY_TESTNET_VAULT_ID }}
+      MUXPAY_TESTNET_VAULT_WASM_HASH: ${{ vars.MUXPAY_TESTNET_VAULT_WASM_HASH }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -23,5 +47,4 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Testnet accounts and keys will come from GitHub secrets when the first test needs them.
       - run: npm run test:testnet

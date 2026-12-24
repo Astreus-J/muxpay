@@ -30,7 +30,7 @@ Controllers: HTTP only. Services: use cases and transactions. Repositories: only
 | Integration | Vitest + Postgres/Redis containers | **Idempotency** (duplicate, overlap, crash, concurrency), allocation under concurrency, outbox, tenant isolation |
 | Contract | `cargo test` | Auth on every privileged function, sweep destination fixed, init once |
 | SDK | Vitest + mocked fetch; contract tests against local API | Retries, idempotency-key reuse, error mapping, signature verification |
-| Testnet | Vitest tag `@testnet`, manual workflow | CAP-84 flow with real transactions |
+| Testnet | Vitest tag `@testnet`, manual workflow | CAP-84 flow with real transactions (`apps/api/src/testnet/cap84-flow.testnet.test.ts`) |
 | E2E | Scripted demo scenario | Whole stack from clean state |
 
 **Coverage**: reported in CI, not used as a merge gate. What is required instead is that every invariant listed in the architecture docs (idempotency layers, ledger balance, tenant isolation, signature verification) has at least one test that fails when the invariant is broken. Reviewers check this on PRs touching those areas. The mapping from invariant to test is kept in the [invariant checklist](invariant-checklist.md).
@@ -61,6 +61,20 @@ Integration tests share a few utilities. One server serves every test file: Post
 | A Stellar RPC node | `FakeStellarRpc` in `apps/api/src/testing/fake-stellar-rpc.ts` | Serves `getHealth`, `getLatestLedger` and `getEvents` with the cursor, id, retention and error behaviour measured in VF-27 to VF-29; `fail()` scripts HTTP errors, JSON-RPC errors, garbage, hangs and dropped connections |
 
 Locally, database and Redis tests skip without `DATABASE_URL` and `REDIS_URL`; in CI a missing variable fails the run instead. The whole integration suite takes under ten seconds on a laptop.
+
+### Testnet tests
+
+`apps/api/src/testnet/cap84-flow.testnet.test.ts` (QA-03) is the CAP-84 flow with nothing simulated but the database: it registers the demo asset and the vault through the API, makes a customer and a `W...` destination, starts the indexer at the ledger the public RPC is at, sends a real transfer to that `W...` from a funded payer, and waits for the API to show a `confirmed` payment attributed to that customer (with the transaction, the ledger, the sender, the amount, the customer's balance and the vault's split). Each run uses a new database, a new customer and an amount of its own (1 `MUXUSD` and a random number of stroops), and the indexer starts at the node's tip, so earlier runs cannot be mistaken for this one.
+
+| Needs | Where it comes from |
+|---|---|
+| `DATABASE_URL` | A Postgres server it may create a database on (`docker compose up -d postgres`); the workflow starts one |
+| `MUXPAY_TESTNET_ASSET_CODE`, `_ASSET_ISSUER`, `_ASSET_SAC_ID` | The variables of the GitHub environment `testnet`; locally `.env.demo` (written by `scripts/testnet-setup.sh`) |
+| `MUXPAY_TESTNET_VAULT_ID`, `_VAULT_WASM_HASH` | The same environment; locally `.env.vault` (written by `scripts/deploy-vault.mjs`) |
+| `MUXPAY_TESTNET_PAYER_SECRET` | A **secret** of the environment `testnet`: the key of an account that holds the asset and some XLM. Locally the Stellar CLI keystore (the identity of payer 1 in `.env.demo`, or `MUXPAY_TESTNET_PAYER_IDENTITY`) |
+| `MUXPAY_TESTNET_RPC_URL` | Optional; the public testnet RPC by default |
+
+The test fails, naming what is missing, when any of it is absent: a run that cannot send is not a pass. Locally: `DATABASE_URL=... npm run test:testnet -- apps/api/src/testnet`. In GitHub: Actions, `testnet`, Run workflow (it also runs the SDK's transfer test, which needs the same payer secret and some XLM). The secret and the variables are set by the repository owner in Settings, Environments, `testnet`; nothing in the repository holds a key.
 
 ## Secret scanning
 
