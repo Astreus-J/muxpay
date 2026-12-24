@@ -108,10 +108,29 @@ describe("testnetChain", () => {
     expect((failure as Error).message).not.toContain(payer.secret());
   });
 
-  it("refuses a destination that is not a W address, and an amount of zero, as the SDK does", async () => {
+  it("pays the vault's plain C address too, for the beats that send what the vault cannot attribute", async () => {
     const node = new FakeNode();
-    await expect(testnetChain(config, options(node)).pay({ payer: ref, destination: vault, amount: 1n })).rejects.toThrow(/W\.\.\. muxed contract address/);
+    await testnetChain(config, options(node)).pay({ payer: ref, destination: vault, amount: 15_000_000n });
+    await testnetChain(config, options(node)).pay({ payer: ref, destination: W, amount: 15_000_000n });
+    const recipient = (tx: Transaction | FeeBumpTransaction | undefined): string | undefined => {
+      const func = (tx as Transaction).operations[0] as unknown as { func: unknown };
+      // The host function serializes to its plain form: { invoke_contract: { args: [{ address }, { address }, { i128 }] } }.
+      const plain = JSON.parse(JSON.stringify(func.func, (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value))) as {
+        invoke_contract: { args: { address?: string }[] };
+      };
+      return plain.invoke_contract.args[1]?.address;
+    };
+    expect(recipient(node.sent[0])).toBe(vault);
+    expect(recipient(node.sent[1])).toBe(W);
+    expect((node.sent[0] as Transaction).signatures).toHaveLength(1);
+    expect((node.sent[0] as Transaction).networkPassphrase).toBe(Networks.TESTNET);
+  });
+
+  it("refuses what is not an address, and an amount of zero, before anything is sent", async () => {
+    const node = new FakeNode();
+    await expect(testnetChain(config, options(node)).pay({ payer: ref, destination: "not-an-address", amount: 1n })).rejects.toThrow(/valid Stellar address/);
     await expect(testnetChain(config, options(node)).pay({ payer: ref, destination: W, amount: 0n })).rejects.toThrow(/positive integer/);
+    await expect(testnetChain(config, options(node)).pay({ payer: ref, destination: vault, amount: 0n })).rejects.toThrow(/positive integer/);
     expect(node.sent).toEqual([]);
   });
 });

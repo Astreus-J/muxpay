@@ -68,7 +68,7 @@ If the vault asset has `AUTH_REQUIRED`, the script calls `set_authorized` for th
 
 ## Runbook
 
-[`docs/operations/deployment.md`](../operations/deployment.md) holds environment setup and the local webhook receiver ([DM-02](../operations/deployment.md#local-webhook-receiver-dm-02)); the scenario scripts live in `scripts/demo/` (`setup.ts` and `run.ts`, issue DM-01; how to run them is in the runbook's [Running the demo scenario](../operations/deployment.md#running-the-demo-scenario-dm-01)).
+[`docs/operations/deployment.md`](../operations/deployment.md) holds environment setup and the local webhook receiver ([DM-02](../operations/deployment.md#local-webhook-receiver-dm-02)); the scenario scripts live in `scripts/demo/` (`setup.ts` and `run.ts`, issue DM-01; how to run them is in the runbook's [Running the demo scenario](../operations/deployment.md#running-the-demo-scenario-dm-01); the resilience beats of step 12 are `scripts/demo/resilience.ts`, issue DM-03, [described there](../operations/deployment.md#resilience-beats-dm-03)).
 
 ## Running the setup (C-06)
 

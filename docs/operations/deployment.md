@@ -12,7 +12,7 @@ Status: plan; nothing here has been executed. Architecture: [deployment-architec
 | **Stellar CLI** | **not installed**; v30.1.0 exists for Linux x86_64. Installing it downloads a binary and needs the owner's approval |
 | `psql`, `redis-cli` | not installed (use `docker compose exec`) |
 
-## Steps (F-06, C-05, C-06 and DM-01 are done; the webhook beats are DM-02 and DM-03)
+## Steps (F-06, C-05, C-06, DM-01, DM-02 and DM-03 are done)
 
 1. `cp .env.example .env` and fill values (no real secrets are committed).
 2. `docker compose up -d postgres redis`
@@ -21,7 +21,8 @@ Status: plan; nothing here has been executed. Architecture: [deployment-architec
 5. `scripts/testnet-setup.sh`: generates the demo accounts into the Stellar CLI keystore, funds them via Friendbot, issues the demo asset `MUXUSD`, deploys its SAC and writes the public values to `.env.demo`. The vault is the one of step 4, whose `.env.vault` the demo reads.
 6. Start `api` and `indexer` (`npm run start:api -w @muxpay/api`, `npm run start:indexer -w @muxpay/api`) with `STELLAR_NETWORK=testnet` and the vault's hash from step 4 in `MUXPAY_VAULT_WASM_HASHES`; set `INDEXER_START_LEDGER` a few ledgers below the current one so the indexer does not scan old history. For webhooks to the local receiver below, also start `worker` and set `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` in `.env` (development only; refused when `NODE_ENV=production`).
 7. `node scripts/demo/setup.ts`, then `node scripts/demo/run.ts` (see [Running the demo scenario](#running-the-demo-scenario-dm-01)).
-8. Capture evidence (see demo plan).
+8. `node scripts/demo/resilience.ts` with your indexer's stop and start commands (see [Resilience beats](#resilience-beats-dm-03)).
+9. Capture evidence (see demo plan).
 
 ## Deploying a vault (C-05)
 
@@ -76,7 +77,23 @@ node scripts/demo/run.ts     # three testnet payments, then the evidence
 
 `run.ts` pays 25, 40 and 7.5 `MUXUSD` from payer 1, 2 and 3 to the three destinations with the SDK's `buildSacTransfer`, signing with each payer's own key. The key is read from the Stellar CLI keystore for the length of the payment and is not printed or written. It waits until the API has a payment for each transaction (up to 120 s, `--wait-seconds`; if the indexer is not running it says so) and checks that each one is `confirmed`, attributed to the customer who paid, to the destination that was paid, on the demo vault and asset, with the amount that was sent. Any difference ends the run with exit code 1. Then it prints the evidence: for each customer the `W...` address, the payment id, the ledger, the transaction with its testnet explorer link and the balance, and the vault's balance split into attributed and unattributed. A customer who already has a confirmed payment of the demo amount is not paid again, so a second run sends nothing and prints the same records; `--again` sends another round.
 
-What it does not do: the webhook receiver, the tamper switch and the resilience beats (unattributed transfers, restarting the indexer, replay, a second tenant) are DM-02 and DM-03. The payments and balances are read with the SDK's HTTP client until the SDK has its own payments resource (K-04).
+What it does not do: the webhook receiver and the tamper switch (DM-02); the resilience beats are the next command. The payments and balances are read with the SDK's HTTP client until the SDK has its own payments resource (K-04).
+
+### Resilience beats (DM-03)
+
+```bash
+node scripts/demo/resilience.ts \
+  --indexer-stop "docker compose stop indexer" --indexer-start "docker compose start indexer"
+```
+
+Run it after `run.ts`, with `DATABASE_URL` in the environment (the beats count rows and, for the replay, move the stopped indexer's cursor, the only thing it writes). The two commands are yours: they run through `sh -c`, and have to stop and start the indexer you are running (a `kill` of its pid and the `node dist/indexer.js` line work as well as compose). `--only unattributed,restart,replay,isolation` picks beats; `--again` repeats the ones that send payments; `--replay-from-ledger <n>` starts the replay later than the first payment (use it when the first payment is older than the node's retention window, or the stream goes into a gap).
+
+1. **unattributed**: from payer 3, 1.5 `MUXUSD` to the vault's plain `C...` address and 2.5 to a `W...` of the same vault with an id nobody was given (from 4,000,000,000,000 up). Two payments `unattributed`, with no customer and no destination.
+2. **restart**: a payment to `restart-a`, the indexer stopped, a payment to `restart-b` made while it is down (the API has none for it), the indexer started. Exactly two new payments, events and journals and four postings, counted in the database before and after.
+3. **replay**: the indexer stopped, its cursor moved to the end of the ledger before the tenant's first payment, the indexer started and waited for until it is at least as far as it was. Every count and a fingerprint of every payment (id, status, customer, amount) are the same afterwards.
+4. **isolation**: a second tenant (`other-co`, created with the seed command; its key goes to `.env.demo.other`, git-ignored, mode 600, never printed) asks for the first tenant's customer, the customer's balances, a payment and the vault's balances: all 404, while the owner gets 200; its own lists are empty.
+
+The command exits 1 at the first beat whose result differs from what is promised, naming the difference. A beat that sends payments does not send them again when they are recorded, so running it twice sends nothing the second time; the replay and the isolation check run every time.
 
 ## Reset between rehearsals
 
