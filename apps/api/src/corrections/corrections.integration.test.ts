@@ -223,6 +223,7 @@ describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integra
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ resourceType: "payment", resourceId: id });
       expect(rows[0]?.actorKeyId).not.toBeNull();
+      expect(rows[0]?.ip).toMatch(/^(::ffff:)?127\.0\.0\.1$/);
       expect(rows[0]?.details).toMatchObject({ reason: "Duplicate of payment 41", previousStatus: "confirmed", amount: "5" });
     });
 
@@ -341,6 +342,7 @@ describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integra
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ resourceType: "payment", resourceId: id });
       expect(rows[0]?.actorKeyId).not.toBeNull();
+      expect(rows[0]?.ip).toMatch(/^(::ffff:)?127\.0\.0\.1$/);
       expect(rows[0]?.details).toMatchObject({ reason: "Payer confirmed by e-mail", customerId: w.customerId, amount: "5" });
       const journal = await db.prisma.journal.findFirstOrThrow({ where: { tenantId: w.tenantId, kind: "adjustment" } });
       expect((rows[0]?.details as { journalId?: string }).journalId).toBe(journal.id);
@@ -548,6 +550,7 @@ describe.skipIf(!shouldRunDatabaseTests)("manual corrections", { tags: ["integra
 
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ resourceType: "journal", resourceId: body.id });
+      expect(rows[0]?.ip).toMatch(/^(::ffff:)?127\.0\.0\.1$/);
       expect(rows[0]?.details).toMatchObject({
         reason: "Payer used the wrong address; invoice 9",
         amount: "10",
