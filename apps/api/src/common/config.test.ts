@@ -152,6 +152,11 @@ describe("loadConfig", () => {
     expect(load({ STELLAR_NETWORK_PASSPHRASE: NETWORK_PASSPHRASES.mainnet })).toThrow(/STELLAR_NETWORK_PASSPHRASE/);
   });
 
+  it("uses the passphrases of the two networks and the public testnet RPC, spelled out so a swap is seen", () => {
+    expect(NETWORK_PASSPHRASES).toEqual({ testnet: "Test SDF Network ; September 2015", mainnet: "Public Global Stellar Network ; September 2015" });
+    expect(TESTNET_RPC_URL).toBe("https://soroban-testnet.stellar.org");
+  });
+
   it("requires RPC URLs on mainnet, where there is no public default", () => {
     expect(load({ STELLAR_NETWORK: "mainnet" })).toThrow(/STELLAR_RPC_URLS/);
   });

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { SacAsset } from "@muxpay/stellar";
+import { judgeSacInstance, type SacAsset, type SacRefusalReason } from "@muxpay/stellar";
 import type { AppConfig } from "../common/config.js";
 import { AppException, ErrorCode } from "../common/errors.js";
 import { pageArgs, toPage, type Page, type PageQuery } from "../common/pagination.js";
@@ -11,6 +11,14 @@ import type { AssetView, RegisterAssetInput } from "./registry.dto.js";
 import { READ_CONTRACT, type ReadContract } from "./registry.tokens.js";
 
 const NATIVE_CODE = "XLM";
+
+/** What a refusal says. `asset_mismatch` needs a claimed asset, which a registration does not make: the chain says what the asset is. */
+const REFUSALS: Record<SacRefusalReason, (network: string) => string> = {
+  not_found: () => "No contract was found at that address on the network.",
+  not_sac: () => "The contract is not a Stellar Asset Contract. Only SACs are supported.",
+  wrong_network: (network) => `The contract is a Stellar Asset Contract, but its address is not the one its asset has on ${network}.`,
+  asset_mismatch: () => "The contract wraps another asset than the one claimed.",
+};
 
 const present = (row: Asset): AssetView => ({
   id: row.id,
@@ -58,10 +66,10 @@ export class AssetsService {
     const known = await this.find(input);
     if (known !== null) return { item: present(known), created: false };
 
-    const { instance } = await readForRegistration(this.readContract, input.sacContractId, ErrorCode.AssetNotSupported);
-    if (instance === null) throw new AppException(422, ErrorCode.AssetNotSupported, "No contract was found at that address on the network.");
-    if (instance.kind !== "stellar_asset")
-      throw new AppException(422, ErrorCode.AssetNotSupported, "The contract is not a Stellar Asset Contract. Only SACs are supported.");
+    const lookup = await readForRegistration(this.readContract, input.sacContractId, ErrorCode.AssetNotSupported);
+    const verdict = judgeSacInstance(lookup, input.sacContractId, this.config.STELLAR_NETWORK);
+    if (!verdict.ok) throw new AppException(422, ErrorCode.AssetNotSupported, REFUSALS[verdict.reason](this.config.STELLAR_NETWORK));
+    const instance = { asset: verdict.asset, decimals: verdict.decimals };
 
     try {
       const row = await this.prisma.asset.create({

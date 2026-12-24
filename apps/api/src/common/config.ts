@@ -1,16 +1,14 @@
+import { NETWORKS } from "@muxpay/stellar";
 import { z } from "zod";
 
 /** Placeholders shipped in `.env.example`. A value that contains this marker is refused in production. */
 const PLACEHOLDER = "change-me";
 
-/** Network passphrases, as `Networks.TESTNET` and `Networks.PUBLIC` in `@stellar/stellar-sdk`. */
-export const NETWORK_PASSPHRASES = {
-  testnet: "Test SDF Network ; September 2015",
-  mainnet: "Public Global Stellar Network ; September 2015",
-} as const;
+/** Network passphrases, as `Networks.TESTNET` and `Networks.PUBLIC` in `@stellar/stellar-sdk`: the presets of `@muxpay/stellar`. */
+export const NETWORK_PASSPHRASES = { testnet: NETWORKS.testnet.passphrase, mainnet: NETWORKS.mainnet.passphrase } as const;
 
 /** Public testnet RPC, used when STELLAR_RPC_URLS is unset on testnet. Mainnet has no default. */
-export const TESTNET_RPC_URL = "https://soroban-testnet.stellar.org";
+export const TESTNET_RPC_URL = NETWORKS.testnet.defaultRpcUrl ?? "";
 
 /** RPC `getEvents` accepts 1 to 10,000 events per page (VF-15). */
 const MAX_PAGE_LIMIT = 10_000;

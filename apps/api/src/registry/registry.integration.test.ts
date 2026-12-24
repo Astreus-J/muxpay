@@ -5,7 +5,15 @@ import type { AddressInfo } from "node:net";
 import { Writable } from "node:stream";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { ContractInstanceError, readContractInstance, RpcUnavailableError, type ContractInstance, type ContractInstanceLookup } from "@muxpay/stellar";
+import {
+  ContractInstanceError,
+  deriveSacContractId,
+  readContractInstance,
+  RpcUnavailableError,
+  type ContractInstance,
+  type ContractInstanceLookup,
+  type SacAsset,
+} from "@muxpay/stellar";
 import { StrKey } from "@stellar/stellar-sdk";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../app.module.js";
@@ -48,8 +56,9 @@ class FakeChain {
   };
 
   sac(asset: { code: string; issuer: string } | "native" = { code: "USDC", issuer: issuer() }, decimals = 7): string {
-    const id = newContractId();
-    this.contracts.set(id, { kind: "stellar_asset", asset: asset === "native" ? { type: "native" } : { type: "credit", ...asset }, decimals });
+    const wrapped: SacAsset = asset === "native" ? { type: "native" } : { type: "credit", ...asset };
+    const id = deriveSacContractId(wrapped, "testnet"); // a SAC has the one id its asset has on its network
+    this.contracts.set(id, { kind: "stellar_asset", asset: wrapped, decimals });
     return id;
   }
 
@@ -221,6 +230,17 @@ describe.skipIf(!shouldRunDatabaseTests)("POST /v1/assets", { tags: ["integratio
     expect(answers.map((res) => res.status).sort()).toEqual([200, 200, 200, 200, 200, 200, 200, 201]);
     expect(new Set(await Promise.all(answers.map(async (res) => (await json(res))["id"]))).size).toBe(1);
     expect(await db.prisma.asset.count({ where: { sacContractId: id } })).toBe(1);
+  });
+
+  it("refuses a SAC the node reports at an address that is not its asset's address on this network, and writes nothing", async () => {
+    // What a node on another network (a mainnet RPC behind a testnet deployment) would answer: a real SAC, at the id it has there.
+    const asset = { type: "credit", code: "USDC", issuer: issuer() } as const;
+    const foreign = deriveSacContractId(asset, "mainnet");
+    strict.chain.contracts.set(foreign, { kind: "stellar_asset", asset, decimals: 7 });
+    const res = await registerAsset(strict, foreign);
+    expect(res.status).toBe(422);
+    expect(await json(res)).toMatchObject({ code: "asset_not_supported", detail: expect.stringContaining("testnet") as unknown });
+    expect(await db.prisma.asset.count({ where: { sacContractId: foreign } })).toBe(0);
   });
 
   it("refuses a contract that is not a Stellar Asset Contract, and writes nothing", async () => {
