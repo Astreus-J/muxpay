@@ -20,7 +20,7 @@ Internet ↔ API; indexer ↔ Stellar RPC; worker ↔ tenant webhook URL; tenant
 | T-04 | **RPC downtime or hostile RPC** (stale, forged or censored data) | Delayed or wrong ingestion | Endpoint failover; compare `latestLedger` across endpoints in health; use a trusted provider or own node in production; reconciliation as an independent check (`getLedgerEntries` balance) | Failure injection tests; documented provider policy | Planned |
 | T-05 | **Unauthorized API access** (stolen/guessed key) | Data read, destination creation | 256-bit random keys, keyed hash at rest, scopes, revoke, rate limit, last-used tracking, TLS only, key prefix for identification | Auth tests; key rotation test; secret scanning | Planned |
 | T-06 | **Webhook spoofing/replay** (attacker posts fake payment events to tenant) | Tenant releases goods for a fake payment | HMAC-SHA256 with per-endpoint secret; signed timestamp and replay window; tenant told to also verify via API (`GET /v1/payments/{id}`) before fulfilling high-value orders | Signature vector tests shared by SDK and API | Planned |
-| T-07 | **Tenant data leakage** (IDOR, missing tenant filter, cross-tenant joins) | Confidentiality breach | `TenantContext` required by services; tenant-scoped queries; composite FKs including `tenant_id`; 404 not 403 for foreign ids; RLS later | Cross-tenant integration tests for every resource | Planned |
+| T-07 | **Tenant data leakage** (IDOR, missing tenant filter, cross-tenant joins) | Confidentiality breach | `TenantContext` required by services; tenant-scoped queries; composite FKs including `tenant_id`; 404 not 403 for foreign ids; Postgres row-level security under the tenant client (ADR-0016) | Cross-tenant integration tests for every resource | Planned |
 | T-08 | **Incorrect ledger calculations** (rounding, overflow, unbalanced journals, mutated history) | Wrong balances | `NUMERIC(39,0)` + `bigint`, no floats; `SUM=0` deferred constraint; append-only triggers; reconciliation job | Ledger invariants tests; fuzz amounts up to `i128::MAX` | Planned |
 | T-09 | **Vault squatting** (tenant B registers tenant A's vault first and reads A's payments) | Information disclosure (chain data is public, attribution is not) | MVP: unique `(network, contract_id)`; known-wasm allow-list. Post-MVP: proof of ownership by owner signature challenge | Registration tests; ownership proof (Phase 2) | Partially planned; accepted for MVP |
 | T-10 | **Compromised signing keys** (tenant owner or operator key) | Vault drained | MuxPay holds none (ADR-0013). Guidance: owner key in cold storage/multisig; operator limited to sweeping to fixed treasury; rotate via `set_operator`. Vault design limits operator blast radius | Contract tests for operator constraints; docs | Planned |
@@ -34,7 +34,7 @@ Internet ↔ API; indexer ↔ Stellar RPC; worker ↔ tenant webhook URL; tenant
 
 ## Residual risk accepted for the hackathon
 
-No external audit; no RLS; testnet only; public RPC; secrets in env files; single Postgres. These must be closed before any mainnet use (see roadmap Phase 2).
+No external audit; row-level security protects the tenant client only (code that runs as the system role is not filtered); testnet only; public RPC; secrets in env files; single Postgres. These must be closed before any mainnet use (see roadmap Phase 2).
 
 ## Review cadence
 
