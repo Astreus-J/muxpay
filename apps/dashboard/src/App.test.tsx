@@ -118,4 +118,66 @@ describe("dashboard scaffold", () => {
     expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
     expect(localStorage.length).toBe(0);
   });
+
+  it("keeps the key field from being remembered by the browser", () => {
+    stubFetch();
+    renderApp();
+
+    expect(screen.getByLabelText("Read-only API key").getAttribute("autocomplete")).toBe("off");
+  });
+
+  it("trims the pasted key before it is sent", async () => {
+    const fetchMock = stubFetch();
+    renderApp();
+
+    fireEvent.change(screen.getByLabelText("Read-only API key"), { target: { value: `  ${KEY}\n` } });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await screen.findByRole("heading", { level: 1, name: "Overview" });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.headers).toMatchObject({ Authorization: `Bearer ${KEY}` });
+  });
+
+  it("asks for a key and calls nothing when the field holds only blanks", async () => {
+    const fetchMock = stubFetch();
+    renderApp();
+
+    fireEvent.change(screen.getByLabelText("Read-only API key"), { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Paste a read-scoped API key to continue.");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
+  });
+
+  it("clears the old error on a new attempt, sends one request at a time and enables the button again after a failure", async () => {
+    let finishSecond: (response: Response) => void = () => undefined;
+    const fetchMock = vi
+      .fn<() => Promise<Response>>()
+      .mockResolvedValueOnce(jsonResponse({ type: "about:blank", title: "Unauthorized", status: 401, code: "unauthorized", requestId: "req_1" }, 401))
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            finishSecond = resolve;
+          }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    renderApp();
+
+    fireEvent.change(screen.getByLabelText("Read-only API key"), { target: { value: KEY } });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await screen.findByRole("alert");
+    const retry = screen.getByRole("button", { name: "Connect" });
+    expect((retry as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(retry);
+    const pending = await screen.findByRole("button", { name: "Connecting..." });
+    expect((pending as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.submit(screen.getByLabelText("Read-only API key").closest("form") as HTMLFormElement);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    finishSecond(jsonResponse({ data: [], nextCursor: null }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeTruthy();
+  });
 });

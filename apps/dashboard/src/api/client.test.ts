@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AuthenticationError, PermissionError } from "@muxpay/sdk";
+import { AuthenticationError, MuxPayApiError, MuxPayConnectionError, MuxPayError, PermissionError, RateLimitError } from "@muxpay/sdk";
 import { createDashboardApi } from "./client.js";
 import { dashboardErrorMessage } from "./errors.js";
 
@@ -86,5 +86,39 @@ describe("DashboardApi", () => {
   it("maps permission failures and missing input without exposing details", () => {
     expect(dashboardErrorMessage(new PermissionError({ status: 403 }))).toBe("This key is not allowed to read the dashboard data. Use a read-scoped key.");
     expect(dashboardErrorMessage(new Error(`secret ${KEY}`))).toBe("Something went wrong while connecting. Try again.");
+  });
+  it("lists customers with the page options as query parameters, and with none when there are none", async () => {
+    const fetch = vi.fn((input: string, init: RequestInit): Promise<Response> => {
+      void input;
+      void init;
+      return Promise.resolve(jsonResponse({ data: [], nextCursor: null }));
+    });
+    const api = createDashboardApi({ apiKey: KEY, baseUrl: BASE, fetch });
+
+    await api.listCustomers({ limit: 5, cursor: "next-cursor" });
+    await api.listCustomers();
+
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE}/v1/customers?limit=5&cursor=next-cursor`);
+    expect(fetch.mock.calls[1]?.[0]).toBe(`${BASE}/v1/customers`);
+    expect((fetch.mock.calls[0]?.[1] as RequestInit).method).toBe("GET");
+  });
+
+  it.each([
+    ["a rate limit", new RateLimitError({ status: 429 }), "The API is rate limiting requests. Wait a moment and try again."],
+    ["a timeout", new MuxPayConnectionError("timed out", { timedOut: true }), "The API did not answer in time. Check that it is running and try again."],
+    ["an unreachable API", new MuxPayConnectionError("refused"), "Could not reach the API. Check that it is running and try again."],
+    [
+      "an API problem with a detail",
+      new MuxPayApiError({
+        status: 500,
+        problem: { type: "about:blank", title: "Server error", status: 500, code: "internal_error", detail: "The vault is busy.", requestId: "req_1" },
+      }),
+      "The vault is busy.",
+    ],
+    ["an API answer with no problem body", new MuxPayApiError({ status: 502 }), "The API answered with status 502."],
+    ["a plain SDK error", new MuxPayError("Paste a read-scoped API key to continue."), "Paste a read-scoped API key to continue."],
+  ])("explains %s without the key", (_name, error, expected) => {
+    expect(dashboardErrorMessage(error)).toBe(expected);
+    expect(dashboardErrorMessage(error)).not.toContain(KEY);
   });
 });
