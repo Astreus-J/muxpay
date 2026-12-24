@@ -12,6 +12,8 @@ const reason = z
 
 export const reversePaymentSchema = z.object({ reason });
 
+export const assignPaymentSchema = z.object({ customerId: z.uuid(), reason });
+
 export const createAdjustmentSchema = z.object({
   vaultId: z.uuid(),
   assetId: z.uuid(),
@@ -35,10 +37,12 @@ export const adjustmentSchema = createAdjustmentSchema.extend({
 export const paymentIdParamsSchema = z.object({ id: z.uuid() });
 
 export type ReversePaymentInput = z.infer<typeof reversePaymentSchema>;
+export type AssignPaymentInput = z.infer<typeof assignPaymentSchema>;
 export type CreateAdjustmentInput = z.infer<typeof createAdjustmentSchema>;
 export type AdjustmentView = z.infer<typeof adjustmentSchema>;
 
 export class ReversePaymentDto extends createZodDto(reversePaymentSchema) {}
+export class AssignPaymentDto extends createZodDto(assignPaymentSchema) {}
 export class CreateAdjustmentDto extends createZodDto(createAdjustmentSchema) {}
 export class AdjustmentDto extends createZodDto(adjustmentSchema) {}
 export class ReversalParams extends createZodDto(paymentIdParamsSchema) {}

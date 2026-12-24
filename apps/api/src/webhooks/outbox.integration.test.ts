@@ -368,7 +368,7 @@ describe.skipIf(!shouldRunDatabaseTests)("the webhook outbox", { tags: ["integra
       const w = await world();
       await endpoint(w.a.tenantId, ["payment.confirmed"]);
       const good = await booked(w, w.a, "confirmed");
-      const bad: PaymentToAnnounce = { ...(await booked(w, w.a, "confirmed")), destinationId: null }; // a confirmed payment must name its destination
+      const bad: PaymentToAnnounce = { ...(await booked(w, w.a, "confirmed")), customerId: null }; // a confirmed payment must name its customer
 
       await expect(enqueue([good, bad])).rejects.toThrow(/cannot be announced/);
 

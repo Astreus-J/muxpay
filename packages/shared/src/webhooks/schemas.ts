@@ -65,7 +65,8 @@ export const PaymentConfirmedDataSchema = z.object({
   id: uuidSchema,
   status: z.literal("confirmed"),
   customerId: uuidSchema,
-  destinationId: uuidSchema,
+  /** Null for a payment that was unattributed and then assigned to a customer by hand (P-07): nobody paid to one of the customer's addresses. */
+  destinationId: uuidSchema.nullable(),
   ...paymentDetails,
 });
 

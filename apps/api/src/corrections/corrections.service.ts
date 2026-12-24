@@ -11,7 +11,7 @@ import { presentPayment } from "../payments/payments.service.js";
 import type { PaymentView } from "../payments/payment.dto.js";
 import { assertTransition, InvalidPaymentTransitionError } from "../payments/payment-status.js";
 import { enqueuePaymentEvents } from "../webhooks/outbox.js";
-import type { AdjustmentView, CreateAdjustmentInput, ReversePaymentInput } from "./correction.dto.js";
+import type { AdjustmentView, AssignPaymentInput, CreateAdjustmentInput, ReversePaymentInput } from "./correction.dto.js";
 
 const notFound = (what: string): AppException => new AppException(404, ErrorCode.NotFound, `${what} not found.`);
 
@@ -54,7 +54,7 @@ export class CorrectionsService {
           amount,
           customerId: payment.customerId,
         });
-        await enqueuePaymentEvents(tx, [announcementOf(updated, amount)]);
+        await enqueuePaymentEvents(tx, [announcementOf(updated, amount, "reversed")]);
         await recordAudit(tx, {
           tenantId: ctx.tenantId,
           actorKeyId: ctx.keyId,
@@ -75,6 +75,54 @@ export class CorrectionsService {
       return presentPayment(row);
     } catch (err) {
       if (err instanceof InvalidPaymentTransitionError) throw new AppException(409, ErrorCode.Conflict, "The payment is already reversed.");
+      if (err instanceof InsufficientBalanceError) throw insufficient(err);
+      throw err;
+    }
+  }
+
+  /**
+   * Gives an unattributed payment to a customer (P-07): the payment becomes `confirmed` with that customer, an `adjustment`
+   * journal moves the amount from the vault's unattributed pool to the customer, a `payment.confirmed` event is queued (the
+   * payment was never announced as confirmed) and the action is audited, all in one transaction. The payment row is locked
+   * first, so two assignments, or an assignment and a reversal, run one after the other and the second finds the payment
+   * no longer unattributed (409). The pool is checked like for any adjustment, so assigning never overdraws it.
+   *
+   * The payment keeps no destination: nobody paid to one of the customer's addresses, which is why it was unattributed.
+   */
+  async assign(ctx: TenantContext, paymentId: string, input: AssignPaymentInput, ip: string | null): Promise<PaymentView> {
+    const tenantDb = this.db.forTenant(ctx);
+    if ((await tenantDb.payment.findUnique({ where: { id: paymentId }, select: { id: true } })) === null) throw notFound("Payment");
+    if ((await tenantDb.customer.findUnique({ where: { id: input.customerId }, select: { id: true } })) === null) throw notFound("Customer");
+    try {
+      const row = await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM payments WHERE id = ${paymentId}::uuid AND tenant_id = ${ctx.tenantId}::uuid FOR UPDATE`;
+        const payment = await tx.payment.findFirstOrThrow({ where: { id: paymentId, tenantId: ctx.tenantId } });
+        assertTransition(payment.status, "confirmed");
+        const amount = toAmount(payment.amount);
+        const updated = await tx.payment.update({ where: { id: payment.id }, data: { status: "confirmed", customerId: input.customerId } });
+        const journalId = await postAdjustment(tx, {
+          tenantId: ctx.tenantId,
+          vaultId: payment.vaultId,
+          assetId: payment.assetId,
+          customerId: input.customerId,
+          amount,
+          direction: "credit_customer",
+        });
+        await enqueuePaymentEvents(tx, [announcementOf(updated, amount, "confirmed")]);
+        await recordAudit(tx, {
+          tenantId: ctx.tenantId,
+          actorKeyId: ctx.keyId,
+          action: "payment.assigned",
+          resourceType: "payment",
+          resourceId: paymentId,
+          ip,
+          details: { reason: input.reason, customerId: input.customerId, amount: amount.toString(), assetId: payment.assetId, journalId },
+        });
+        return updated;
+      });
+      return presentPayment(row);
+    } catch (err) {
+      if (err instanceof InvalidPaymentTransitionError) throw new AppException(409, ErrorCode.Conflict, "Only an unattributed payment can be assigned.");
       if (err instanceof InsufficientBalanceError) throw insufficient(err);
       throw err;
     }
@@ -126,12 +174,12 @@ export class CorrectionsService {
   }
 }
 
-/** What the outbox needs of a payment that was just reversed: the row as it is now, with its amount as a bigint. */
-function announcementOf(row: Payment, amount: bigint) {
+/** What the outbox needs of a payment whose status was just changed: the row as it is now, with its amount as a bigint. */
+function announcementOf(row: Payment, amount: bigint, status: "confirmed" | "reversed") {
   return {
     paymentId: row.id,
     tenantId: row.tenantId,
-    status: "reversed" as const,
+    status,
     customerId: row.customerId,
     destinationId: row.destinationId,
     vaultId: row.vaultId,

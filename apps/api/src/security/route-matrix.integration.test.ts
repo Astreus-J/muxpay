@@ -29,6 +29,7 @@ const ADMIN = new Set([
   "POST /v1/vaults",
   "POST /v1/vaults/{id}/assets",
   "POST /v1/adjustments",
+  "POST /v1/payments/{id}/assignment",
   "POST /v1/payments/{id}/reversal",
   "POST /v1/webhook-endpoints",
   "GET /v1/webhook-endpoints",
@@ -154,6 +155,11 @@ const ATTACKS: Attack[] = [
   { operation: "GET /v1/customers/{id}/balances", request: (a) => ({ path: `/v1/customers/${a.customerId}/balances` }), answer: 404 },
   { operation: "GET /v1/destinations/{id}", request: (a) => ({ path: `/v1/destinations/${a.destinationId}` }), answer: 404 },
   { operation: "GET /v1/payments/{id}", request: (a) => ({ path: `/v1/payments/${a.paymentId}` }), answer: 404 },
+  {
+    operation: "POST /v1/payments/{id}/assignment",
+    request: (a, b) => ({ path: `/v1/payments/${a.paymentId}/assignment`, body: { customerId: b.customerId, reason: "attack" } }),
+    answer: 404,
+  },
   { operation: "POST /v1/payments/{id}/reversal", request: (a) => ({ path: `/v1/payments/${a.paymentId}/reversal`, body: { reason: "attack" } }), answer: 404 },
   { operation: "GET /v1/vaults/{id}", request: (a) => ({ path: `/v1/vaults/${a.vaultId}` }), answer: 404 },
   { operation: "GET /v1/vaults/{id}/balances", request: (a) => ({ path: `/v1/vaults/${a.vaultId}/balances` }), answer: 404 },
@@ -174,6 +180,11 @@ const ATTACKS: Attack[] = [
   {
     operation: "POST /v1/destinations",
     request: (a, b) => ({ path: "/v1/destinations", body: { customerId: b.customerId, vaultId: a.vaultId } }),
+    answer: 404,
+  },
+  {
+    operation: "POST /v1/payments/{id}/assignment",
+    request: (a, b) => ({ path: `/v1/payments/${b.paymentId}/assignment`, body: { customerId: a.customerId, reason: "attack" } }),
     answer: 404,
   },
   {
