@@ -240,6 +240,17 @@ describe.skipIf(!shouldRunDatabaseTests)("row-level security", { tags: ["integra
     });
   });
 
+  it("lets the tenant role change only the queue columns of a delivery, so a manual redelivery works and nothing else about the delivery can be rewritten", async () => {
+    const { rows } = await db.pool.query<{ column_name: string; can_update: boolean }>(`
+      SELECT column_name, has_column_privilege('muxpay_tenant', 'public.webhook_deliveries', column_name, 'UPDATE') AS can_update
+      FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'webhook_deliveries'
+      ORDER BY column_name`);
+    const updatable = rows.filter((row) => row.can_update).map((row) => row.column_name);
+    expect(updatable).toEqual(["delivered_at", "next_attempt_at", "status"]);
+    expect(rows.length).toBeGreaterThan(updatable.length);
+  });
+
   it("creates a vault's mux counter with its owner's rights and a fixed search path, so a tenant cannot put its own objects in front", async () => {
     const { rows } = await db.pool.query<{ prosecdef: boolean; proconfig: string[] | null }>(
       "SELECT prosecdef, proconfig FROM pg_proc WHERE proname = 'create_vault_mux_counter'",

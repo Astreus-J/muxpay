@@ -62,6 +62,9 @@ CREATE POLICY tenant_isolation ON "vault_assets" FOR SELECT TO muxpay_tenant USI
 GRANT USAGE ON SCHEMA public TO muxpay_tenant;
 GRANT SELECT ON "assets", "vault_assets", "accounts", "journals", "payments", "postings", "vault_movements", "webhook_events", "webhook_deliveries", "webhook_attempts" TO muxpay_tenant;
 GRANT SELECT, INSERT, UPDATE ON "vaults", "destinations", "webhook_endpoints", "api_keys" TO muxpay_tenant;
+-- A manual redelivery (W-07) puts a delivery back in the queue: only the columns it changes, so a tenant cannot rewrite who a delivery
+-- goes to or what it has already recorded.
+GRANT UPDATE ("status", "next_attempt_at", "delivered_at") ON "webhook_deliveries" TO muxpay_tenant;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "customers" TO muxpay_tenant;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "idempotency_keys" TO muxpay_tenant;
 GRANT SELECT, INSERT ON "audit_log" TO muxpay_tenant;
