@@ -5,7 +5,7 @@ import { coverage, testTags } from "./packages/config/src/vitest-preset.ts";
 // tags and coverage are defined once, here, so run tests from the root (see docs/development/conventions.md).
 export default defineConfig(({ mode }) => ({
   test: {
-    projects: ["apps/*/vitest.config.ts", "packages/*/vitest.config.ts"],
+    projects: ["apps/*/vitest.config.ts", "packages/*/vitest.config.ts", "scripts/demo/vitest.config.ts"],
     tags: testTags(mode),
     coverage,
   },

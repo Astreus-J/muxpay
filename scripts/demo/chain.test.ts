@@ -1,0 +1,117 @@
+import { Account, Keypair, Networks, TransactionBuilder, encodeMuxedContractAddress, StrKey } from "@stellar/stellar-sdk";
+import type { FeeBumpTransaction, Transaction } from "@stellar/stellar-sdk";
+import { describe, expect, it } from "vitest";
+import { testnetChain } from "./chain.ts";
+import type { DemoNode } from "./chain.ts";
+import { DemoError } from "./config.ts";
+import type { DemoConfig } from "./config.ts";
+
+const payer = Keypair.random();
+const issuer = Keypair.random();
+const vault = StrKey.encodeContract(Buffer.alloc(32, 7));
+const W = encodeMuxedContractAddress(vault, "1001");
+const config: DemoConfig = {
+  rpcUrl: "https://rpc.invalid",
+  assetCode: "MUXUSD",
+  assetIssuer: issuer.publicKey(),
+  assetSacId: "CSAC",
+  vaultContractId: vault,
+  payers: [
+    { address: payer.publicKey(), identity: "payer-1" },
+    { address: payer.publicKey(), identity: "payer-2" },
+    { address: payer.publicKey(), identity: "payer-3" },
+  ],
+};
+const ref = { address: payer.publicKey(), identity: "payer-1" };
+
+class FakeNode implements DemoNode {
+  readonly sent: (Transaction | FeeBumpTransaction)[] = [];
+  readonly polls: string[] = [];
+  private readonly script: { send?: "PENDING" | "ERROR" | "TRY_AGAIN_LATER"; results?: ("NOT_FOUND" | "SUCCESS" | "FAILED")[] };
+
+  constructor(script: { send?: "PENDING" | "ERROR" | "TRY_AGAIN_LATER"; results?: ("NOT_FOUND" | "SUCCESS" | "FAILED")[] } = {}) {
+    this.script = script;
+  }
+
+  getAccount(address: string) {
+    return Promise.resolve(new Account(address, "100"));
+  }
+
+  sendTransaction(transaction: Transaction | FeeBumpTransaction) {
+    this.sent.push(transaction);
+    return Promise.resolve({ status: this.script.send ?? "PENDING", hash: "ab".repeat(32) } as Awaited<ReturnType<DemoNode["sendTransaction"]>>);
+  }
+
+  getTransaction(hash: string) {
+    this.polls.push(hash);
+    const status = this.script.results?.[this.polls.length - 1] ?? "SUCCESS";
+    return Promise.resolve({ status, ledger: 6_500_123 } as unknown as Awaited<ReturnType<DemoNode["getTransaction"]>>);
+  }
+}
+
+const options = (node: FakeNode, secretFor = (): string => payer.secret()) => ({ node, secretFor, sleep: () => Promise.resolve() });
+
+describe("testnetChain", () => {
+  it("builds the payment with the SDK, signs it with the payer's own key and answers with the hash and the ledger", async () => {
+    const node = new FakeNode();
+    const result = await testnetChain(config, options(node)).pay({ payer: ref, destination: W, amount: 250_000_000n });
+
+    expect(result).toEqual({ txHash: "ab".repeat(32), ledger: 6_500_123 });
+    const tx = node.sent[0] as Transaction;
+    expect(tx.source).toBe(payer.publicKey());
+    expect(tx.operations).toHaveLength(1);
+    expect(tx.operations[0]?.type).toBe("invokeHostFunction");
+    expect(tx.networkPassphrase).toBe(Networks.TESTNET);
+    expect(tx.signatures).toHaveLength(1);
+    expect(payer.verify(Buffer.from(tx.hash()), Buffer.from(tx.signatures[0]?.signature.toXDR("raw").subarray(4) ?? []))).toBe(true);
+    expect(TransactionBuilder.fromXDR(tx.toXDR(), Networks.TESTNET).toXDR()).toBe(tx.toXDR());
+  });
+
+  it("waits while the node does not know the transaction yet", async () => {
+    const node = new FakeNode({ results: ["NOT_FOUND", "NOT_FOUND", "SUCCESS"] });
+    await testnetChain(config, options(node)).pay({ payer: ref, destination: W, amount: 1n });
+    expect(node.polls).toHaveLength(3);
+  });
+
+  it("says so when the network rejects the transaction, and when it is never in a ledger", async () => {
+    await expect(testnetChain(config, options(new FakeNode({ results: ["FAILED"] }))).pay({ payer: ref, destination: W, amount: 1n })).rejects.toThrow(
+      /failed on the network/,
+    );
+    await expect(testnetChain(config, options(new FakeNode({ send: "ERROR" }))).pay({ payer: ref, destination: W, amount: 1n })).rejects.toThrow(
+      /did not accept the payment from payer-1: ERROR/,
+    );
+    const never = new FakeNode({ results: Array.from({ length: 5 }, () => "NOT_FOUND" as const) });
+    await expect(testnetChain(config, { ...options(never), attempts: 5 }).pay({ payer: ref, destination: W, amount: 1n })).rejects.toThrow(
+      /not in a ledger after 5 s/,
+    );
+    expect(never.polls).toHaveLength(5);
+  });
+
+  it("refuses a key that is not the account .env.demo lists for the payer, before anything is sent", async () => {
+    const node = new FakeNode();
+    const other = Keypair.random();
+    await expect(
+      testnetChain(
+        config,
+        options(node, () => other.secret()),
+      ).pay({ payer: ref, destination: W, amount: 1n }),
+    ).rejects.toThrow(/key of payer-1 is not the account/);
+    expect(node.sent).toEqual([]);
+  });
+
+  it("never puts the secret key in an error", async () => {
+    const node = new FakeNode({ send: "ERROR" });
+    const failure = await testnetChain(config, options(node))
+      .pay({ payer: ref, destination: W, amount: 1n })
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(DemoError);
+    expect((failure as Error).message).not.toContain(payer.secret());
+  });
+
+  it("refuses a destination that is not a W address, and an amount of zero, as the SDK does", async () => {
+    const node = new FakeNode();
+    await expect(testnetChain(config, options(node)).pay({ payer: ref, destination: vault, amount: 1n })).rejects.toThrow(/W\.\.\. muxed contract address/);
+    await expect(testnetChain(config, options(node)).pay({ payer: ref, destination: W, amount: 0n })).rejects.toThrow(/positive integer/);
+    expect(node.sent).toEqual([]);
+  });
+});
