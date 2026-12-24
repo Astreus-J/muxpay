@@ -14,7 +14,7 @@ Status labels: **Planned** (designed, not built), **Validated** (confirmed by ex
 
 | Area | Documents |
 |---|---|
-| Research | [ecosystem-analysis](research/ecosystem-analysis.md), [technical-validation](research/technical-validation.md) |
+| Research | [ecosystem-analysis](research/ecosystem-analysis.md), [technical-validation](research/technical-validation.md), [classic-deposits](research/classic-deposits.md) |
 | Product | [vision](product/vision.md), [problem-statement](product/problem-statement.md), [product-requirements](product/product-requirements.md), [user-personas](product/user-personas.md), [user-journeys](product/user-journeys.md), [use-cases](product/use-cases.md), [mvp-scope](product/mvp-scope.md), [roadmap](product/roadmap.md), [competitive-positioning](product/competitive-positioning.md) |
 | Architecture | [overview](architecture/overview.md), [system-design](architecture/system-design.md), [backend](architecture/backend-architecture.md), [smart-contract](architecture/smart-contract-architecture.md), [indexer](architecture/indexer-architecture.md), [database](architecture/database-design.md), [sdk](architecture/sdk-architecture.md), [security](architecture/security-architecture.md), [integration](architecture/integration-architecture.md), [deployment](architecture/deployment-architecture.md), [ADRs](architecture/decisions/README.md) |
 | Security | [threat-model](security/threat-model.md), [key-management](security/key-management.md), [api-security](security/api-security.md), [webhook-security](security/webhook-security.md), [audit 2026-12-18](security/audit-2026-12-18.md) |
