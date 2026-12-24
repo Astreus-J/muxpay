@@ -12,6 +12,10 @@ export {
   SacFilterError,
 } from "./sac-filters.js";
 export type { SacFilterErrorReason } from "./sac-filters.js";
+export { isStellarNetwork, NETWORKS, networkOfPassphrase } from "./network.js";
+export type { NetworkPreset, StellarNetwork } from "./network.js";
+export { checkSacContract, deriveSacContractId, judgeSacInstance, SacAssetError } from "./sac-asset.js";
+export type { SacRefusalReason, SacVerdict } from "./sac-asset.js";
 export { contractInstanceKey, ContractInstanceError, parseContractInstance, readContractInstance } from "./contract-instance.js";
 export type { ContractInstance, ContractInstanceErrorReason, ContractInstanceLookup, LedgerEntryReader, SacAsset } from "./contract-instance.js";
 export { parseTokenBalance, readTokenBalance, TokenBalanceError, tokenBalanceKey } from "./token-balance.js";

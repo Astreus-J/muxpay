@@ -1,8 +1,33 @@
 # @muxpay/stellar
 
-Status: **Partly implemented**. Implemented: RPC client (S-01), `W...` address codec (S-02), SAC event parser (S-03). Planned: network and asset helpers (S-04), vault verification (S-05).
+Status: **Partly implemented**. Implemented: RPC client (S-01), `W...` address codec (S-02), SAC event parser (S-03), network presets and SAC asset helpers (S-04), vault verification (S-05).
 
 Stellar integration with no framework dependencies. Real captured events and test vectors live in `fixtures/`.
+
+## Networks and SAC assets (S-04)
+
+`NETWORKS` has the two presets (`testnet`, `mainnet`): the passphrase and a default RPC (testnet only; a mainnet deployment picks its provider). The API's configuration takes both from here.
+
+A Stellar Asset Contract's id is a function of the network and the asset, and its own storage says which asset it wraps. The helpers check both:
+
+```ts
+import { checkSacContract, deriveSacContractId, judgeSacInstance } from "@muxpay/stellar";
+
+deriveSacContractId({ type: "credit", code: "MUXUSD", issuer }, "testnet"); // "CBOA6VGD..."; { type: "native" } is the XLM SAC
+
+const verdict = await checkSacContract(rpc, contractId, "testnet", claimedAsset /* optional */);
+// { ok: true, asset, decimals, latestLedger }
+// { ok: false, reason: "not_found" | "not_sac" | "asset_mismatch" | "wrong_network", latestLedger }
+```
+
+| `reason` | Meaning |
+|---|---|
+| `not_found` | no live instance: never deployed, or the entry expired |
+| `not_sac` | a Wasm contract (a vault, a token that is not a SAC) or an executable this code does not know |
+| `asset_mismatch` | a SAC, but of another asset than the one claimed |
+| `wrong_network` | a SAC whose id is not its asset's id on this network, which is what a node on another network answers |
+
+`judgeSacInstance` is the same decision on a lookup already made (the API reads through its own injected reader). A node failure is the RPC client's error, never a verdict. An invalid asset code or issuer is a `SacAssetError`. The derivation is checked against the ids the testnet gave to real assets (`fixtures/`) and the published ids of the native asset on both networks; `src/sac-asset.testnet.test.ts` (tag `testnet`, read-only) repeats it against the public RPC.
 
 ## RPC client (S-01)
 
