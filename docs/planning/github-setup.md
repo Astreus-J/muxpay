@@ -72,7 +72,7 @@ Every check runs the same command a developer runs locally, so a red check repro
 | `audit` | `ci.yml` | same | **no**: findings are reported in the job summary, never a gate | `npm audit` |
 | `vault (fmt, clippy, test, wasm)` | `contracts.yml` | PRs touching `contracts/**` | **no**: a path-filtered check never reports on other PRs, and a required check that never reports blocks the merge | `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` in `contracts/vault` |
 | `pr-title` | `pr-title.yml` | PR opened, edited, reopened or updated | yes | `PR_TITLE="…" node packages/config/pr-title.mjs` (see [pull request titles](../development/conventions.md#pull-request-titles)) |
-| `testnet` | `testnet.yml` | manual dispatch only | no | `npm run test:testnet` |
+| `testnet` | `testnet.yml` | manual dispatch only | no | `npm run test:testnet`, in the GitHub environment `testnet` (secret `MUXPAY_TESTNET_PAYER_SECRET`, variables listed in [conventions](../development/conventions.md#testnet-tests)) |
 
 Dependabot (`.github/dependabot.yml`, F-10) is configuration, not a workflow: its pull requests go through the same required checks, and `packages/config/test/dependabot.test.mjs` (run by `npm run test -w @muxpay/config`) checks the file's structure, because GitHub reports a bad file only in the Dependabot tab after the merge.
 

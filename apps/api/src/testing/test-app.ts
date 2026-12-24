@@ -7,6 +7,7 @@ import { vi } from "vitest";
 import { AppModule } from "../app.module.js";
 import { createTenantKey, type SeededKey } from "../auth/seed.js";
 import { configureApp } from "../bootstrap.js";
+import type { AppConfig } from "../common/config.js";
 import { createLogger } from "../common/logging.js";
 import { testConfig } from "../common/test-config.js";
 import { APP_CONFIG, LOGGER, PG_POOL, REDIS_CLIENT } from "../common/tokens.js";
@@ -37,9 +38,13 @@ export interface TestApp {
 }
 
 /** The real HTTP application (AppModule and `configureApp`) on a test database, listening on a free port. */
-export async function createTestApp(databaseUrl: string, prisma: PrismaClient, options: { rateLimitStore?: RateLimitStore } = {}): Promise<TestApp> {
+export async function createTestApp(
+  databaseUrl: string,
+  prisma: PrismaClient,
+  options: { rateLimitStore?: RateLimitStore; config?: Partial<AppConfig> } = {},
+): Promise<TestApp> {
   const rateLimitBuckets: string[] = [];
-  const config = testConfig({ PORT: 0, LOG_LEVEL: "silent", DATABASE_URL: databaseUrl, API_KEY_PEPPER: PEPPER });
+  const config = testConfig({ PORT: 0, LOG_LEVEL: "silent", DATABASE_URL: databaseUrl, API_KEY_PEPPER: PEPPER, ...options.config });
   const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(APP_CONFIG)
     .useValue(config)
