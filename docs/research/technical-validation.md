@@ -78,7 +78,7 @@ Verification method: primary sources read on 2026-12-17 (stellar-protocol, stell
 |---|---|---|
 | H-01 | Ordinary wallets (Freighter, Lobstr, etc.) cannot yet send to a `W…` address. Likely, because it requires `InvokeHostFunction` UX. | E-04: survey; the demo does not depend on it (payer is a script). **Deferred** (section 10). |
 | H-02 | **Supported (VF-31).** Reading and matching every `transfer` event of one large asset in process is cheap: USDC on mainnet is about 15,000 events per hour, and only registered SAC contract ids are requested (5 filters × 5 ids per call). Not yet tested end to end with the matcher. | E-05 done; matcher volume test is QA-07. |
-| H-03 | A tenant vault holding assets of several issuers needs `set_authorized` only for `AUTH_REQUIRED` assets. | E-02. **Deferred** (section 10); the demo asset has no `AUTH_REQUIRED` flag. |
+| H-03 | A tenant vault holding assets of several issuers needs `set_authorized` only for `AUTH_REQUIRED` assets. | **Confirmed by E-02** (section 11): a vault that has no balance of an `AUTH_REQUIRED` asset is refused with error `#11` until the issuer calls `set_authorized`; assets without the flag need nothing. |
 | H-04 | Classic payments to a `G…`/`M…` account emit the same `transfer` event shape (CAP-67), so the same indexer can later serve `M…` deposits. | E-06 (post-MVP). |
 | H-05 | **Confirmed with conditions (VF-32 to VF-39).** NestJS 12 + Prisma 7 + `nestjs-zod` 5 + BullMQ 6 work together on Node 24 once the app is ESM, two npm overrides are declared, `ioredis` is installed and passed as an instance, and `vite` is installed for Vitest. | Spike R-05 done. A compatibility smoke test runs in CI (B-01) so a dependency bump that breaks the combination is caught. |
 | H-06 | **Confirmed (VF-27, VF-28).** Ids are monotonic within and across pages and cursor resume is lossless on both networks. Caveat: tested by fresh requests with a saved cursor, not by killing an OS process; the cursor is a plain request parameter and the server holds no session. | E-03 done; crash tests with a real process kill are I-05. |
@@ -88,7 +88,7 @@ Verification method: primary sources read on 2026-12-17 (stellar-protocol, stell
 | ID | Question | Pass criterion | Issue |
 |---|---|---|---|
 | E-01 | Does SAC `transfer` to a `W…` of a deployed vault succeed and emit `to_muxed_id` readable via `getEvents`? | Event decoded: `to` = vault `C…`, `to_muxed_id` = chosen id, `amount` correct. | R-01 (**passed**, VF-21 to VF-23) |
-| E-02 | Behavior at the edges: id `0`, id `2^64-1`, undeployed contract, `AUTH_REQUIRED` asset, issuer as sender (`mint`), transfer of `i128` above `i64::MAX`. | Each case documented as success or specific error code. | R-02 (**deferred**, section 10) |
+| E-02 | Behavior at the edges: id `0`, id `2^64-1`, undeployed contract, `AUTH_REQUIRED` asset, issuer as sender (`mint`), transfer of `i128` above `i64::MAX`. | Each case documented as success or specific error code. | R-02 (**done**, section 11) |
 | E-03 | Event ordering, id stability, resume via cursor, behavior outside retention, `getHealth` window on the public testnet RPC. | Documented values; resume test with forced restart loses nothing. | R-03 (**done**, VF-24 to VF-30) |
 | E-04 | Which senders can target `W…` today (js-stellar-sdk, stellar-cli, Freighter)? | Matrix filled. | R-04 (**deferred**, section 10) |
 | E-05 | Event volume for a candidate asset, to size the in-process matching approach. | Events per ledger measured over 1 hour on testnet and mainnet (read-only). | R-03 (**done**, VF-31) |
@@ -113,7 +113,7 @@ Tracked in [`docs/planning/open-questions.md`](../planning/open-questions.md).
 
 ## 7. What E-01 does not prove
 
-- One transfer, one asset (`MUXUSD`, no auth flags), testnet, one payer. Edge cases are E-02 (R-02); event ordering, retention and cursor resume are E-03 (R-03).
+- One transfer, one asset (`MUXUSD`, no auth flags), testnet, one payer. Edge cases are E-02 (R-02, section 11); event ordering, retention and cursor resume are E-03 (R-03).
 - Finality (A-01) is still an assumption: a single successful read says nothing about reorgs.
 - The vault was the C-02 scaffold (`init` and getters only). It received funds and, as designed, cannot move them yet: `withdraw` and `sweep` arrive in C-03. **Those 25 `MUXUSD` are stuck in a testnet-only vault by design of the spike.**
 - Wallet support for `W…` (H-01) is untouched.
@@ -141,10 +141,35 @@ Every experiment, hypothesis and assumption above, with where it stands. "Deferr
 | A-01, A-02 | Verified | VF-24, VF-25. |
 | A-03, A-04 | Verified by use | C-05 and DM-01; see the rows. |
 | A-05, Q-04 | **Open** | No official rules page was found; R-06 (#6) needs the link from the owner. Nothing in the code depends on it; the evidence list does. |
-| E-02, H-03 | Deferred to R-02 (#2) | The cases are id `0`, id `2^64-1`, an undeployed contract, `AUTH_REQUIRED`, `mint` and amounts above `i64::MAX`. The MVP never allocates id `0` (ids are sequential from 1, ADR-0008, and the database refuses 0 or anything above `2^64-1`), the event parser reads amounts exactly for any `i128`, and the demo asset's issuer has none of the authorization flags (read from Horizon on 2026-12-24), so the demo cannot hit the `AUTH_REQUIRED` case. What stays unknown is the exact error for each edge; the API refuses a vault whose asset it cannot read (B-05). |
+| E-02, H-03 | Done in R-02 (#2) | Section 11: seven cases, five on the ledger with their transactions, two refused by the network. |
 | E-04, H-01 | Deferred to R-04 (#4) | The sender matrix is a positioning question (TR-01). The demo payer is a script that builds the SAC transfer itself (DM-01), which does not need any wallet. |
 | E-06, H-04 | Post-MVP | P-08 (#63). |
 
 Design changes the results forced, already made in the code and the docs: the SAC stores its asset code padded with NUL bytes and the parser strips them (found by DM-01, fixed in #175); everything else matched the plan.
 
 ADR statuses: the fourteen ADRs still marked Proposed (all but 0014) are built and in use; each says "awaiting owner approval", so moving them to Accepted is the owner's call and is not done here. None of the results above contradicts an ADR, except that ADR-0007's measurements were already folded in (amended 2026-12-18).
+
+## 11. R-02 results: edge cases of a transfer to a `W...` (E-02, 2026-12-24)
+
+Run on the public testnet with `scripts/spikes/r02-edge-cases.mjs` (it simulates every case first and sends only what the simulation accepts). Payer 1 and the demo issuer are the keys of `docs/operations/deployment.md`; for `AUTH_REQUIRED`, a second throwaway issuer (`GAUBOSMQNIPMUVQWCZ3N75LCK52KPLFY5MG2PYXKEOZSNQ6V7IMP27CJ`, flags `auth_required` and `auth_revocable` read from Horizon) and its asset `AUTHREQ` (SAC `CDSWO2GEAPVXR4EVR6ERJ27HM2FNYHPNRQRVU7EJ3XN5M5YHJGRJVXBO`). The destination is the demo vault `CD2ZKRSC…L7DG` unless a row says otherwise. Raw events are in `packages/stellar/fixtures/r02/`; `packages/stellar/src/r02-edge-cases.test.ts` parses them.
+
+| Case | Result | Evidence |
+|---|---|---|
+| Mux id `0` | **Accepted.** The event is a normal `transfer` with `to_muxed_id` `0` (a `u64` zero, not a missing value) | tx `08beb66e3b824e882967570cbd26ada173c37c2da0365b6821cb6e97bf44ccd0`, ledger 6419501 |
+| Mux id `2^64-1` | **Accepted.** `to_muxed_id` is `18446744073709551615`; a JavaScript number cannot hold it exactly, a `bigint` does | tx `0d610dbadafa50c7fd2172ecc4362d8950cb01d607e5fafceee07ab4b944073a`, ledger 6419502 |
+| A `W...` over a contract with no instance | **Accepted, and the money is stuck.** The transfer succeeds, the event names that contract, and a balance entry now exists for an address nobody can spend from. The network does not check that the contract exists | tx `a332203c4d168c1702e996428d586205d55015e767eeb8b6b3f97dc7f01cc77d`, ledger 6419503 |
+| The issuer as sender (`mint`) | **Accepted.** The event is `mint` with two topics after the name (no `from`: `mint`, the destination `C...`, the asset) and the value is the same `{ amount, to_muxed_id }` map | tx `fea48406123b1726576c1ee987aacbc68dcb5445611afcd5eed7bd7296dc423c`, ledger 6419504 |
+| `AUTH_REQUIRED` asset, vault not authorized | **Refused: `Error(Contract, #11)`** (`BalanceDeauthorizedError`), at simulation, so no transaction was sent | the same mint, 2026-12-24 |
+| `AUTH_REQUIRED` asset, after the issuer's `set_authorized(vault, true)` | **Accepted.** A `mint` event identical in shape to the one above, asset `AUTHREQ:GAUBOS…27CJ` | `set_authorized` tx `f2aa1155d2dfa55d4d5178656a385675885cf5b1f46afd802e63781f8717407b`; mint tx `c00de3b5bef56399010ab15c10438419fcd6373fae157d31e7ef3fc9d668154e`, ledger 6419514 |
+| Amount `2^63` (above `i64::MAX`), by the issuer or by a payer | **Refused: `Error(Contract, #12)`** (`OverflowError`), at simulation, for both. The SDK's `addSacTransferOperation` also refuses the amount before any call, so the transfer was built by hand with an `i128` | not sent; the SAC source (`soroban-env-host` 30.0.1, `balance.rs`: "spent amount is too large for an i64") says why: a classic account is the sender or the issuer, and a balance of a classic asset is an `i64` |
+
+What the cases decide:
+
+1. **Parser (S-03).** Nothing needs to change, and the real events now prove what the synthetic tests assumed: an id is a `u64` read into a `bigint` and kept apart from "no id" (`0` is an id); `mint` has no sender; the value is the map for a `mint` as for a `transfer`. An amount above `i64::MAX` cannot come out of a SAC of a classic asset (the network refuses it), so the parser's exactness for any `i128` is a defence for other tokens, not something a registered SAC produces.
+2. **The vault needs `set_authorized` only for an `AUTH_REQUIRED` asset, and only the issuer can call it** (H-03). Without it no payer can pay the vault: the transaction fails with `#11` and nothing reaches the indexer, so no indexer branch is needed. Onboarding must say so: a tenant that accepts an `AUTH_REQUIRED` asset must ask the issuer to authorize the vault first. The demo asset has no flags and needs nothing; if a demo uses an `AUTH_REQUIRED` asset, the script that issues it makes the call.
+3. **An undeployed contract is accepted by the network, so MuxPay's own checks are what stop it.** The vault registration reads the contract's instance and Wasm hash (B-05, S-05) and refuses one that is not there or not on the allow-list, and the indexer follows only verified vaults, so such a transfer is never attributed. A payer who builds a `W` by hand over a wrong contract loses the amount; the SDK and the docs must only hand out the addresses the API returned.
+4. **Mux id `0` and `2^64-1` are legal on the chain but never ours.** MuxPay allocates ids from 1 (ADR-0008), the database refuses `0` and anything above `2^64-1` in `destinations`, and a transfer carrying either arrives as `unattributed`, with the id stored exactly (`payment-matcher.integration.test.ts`, "keeps the largest amount and the largest mux id exactly", and "sends mux id 0 to the lookup…").
+
+Side effect to know before the next demo run: the demo vault now holds, read from the chain after the run, `25.3` MUXUSD and `0.1` AUTHREQ. `0.3` MUXUSD of it is this run (`0.1` each from the transfers with ids `0` and `2^64-1`, and `0.1` from the mint to id `1002`; the transfer to the undeployed contract went elsewhere) and all of the AUTHREQ is. A database that has not indexed these ledgers will show that difference in a reconciliation of the vault; one that follows the chain from before ledger 6419501 books them as unattributed.
+
+Not covered: `AUTH_REQUIRED` with a *payer* as sender (the issuer's mint was used, which has the same receiver-side check); the revocation of an authorization after a payment; clawback (T-17, the live test still has no run).
