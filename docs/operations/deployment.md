@@ -2,14 +2,14 @@
 
 Status: plan; nothing here has been executed. Architecture: [deployment-architecture](../architecture/deployment-architecture.md).
 
-## Prerequisites (verified on the development machine, 2026-12-17)
+## Prerequisites (verified on the development machine, 2026-12-17; Stellar CLI row 2026-12-24)
 
 | Tool | State |
 |---|---|
 | Node 24.23, npm 11 | present |
 | Docker 29.10 + Compose 5.8 | present |
 | Rust 1.100 + `wasm32v1-none` target | present |
-| **Stellar CLI** | **not installed**; v30.1.0 exists for Linux x86_64. Installing it downloads a binary and needs the owner's approval |
+| **Stellar CLI** | 30.1.0 (`stellar --version`: `stellar 30.1.0 (91ab0ef3…)`, `stellar-xdr 30.0.0`), installed in `~/.local/bin` from the official release asset `stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz` of `stellar/stellar-cli` with the owner's approval. Its SHA-256 (`3b63e324…ba67b`) equals the digest GitHub lists for that asset. `scripts/vault-wasm-hash.sh` builds the vault for `wasm32v1-none` with it and prints the hash deployed by C-05 (`3d10b58a…a1eb`), so the build is reproducible. Checked 2026-12-24 |
 | `psql`, `redis-cli` | not installed (use `docker compose exec`) |
 
 ## Steps (F-06, C-05, C-06, DM-01, DM-02 and DM-03 are done)
