@@ -17,6 +17,7 @@ Status: plan; nothing here has been executed. Architecture: [deployment-architec
 1. `cp .env.example .env` and fill values (no real secrets are committed).
 2. `docker compose up -d postgres redis`
 3. `npm ci`, `npm run build:packages`, `npm run build -w @muxpay/api`, run the migrations (`npm run db:migrate -w @muxpay/api`). The demo tenant is created by step 7.
+   The migrations create the `muxpay_tenant` role (row-level security, ADR-0016) and let the user that runs them switch to it. When the API connects as a different database user than the one that migrates, run `GRANT muxpay_tenant TO <that user>;` once, or every tenant request fails with `permission denied to set role`.
 4. Build the vault: `scripts/vault-wasm-hash.sh` (prints its hash). Deploy it with `scripts/deploy-vault.mjs` (see below).
 5. `scripts/testnet-setup.sh`: generates the demo accounts into the Stellar CLI keystore, funds them via Friendbot, issues the demo asset `MUXUSD`, deploys its SAC and writes the public values to `.env.demo`. The vault is the one of step 4, whose `.env.vault` the demo reads.
 6. Start `api` and `indexer` (`npm run start:api -w @muxpay/api`, `npm run start:indexer -w @muxpay/api`) with `STELLAR_NETWORK=testnet` and the vault's hash from step 4 in `MUXPAY_VAULT_WASM_HASHES`; set `INDEXER_START_LEDGER` a few ledgers below the current one so the indexer does not scan old history. For webhooks to the local receiver below, also start `worker` and set `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` in `.env` (development only; refused when `NODE_ENV=production`).

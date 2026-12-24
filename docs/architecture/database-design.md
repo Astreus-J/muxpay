@@ -98,8 +98,8 @@ A confirmed payment of `X` posts `+X` to `VAULT_HOLDINGS(vault, asset)` and `−
 ## Tenant isolation
 
 Layer 1 (P0): `TenantContext` required by every service method; every query filters on `tenant_id`; integration test asserts a second tenant gets 404 for the first tenant's ids.
-Layer 2 (P2): Postgres RLS with `SET LOCAL app.tenant_id` per transaction.
-The indexer operates under a system role and derives `tenant_id` from the matched vault.
+Layer 2 (B-12, ADR-0016): Postgres row-level security. Tenant-facing queries run as the `muxpay_tenant` role with `app.tenant_id` set for the transaction (`SET LOCAL ROLE`, `set_config(..., true)`); every table with a `tenant_id` has a `tenant_isolation` policy (`USING` and `WITH CHECK` on `app_tenant_id()`), so a query that forgot the tenant sees nothing of other tenants.
+The indexer, the worker, authentication and the command line tools operate under the connection's own system role (the table owner, not forced through the policies); the indexer derives `tenant_id` from the matched vault.
 
 ## What B-02 implemented, and where it differs from the tables above
 

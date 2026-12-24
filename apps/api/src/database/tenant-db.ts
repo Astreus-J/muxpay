@@ -68,6 +68,31 @@ export function scopeTo(tenantId: string) {
   };
 }
 
+/** What a query hook gets and returns, as `scopeTo` and the Prisma extension see it. */
+type ScopeHook = (params: Hook) => Promise<unknown>;
+
+/**
+ * Runs what a hook sends to the database as the tenant role, with the tenant set for the transaction (B-12, ADR-0016): the
+ * query goes in one batch transaction after `SET LOCAL ROLE muxpay_tenant` and `set_config('app.tenant_id', ..., true)`, so
+ * the row-level security policies, and not only the `WHERE tenant_id` that `scopeTo` adds, keep other tenants' rows out.
+ * `SET LOCAL` and a local `set_config` end with the transaction, so a pooled connection never carries the tenant over.
+ */
+export function inTenantSession(prisma: PrismaService, tenantId: string, scope: ScopeHook): ScopeHook {
+  return ({ operation, args, query }) =>
+    scope({
+      operation,
+      args,
+      query: async (scoped) => {
+        const results = await prisma.$transaction([
+          prisma.$executeRaw`SET LOCAL ROLE muxpay_tenant`,
+          prisma.$queryRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`,
+          query(scoped) as never,
+        ]);
+        return results[2];
+      },
+    });
+}
+
 /**
  * The only way for tenant-facing code to reach tenant-owned tables. It exposes eleven models and
  * nothing else: no raw queries, no transactions, no tenants, no global tables, and no event payloads.
@@ -95,7 +120,7 @@ export class TenantDbService {
     if ((context as TenantContext | undefined)?.tenantId === undefined || context.tenantId === "") {
       throw new TenantViolation("a TenantContext is required");
     }
-    const hook = scopeTo(context.tenantId);
+    const hook = inTenantSession(this.prisma, context.tenantId, scopeTo(context.tenantId));
     const scoped = this.prisma.$extends({
       name: "tenant-scope",
       query: {
