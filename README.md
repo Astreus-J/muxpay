@@ -35,7 +35,7 @@ Checked on 2026-12-25 against `develop` (release v0.1.0): unit and integration t
 | `W…` destination generation | Done | `POST /v1/destinations` derives the address with `@muxpay/stellar` (encode, decode, validation) |
 | Event indexer (resumable, replay-safe) | Done | Poll loop with cursor paging, raw events and the cursor stored in one transaction under a single-writer lock, retention-gap stop, RPC failover and backoff, lag metrics, vault outflows. Crash recovery and replay are tested (I-05) and shown on testnet (DM-03). There is no separate replay command: the demo rewinds the cursor. Backfill beyond RPC retention (I-10) is not built |
 | Payment identification and subledger | Done | Matcher creates payments by (vault, mux id); unattributed transfers are kept and reported; append-only balanced journals; reversals and adjustments; reconciliation of the vault balance against the subledger (`POST /v1/reconciliations`). Manual assignment of an unattributed payment (`POST /v1/payments/{id}/assignment`, P-07) is built; payment requests with an expected amount (P-06) are specified, not built |
-| REST API `/v1` + OpenAPI | Done | 28 operations (26 under `/v1`, plus the two health checks) in [docs/api/openapi.json](docs/api/openapi.json): customers, assets, vaults, destinations, payments, balances, reconciliations, webhook endpoints and deliveries. API keys with scopes, idempotency keys, rate limits, an audit log and row-level security |
+| REST API `/v1` + OpenAPI | Done | 30 operations (28 under `/v1`, plus the two health checks) in [docs/api/openapi.json](docs/api/openapi.json): customers, assets, vaults, destinations, payments, balances, reconciliations, corrections (reversal, assignment, adjustments), webhook endpoints and deliveries, and the current key. API keys with scopes, idempotency keys, rate limits, an audit log and row-level security |
 | TypeScript SDK | Done for the MVP | `@muxpay/sdk`: client with retries and idempotency, typed errors, resources for customers, vaults, assets, destinations, payments (async-iterator pagination, K-04) and webhook endpoints, `buildSacTransfer` to pay a `W…`, and `verifyWebhook` (`@muxpay/sdk/webhooks`). Contract tests against the real API (K-05) and the [quickstart](docs/sdk/quickstart.md) (K-06) are in; no methods yet for reversal, assignment, adjustments or reconciliations. Not published to npm |
 | Signed webhooks with retries | Done | Events written in the payment's own transaction, HMAC signatures with shared test vectors, BullMQ delivery with a retry schedule and an SSRF guard, delivery log, manual redelivery, secret rotation with a dual-signing window. The demo has a local receiver that verifies signatures |
 | Read-only dashboard | Partial | Vite + React 19 + Tailwind 4: sign-in with a pasted key (D-02), overview and live payment feed (D-03), customers with balances and history (D-04). Payment detail with chain evidence (D-05) and webhook and API key settings (D-06) are not built; the terminal feed (`node scripts/demo/feed.ts`, DM-05) shows the same payments as they arrive |
@@ -70,8 +70,8 @@ Details: [architecture overview](docs/architecture/overview.md), [ADRs](docs/arc
 | Chain | `@stellar/stellar-sdk` 17.5, Stellar RPC, Soroban SDK 30 |
 | Data | PostgreSQL 17, Prisma 7 (raw SQL for constraints and row-level security) |
 | Async | Postgres outbox + BullMQ 6 on Redis 7 |
-| SDK | TypeScript (partial, see the table) |
-| Dashboard | React 19, Vite 8, Tailwind 4 (scaffold) |
+| SDK | TypeScript, no runtime dependencies (ADR-0009) |
+| Dashboard | React 19, Vite 8, Tailwind 4 (read-only, partial, see the table) |
 | Infra | Docker, Docker Compose, GitHub Actions |
 
 The stack's compatibility was settled by spike R-05 (see [technical-validation](docs/research/technical-validation.md)); the details are in the lockfile.
@@ -101,10 +101,10 @@ Start reading at [docs/README.md](docs/README.md). The hackathon scenario is in 
 
 ```
 apps/api            NestJS app: HTTP API, indexer, webhook worker
-apps/dashboard      Read-only dashboard (Vite + React scaffold, D-01)
+apps/dashboard      Read-only dashboard (Vite + React: overview, payments, customers)
 packages/stellar    Stellar integration: RPC client, W address codec, SAC event parser, vault verification
 packages/shared     Zod schemas, error codes, webhook events and signatures
-packages/sdk        TypeScript SDK (partial) and the sender helper
+packages/sdk        TypeScript SDK, webhook verification and the sender helper
 packages/config     TS / lint presets
 contracts/vault     Soroban vault (Rust)
 infrastructure/     Dockerfile, scripts                        (docker-compose.yml at the root)

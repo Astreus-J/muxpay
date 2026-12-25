@@ -1,6 +1,6 @@
 # Hackathon Demonstration Plan
 
-Status: plan. **The flow depends on experiments E-01 to E-03** ([technical-validation](../research/technical-validation.md)). If E-01 fails, stop and re-plan; do not fake events.
+Status: the scenario runs on testnet (`scripts/demo/`, DM-01 to DM-03 and the terminal feed DM-05); how to run it is in the [deployment runbook](../operations/deployment.md). The experiments E-01 to E-03 it depended on passed ([technical-validation](../research/technical-validation.md)). The evidence package (recording, screenshots, explorer links, DM-04) is not captured yet. If a step fails, stop and say so; do not fake events.
 
 ## Scenario ("Acme Pay receives three customers")
 

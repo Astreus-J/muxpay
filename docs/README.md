@@ -1,6 +1,6 @@
 # MuxPay Documentation
 
-Status labels: **Planned** (designed, not built), **Validated** (confirmed by experiment), **Implemented**. At this commit, everything is **Planned**; research facts are marked verified or assumed inside each document.
+Status labels: **Planned** (designed, not built), **Validated** (confirmed by experiment), **Implemented**. What is built, and how it was checked, is in the status table of the [README](../README.md); each document carries its own status line, and research facts are marked verified or assumed inside each document.
 
 ## Start here
 
@@ -21,7 +21,7 @@ Status labels: **Planned** (designed, not built), **Validated** (confirmed by ex
 | Operations | [deployment](operations/deployment.md), [monitoring](operations/monitoring.md), [backup-and-recovery](operations/backup-and-recovery.md), [incident-response](operations/incident-response.md) |
 | API | [api draft](api/README.md), [SDK quickstart](sdk/quickstart.md) |
 | Demo | [demo plan](demo/demo-plan.md) |
-| Development | [conventions](development/conventions.md), [invariant checklist](development/invariant-checklist.md), [planning workflow](development/planning-workflow.md) |
+| Development | [conventions](development/conventions.md), [invariant checklist](development/invariant-checklist.md), [planning workflow](development/planning-workflow.md), [documentation review](development/review-qa-08.md) |
 | Planning | [execution plan](planning/execution-plan.md), [issue index](planning/issue-index.md), [GitHub setup](planning/github-setup.md), [open questions](planning/open-questions.md), [ownership and merge rule](planning/ownership.md) |
 
 ## Identifier legend
