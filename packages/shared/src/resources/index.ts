@@ -1,7 +1,15 @@
 export { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, pageOf, pageQuerySchema } from "./common.js";
 export type { Page, PageRequest } from "./common.js";
-export { apiKeyScopeSchema, currentApiKeySchema } from "./api-keys.js";
-export type { ApiKeyScope, CurrentApiKey } from "./api-keys.js";
+export {
+  MAX_API_KEY_LIFETIME_DAYS,
+  apiKeyListSchema,
+  apiKeySchema,
+  apiKeyScopeSchema,
+  createApiKeySchema,
+  createdApiKeySchema,
+  currentApiKeySchema,
+} from "./api-keys.js";
+export type { ApiKey, ApiKeyList, ApiKeyScope, CreateApiKeyInput, CreatedApiKey, CurrentApiKey } from "./api-keys.js";
 export {
   accountTypeSchema,
   balancesSchema,

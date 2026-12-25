@@ -35,12 +35,16 @@ const ADMIN = new Set([
   "GET /v1/webhook-endpoints",
   "DELETE /v1/webhook-endpoints/{id}",
   "POST /v1/webhook-endpoints/{id}/rotate-secret",
+  "GET /v1/api-keys",
+  "POST /v1/api-keys",
+  "DELETE /v1/api-keys/{id}",
 ]);
 
 /** What tenant A owns, in every table the API reads. */
 interface Owned {
   tenantId: string;
   key: string;
+  keyId: string;
   vaultId: string;
   contractId: string;
   assetId: string;
@@ -107,6 +111,7 @@ async function own(name: string, assetId?: string): Promise<Owned> {
   return {
     tenantId,
     key: seeded.key,
+    keyId: seeded.keyId,
     vaultId: vault.id,
     contractId,
     assetId: asset,
@@ -120,7 +125,7 @@ async function own(name: string, assetId?: string): Promise<Owned> {
 
 /** Everything about A that an attack could change, read straight from the database. */
 async function snapshot(a: Owned): Promise<unknown> {
-  const [customer, vault, vaultAssets, destinations, payment, endpoint, delivery, journals, postings, audits, events] = await Promise.all([
+  const [customer, vault, vaultAssets, destinations, payment, endpoint, delivery, journals, postings, audits, events, apiKeys] = await Promise.all([
     db.prisma.customer.findUnique({ where: { id: a.customerId } }),
     db.prisma.vault.findUnique({ where: { id: a.vaultId } }),
     db.prisma.vaultAsset.findMany({ where: { vaultId: a.vaultId } }),
@@ -132,10 +137,12 @@ async function snapshot(a: Owned): Promise<unknown> {
     db.prisma.posting.count({ where: { tenantId: a.tenantId } }),
     db.prisma.auditLog.count({ where: { tenantId: a.tenantId } }),
     db.prisma.webhookEvent.count({ where: { tenantId: a.tenantId } }),
+    db.prisma.apiKey.findMany({ where: { tenantId: a.tenantId }, select: { id: true, scopes: true, revokedAt: true, expiresAt: true } }),
   ]);
   return JSON.parse(
-    JSON.stringify({ customer, vault, vaultAssets, destinations, payment, endpoint, delivery, journals, postings, audits, events }, (_k, v: unknown) =>
-      v instanceof Uint8Array ? Buffer.from(v).toString("hex") : typeof v === "bigint" ? v.toString() : v,
+    JSON.stringify(
+      { customer, vault, vaultAssets, destinations, payment, endpoint, delivery, journals, postings, audits, events, apiKeys },
+      (_k, v: unknown) => (v instanceof Uint8Array ? Buffer.from(v).toString("hex") : typeof v === "bigint" ? v.toString() : v),
     ),
   );
 }
@@ -230,6 +237,9 @@ const ATTACKS: Attack[] = [
   { operation: "POST /v1/assets", request: () => ({ path: "/v1/assets", body: { network: "testnet", sacContractId: fakeStrkey("C", 1) } }), answer: "other" },
   { operation: "GET /v1/assets", request: () => ({ path: "/v1/assets?limit=100" }), answer: "other" },
   { operation: "GET /v1/api-keys/current", request: () => ({ path: "/v1/api-keys/current" }), answer: "other" },
+  { operation: "GET /v1/api-keys", request: () => ({ path: "/v1/api-keys" }), answer: "list" },
+  { operation: "POST /v1/api-keys", request: () => ({ path: "/v1/api-keys", body: { scopes: ["read"] } }), answer: "other" },
+  { operation: "DELETE /v1/api-keys/{id}", request: (a) => ({ path: `/v1/api-keys/${a.keyId}` }), answer: 404 },
   { operation: "POST /v1/vaults", request: (a) => ({ path: "/v1/vaults", body: { network: "testnet", contractId: a.contractId } }), answer: "other" },
 ];
 
@@ -270,7 +280,7 @@ describe.skipIf(!shouldRunDatabaseTests)("every tenant-facing route", { tags: ["
         expect(got.status, got.text).toBe(200);
         // B has rows of its own, so the list is not empty: what matters is that none of A's ids is in it.
 
-        for (const owned of [a.customerId, a.destinationId, a.paymentId, a.vaultId, a.endpointId, a.deliveryId]) expect(got.text).not.toContain(owned);
+        for (const owned of [a.customerId, a.destinationId, a.paymentId, a.vaultId, a.endpointId, a.deliveryId, a.keyId]) expect(got.text).not.toContain(owned);
       }
     });
 

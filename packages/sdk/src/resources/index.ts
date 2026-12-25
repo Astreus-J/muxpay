@@ -1,3 +1,4 @@
+export { ApiKeysResource } from "./api-keys.js";
 export { AssetsResource } from "./assets.js";
 export { CustomersResource } from "./customers.js";
 export { DestinationsResource } from "./destinations.js";

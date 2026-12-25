@@ -109,7 +109,9 @@ describe("OpenAPI contract", () => {
       "/health/live": ["get"],
       "/health/ready": ["get"],
       "/v1/adjustments": ["post"],
+      "/v1/api-keys": ["get", "post"],
       "/v1/api-keys/current": ["get"],
+      "/v1/api-keys/{id}": ["delete"],
       "/v1/assets": ["get", "post"],
       "/v1/customers": ["get", "post"],
       "/v1/customers/{id}": ["get", "patch"],
@@ -189,7 +191,7 @@ describe("OpenAPI contract", () => {
         }
       }
     }
-    expect(operationIds.size).toBe(31);
+    expect(operationIds.size).toBe(34);
   });
 
   it("reflects Zod validation and response shapes in the component schemas", () => {

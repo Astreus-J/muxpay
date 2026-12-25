@@ -315,6 +315,18 @@ describe("webhookEndpoints resource", () => {
     expect(calls[0]?.init.method).toBe("GET");
   });
 
+  it("rotates a signing secret with POST and no Idempotency-Key, and returns the new secret once", async () => {
+    const rotated = { ...endpoint, secret: "rotated-placeholder", previousSecretExpiresAt: "2026-12-22T10:00:00.000Z" };
+    const { fetch, calls } = scripted({ body: rotated });
+
+    const result = await client(fetch).webhookEndpoints.rotateSecret(ENDPOINT_ID);
+
+    expect(result).toEqual(rotated);
+    expect(calls[0]?.url.toString()).toBe(`${BASE}/v1/webhook-endpoints/${ENDPOINT_ID}/rotate-secret`);
+    expect(calls[0]?.init.method).toBe("POST");
+    expect(calls[0]?.headers["Idempotency-Key"]).toBeUndefined();
+  });
+
   it("disables a webhook endpoint with DELETE", async () => {
     const disabled = { ...endpoint, status: "disabled", disabledAt: "2026-12-21T10:00:00.000Z" };
     const { fetch, calls } = scripted({ body: disabled });
@@ -323,6 +335,60 @@ describe("webhookEndpoints resource", () => {
 
     expect(result).toEqual(disabled);
     expect(calls[0]?.url.toString()).toBe(`${BASE}/v1/webhook-endpoints/${ENDPOINT_ID}`);
+    expect(calls[0]?.init.method).toBe("DELETE");
+    expect(calls[0]?.headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
+
+describe("apiKeys resource", () => {
+  const KEY_ID = "0192f1c0-7b1a-7000-8000-0000000000e1";
+  const key = {
+    id: KEY_ID,
+    prefix: "0123456789ab",
+    scopes: ["read"],
+    status: "active",
+    createdAt: "2026-12-21T10:00:00.000Z",
+    lastUsedAt: null,
+    expiresAt: null,
+    revokedAt: null,
+  };
+
+  it("reads the current key with GET", async () => {
+    const { fetch, calls } = scripted({ body: { id: KEY_ID, scopes: ["read"] } });
+
+    expect(await client(fetch).apiKeys.current()).toEqual({ id: KEY_ID, scopes: ["read"] });
+    expect(calls[0]?.url.toString()).toBe(`${BASE}/v1/api-keys/current`);
+    expect(calls[0]?.init.method).toBe("GET");
+  });
+
+  it("lists keys with GET", async () => {
+    const { fetch, calls } = scripted({ body: { data: [key] } });
+
+    expect(await client(fetch).apiKeys.list()).toEqual({ data: [key] });
+    expect(calls[0]?.url.toString()).toBe(`${BASE}/v1/api-keys`);
+    expect(calls[0]?.init.method).toBe("GET");
+  });
+
+  it("creates a key without Idempotency-Key and returns the key once", async () => {
+    const created = { ...key, key: "shown-once-placeholder" };
+    const { fetch, calls } = scripted({ status: 201, body: created });
+    const input = { scopes: ["read" as const], expiresInDays: 30 };
+
+    const result = await client(fetch).apiKeys.create(input);
+
+    expect(result).toEqual(created);
+    expect(calls[0]?.url.toString()).toBe(`${BASE}/v1/api-keys`);
+    expect(calls[0]?.init.method).toBe("POST");
+    expect(calls[0]?.body).toEqual(input);
+    expect(calls[0]?.headers["Idempotency-Key"]).toBeUndefined();
+  });
+
+  it("revokes a key with DELETE", async () => {
+    const revoked = { ...key, status: "revoked", revokedAt: "2026-12-22T10:00:00.000Z" };
+    const { fetch, calls } = scripted({ body: revoked });
+
+    expect(await client(fetch).apiKeys.revoke(KEY_ID)).toEqual(revoked);
+    expect(calls[0]?.url.toString()).toBe(`${BASE}/v1/api-keys/${KEY_ID}`);
     expect(calls[0]?.init.method).toBe("DELETE");
     expect(calls[0]?.headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
   });
@@ -339,12 +405,23 @@ describe("ids in paths", () => {
     ["destinations.get", "/v1/destinations", (m: MuxPay) => m.destinations.get(HOSTILE)],
     ["vaults.get", "/v1/vaults", (m: MuxPay) => m.vaults.get(HOSTILE)],
     ["webhookEndpoints.disable", "/v1/webhook-endpoints", (m: MuxPay) => m.webhookEndpoints.disable(HOSTILE)],
+    ["apiKeys.revoke", "/v1/api-keys", (m: MuxPay) => m.apiKeys.revoke(HOSTILE)],
   ])("%s encodes the id", async (_name, prefix, run) => {
     const { fetch, calls } = scripted({ body: {} });
 
     await run(client(fetch));
 
     expect(calls[0]?.url.pathname).toBe(`${prefix}/${ENCODED}`);
+    expect(calls[0]?.url.search).toBe("");
+    expect(calls[0]?.url.hash).toBe("");
+  });
+
+  it("webhookEndpoints.rotateSecret encodes the endpoint id", async () => {
+    const { fetch, calls } = scripted({ body: {} });
+
+    await client(fetch).webhookEndpoints.rotateSecret(HOSTILE);
+
+    expect(calls[0]?.url.pathname).toBe(`/v1/webhook-endpoints/${ENCODED}/rotate-secret`);
     expect(calls[0]?.url.search).toBe("");
     expect(calls[0]?.url.hash).toBe("");
   });

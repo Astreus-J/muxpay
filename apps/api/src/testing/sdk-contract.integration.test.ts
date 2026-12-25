@@ -15,13 +15,16 @@ import {
   type Vault,
 } from "@muxpay/sdk";
 import {
+  apiKeyListSchema,
   assetSchema,
   balancesSchema,
+  createdApiKeySchema,
   createdWebhookEndpointSchema,
   customerSchema,
   destinationSchema,
   paymentPostingsSchema,
   paymentSchema,
+  rotatedWebhookEndpointSchema,
   vaultSchema,
 } from "@muxpay/shared";
 import { postPayment } from "../ledger/payment-posting.js";
@@ -169,9 +172,32 @@ describe.skipIf(!shouldRunDatabaseTests)("SDK against the API", { tags: ["integr
       const listed = await mux.webhookEndpoints.list();
       expect(conforms("/v1/webhook-endpoints", "get", 200, listed)).toEqual([]);
       expect(JSON.stringify(listed)).not.toContain(created.secret);
+      const rotated = await mux.webhookEndpoints.rotateSecret(created.id);
+      expect(conforms("/v1/webhook-endpoints/{id}/rotate-secret", "post", 200, rotated)).toEqual([]);
+      parsesStrictly(rotatedWebhookEndpointSchema, rotated);
+      expect(rotated.secret).not.toBe(created.secret);
       const disabled = await mux.webhookEndpoints.disable(created.id);
       expect(conforms("/v1/webhook-endpoints/{id}", "delete", 200, disabled)).toEqual([]);
       expect(disabled.status).toBe("disabled");
+    });
+
+    it("api keys: the current key, create (the key comes once), list and revoke", async () => {
+      const current = await mux.apiKeys.current();
+      expect(conforms("/v1/api-keys/current", "get", 200, current)).toEqual([]);
+      const created = await mux.apiKeys.create({ scopes: ["read"], expiresInDays: 7 });
+      expect(conforms("/v1/api-keys", "post", 201, created)).toEqual([]);
+      parsesStrictly(createdApiKeySchema, created);
+      expect(created.key).toMatch(/^mpk_/);
+      const listed = await mux.apiKeys.list();
+      expect(conforms("/v1/api-keys", "get", 200, listed)).toEqual([]);
+      parsesStrictly(apiKeyListSchema, listed);
+      expect(listed.data.find((item) => item.id === created.id)).toMatchObject({ scopes: ["read"], status: "active" });
+      expect(JSON.stringify(listed)).not.toContain(created.key);
+      const revoked = await mux.apiKeys.revoke(created.id);
+      expect(conforms("/v1/api-keys/{id}", "delete", 200, revoked)).toEqual([]);
+      expect(revoked.status).toBe("revoked");
+      await expect(client(created.key).apiKeys.current()).rejects.toBeInstanceOf(AuthenticationError);
+      await expect(mux.apiKeys.revoke(current.id)).rejects.toBeInstanceOf(ConflictError);
     });
   });
 
