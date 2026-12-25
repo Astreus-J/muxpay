@@ -65,7 +65,7 @@ When a tenant registers a vault, MuxPay reads the contract instance via `getLedg
 
 ## Test plan
 
-Unit tests with `soroban-sdk` testutils (C-03, C-04): auth required for each privileged call; `init` twice fails; sweep goes only to treasury; amount ≤ 0 rejected; operator rotation. Property tests for balance conservation (P2). Testnet deploy script verifies Wasm hash equals build output.
+Unit tests with `soroban-sdk` testutils (C-03, C-04): auth required for each privileged call; `init` twice fails; sweep goes only to treasury; amount ≤ 0 rejected; operator rotation. Property tests (C-08, `contracts/vault/src/properties.rs`): random sequences of inflows, withdrawals, sweeps, role changes and refused calls, by a random actor, run next to a plain model of what each call should do; after each call the contract is compared with the model, and the invariants are conservation (nothing is created or destroyed), outflows never exceed inflows, the sweep destination is the stored treasury and changes only by the owner, only the right role may act, a refused call changes nothing and a call that works publishes one event. The generator is a seeded SplitMix64, so a failure prints the seed that replays it. Testnet deploy script verifies Wasm hash equals build output.
 
 ## Resource budget
 
