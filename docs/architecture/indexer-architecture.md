@@ -60,7 +60,39 @@ Poll interval default 2 s (A-02), stretched by up to 20% as jitter. A full page,
 | Cursor | Advances only in the same transaction as effects |
 | Concurrency | Advisory lock: second indexer instance waits |
 
-Replaying any ledger range produces zero new rows. This is tested (I-05) with: duplicate page, overlapping pages, crash between insert and cursor update (simulated by aborting the transaction), two concurrent indexers.
+Replaying any ledger range produces zero new rows. This is tested (I-05) in `apps/api/src/indexer/replay-and-recovery.integration.test.ts`, against a real Postgres with only the node scripted.
+
+Every scenario ends by comparing a picture of the whole database with the picture a clean run leaves: raw events, payments, vault movements, accounts, journals, postings, webhook events and deliveries, and the cursor. The picture holds no generated id, so an interrupted run can be compared with a clean one.
+
+| Scenario | What it does |
+|---|---|
+| Page that comes again | Each page delivered a second time right after the first; the whole script again after it finished; the same events cut into pages of 1, 2, 4 and 10 |
+| Pages that overlap | Every page repeats the last two events of the one before; a page that starts in the middle of the previous one |
+| Crash inside the transaction | A trigger raises while the page writes `raw_events`, `payments`, `accounts`, `journals`, `postings`, `webhook_events`, `webhook_deliveries`, `vault_movements` or the cursor: the picture must equal the one before the attempt (nothing of the page stays), and the page must then apply as if it never failed. Also: a crash on every page in turn, and a backend killed with `pg_terminate_backend` in the middle of the transaction |
+| Two indexers at once | The same page sent by two sinks at the same moment (one applies, the one without the stream lock is refused); two streams reading the same events with no lock and no shared cursor (the books are those of one); a second real loop that waits for the first and takes over from its cursor |
+| Restart in the middle | A loop stopped after two pages and a new one started from the stored cursor; a node that fails and a matcher that fails along the way |
+| Replay of everything | The cursor deleted (the loop reads the whole range again); the cursor moved back to every point of the range in turn |
+| Recorded events | The real testnet events of R-01 and E-02 (the payment, ids 0 and 2^64-1, the mint, a transfer to a contract that is not the vault), applied and then applied three more times |
+
+No production code has a hook for the crashes: they are triggers of the test database, which is where a crash is real.
+
+### Mutation check of the constraints
+
+`node scripts/check-idempotency-constraints.mjs` removes, one at a time, each unique constraint that stands between a replay and a duplicate row, runs the whole integration suite on that database and lists the tests that fail. The mutation is applied after the migrations by `MUXPAY_TEST_SCHEMA_MUTATION`, which `test-database.ts` refuses in CI. Result on 2026-12-25 (9 of 9 caught):
+
+| Constraint removed | Failing tests |
+|---|---|
+| `raw_events (network, event_id)` | 104 (the sink cannot insert at all: `ON CONFLICT` needs it) |
+| `payments (network, event_id)` | 2 (matcher: "lets an event become a payment only once", "stops instead of booking over a payment that already exists") |
+| `vault_movements (network, event_id)` | 1 |
+| `journals (kind, payment_id)` | 3 (including "many callers at once") |
+| `journals (kind, movement_id)` | 2 |
+| `accounts (type, vault, customer, asset)` | 3 (including "many callers race for the same key") |
+| `webhook_events (dedupe_key)` | 7 (outbox replay, mismatch announced once, and others) |
+| `webhook_deliveries (event_id, endpoint_id)` | 1 |
+| `chain_cursors (stream_key)` | 22 |
+
+The layers are meant to make each other redundant, so the replay suite itself is stopped by the first one (`raw_events`) and does not notice the removal of the deeper ones; those are caught by the tests of the layer that owns them, listed above. The script is the guard: a constraint it reports as `MISSED` is a hole in the suite.
 
 ## Event parsing
 
