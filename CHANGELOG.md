@@ -4,6 +4,10 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+
+- Clean-checkout rehearsal (RL-03): the runbook had steps it did not say. `.env` is loaded in each shell by hand (nothing else reads it), the empty `STELLAR_NETWORK_PASSPHRASE=` of `.env.example` is commented out because the Stellar CLI reads it as set and fails with "rpc-url is missing" (a test keeps empty `STELLAR_` values out of the file), the accounts are created before the vault that needs them, and a start command for the resilience beats has to detach. `indexer.service.test.ts` no longer reads `INDEXER_START_LEDGER` from the shell, and the hook timeout of the API tests is 60 s (a database hook timed out at 10 s under load). The rehearsal record is in `docs/operations/deployment.md`.
+
 ### Added
 - Property tests of the vault (C-08, `contracts/vault/src/properties.rs`): random sequences of inflows, withdrawals, sweeps, role changes and refused calls by a random actor, compared after every call with a plain model. Invariants: conservation, outflows never exceed inflows, the sweep destination is the stored treasury and changes only by the owner, only the right role acts, a refused call changes nothing, a call that works publishes one event. 400 sequences (10 000 calls) run in `cargo test` under a 120 s cap; 5 000 sequences (125 000 calls) held in one run. No new dependency: the generator is a seeded SplitMix64 and a failure prints the seed that replays it. `scripts/vault-mutation-check.py` gained six cross-effect mutants and `--properties-only`.
 - Idempotency and crash-recovery suite of the indexer (I-05, issue reopened: PR #129 had closed it by mistake): 29 scenarios against a real Postgres that compare a picture of the whole database (raw events, payments, movements, journals, postings, outbox, cursor) with a clean run after duplicate and overlapping pages, a crash injected at each table, a killed backend, two indexers, a restart and a replay of everything, plus `scripts/check-idempotency-constraints.mjs`, which removes each unique constraint in turn and shows that a test fails (9 of 9).
