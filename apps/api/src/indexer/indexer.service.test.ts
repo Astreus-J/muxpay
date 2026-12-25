@@ -46,6 +46,8 @@ describe("indexer entry point", () => {
     for (const [name, value] of Object.entries(TEST_ENV)) vi.stubEnv(name, value);
     vi.stubEnv("INDEXER_POLL_INTERVAL_MS", "100");
     vi.stubEnv("LOG_LEVEL", "silent");
+    // Not the shell's: the runbook has the reader export `.env`, whose `INDEXER_START_LEDGER` this test must not see (RL-03).
+    vi.stubEnv("INDEXER_START_LEDGER", "");
   });
 
   afterEach(() => {

@@ -77,7 +77,7 @@ Verification method: primary sources read on 2026-12-17 (stellar-protocol, stell
 
 | ID | Hypothesis | How to test |
 |---|---|---|
-| H-01 | Ordinary wallets (Freighter, Lobstr, etc.) cannot yet send to a `W…` address. Likely, because it requires `InvokeHostFunction` UX. | E-04: survey; the demo does not depend on it (payer is a script). **Deferred** (section 10). |
+| H-01 | Ordinary wallets (Freighter, Lobstr, etc.) cannot yet send to a `W…` address. Likely, because it requires `InvokeHostFunction` UX. | E-04: survey; the demo does not depend on it (payer is a script). **Open for wallets**: two command-line and SDK senders work (section 12), no wallet could be tested. |
 | H-02 | **Supported (VF-31).** Reading and matching every `transfer` event of one large asset in process is cheap: USDC on mainnet is about 15,000 events per hour, and only registered SAC contract ids are requested (5 filters × 5 ids per call). **Measured end to end with the matcher (QA-07, 2026-12-24):** on one laptop it books 46 to 101 payments per second (7 queries each) and stores about 1,600 to 3,000 unmatched events per second, so the mainnet USDC hour of VF-31 (4.2 events a second) is far inside it; but a page of 10,000 events sits on the edge of the sink's 60-second transaction ([indexer-volume](indexer-volume.md)). | E-05 and QA-07 done. |
 | H-03 | A tenant vault holding assets of several issuers needs `set_authorized` only for `AUTH_REQUIRED` assets. | **Confirmed by E-02** (section 11): a vault that has no balance of an `AUTH_REQUIRED` asset is refused with error `#11` until the issuer calls `set_authorized`; assets without the flag need nothing. |
 | H-04 | **Partly supported (VF-52).** Classic payments to a `G…`/`M…` account emit the same `transfer` event shape (CAP-67), and the parser already reads the `u64` ids; but they land on a classic account, not a vault, and a text or hash memo is a string or bytes id the parser refuses, so the same indexer would need a registry for that account and a new id kind ([classic-deposits](classic-deposits.md)). | E-06 done; design for the owners, P-08. |
@@ -91,7 +91,7 @@ Verification method: primary sources read on 2026-12-17 (stellar-protocol, stell
 | E-01 | Does SAC `transfer` to a `W…` of a deployed vault succeed and emit `to_muxed_id` readable via `getEvents`? | Event decoded: `to` = vault `C…`, `to_muxed_id` = chosen id, `amount` correct. | R-01 (**passed**, VF-21 to VF-23) |
 | E-02 | Behavior at the edges: id `0`, id `2^64-1`, undeployed contract, `AUTH_REQUIRED` asset, issuer as sender (`mint`), transfer of `i128` above `i64::MAX`. | Each case documented as success or specific error code. | R-02 (**done**, section 11) |
 | E-03 | Event ordering, id stability, resume via cursor, behavior outside retention, `getHealth` window on the public testnet RPC. | Documented values; resume test with forced restart loses nothing. | R-03 (**done**, VF-24 to VF-30) |
-| E-04 | Which senders can target `W…` today (js-stellar-sdk, stellar-cli, Freighter)? | Matrix filled. | R-04 (**deferred**, section 10) |
+| E-04 | Which senders can target `W…` today (js-stellar-sdk, stellar-cli, Freighter)? | Matrix filled. | R-04 (**partly done**: the tools that can be run here are measured, wallets are not; section 12) |
 | E-05 | Event volume for a candidate asset, to size the in-process matching approach. | Events per ledger measured over 1 hour on testnet and mainnet (read-only). | R-03 (**done**, VF-31) |
 | E-06 | Event shape for a classic payment to an `M…` account. | Captured sample event. | **Done (P-08, 2026-12-24):** VF-52, `packages/stellar/fixtures/classic-deposit-events-testnet.json` |
 
@@ -143,7 +143,7 @@ Every experiment, hypothesis and assumption above, with where it stands. "Deferr
 | A-03, A-04 | Verified by use | C-05 and DM-01; see the rows. |
 | A-05, Q-04 | **Open** | No official rules page was found; R-06 (#6) needs the link from the owner. Nothing in the code depends on it; the evidence list does. |
 | E-02, H-03 | Done in R-02 (#2) | Section 11: seven cases, five on the ledger with their transactions, two refused by the network. |
-| E-04, H-01 | Deferred to R-04 (#4) | The sender matrix is a positioning question (TR-01). The demo payer is a script that builds the SAC transfer itself (DM-01), which does not need any wallet. |
+| E-04, H-01 | Done in part in R-04 (#4), section 12 | The sender matrix is a positioning question (TR-01). The demo payer is a script that builds the SAC transfer itself (DM-01), which does not need any wallet. Measured: js-stellar-sdk 17.5.0 and stellar-cli 30.1.0 send. Not measured: any wallet, older SDK versions, other languages. |
 | E-06, H-04 | E-06 done; H-04 partly supported; building it is post-MVP | P-08 (#63), [classic-deposits](classic-deposits.md). |
 
 Design changes the results forced, already made in the code and the docs: the SAC stores its asset code padded with NUL bytes and the parser strips them (found by DM-01, fixed in #175); everything else matched the plan.
@@ -174,3 +174,24 @@ What the cases decide:
 Side effect to know before the next demo run: the demo vault now holds, read from the chain after the run, `25.3` MUXUSD and `0.1` AUTHREQ. `0.3` MUXUSD of it is this run (`0.1` each from the transfers with ids `0` and `2^64-1`, and `0.1` from the mint to id `1002`; the transfer to the undeployed contract went elsewhere) and all of the AUTHREQ is. A database that has not indexed these ledgers will show that difference in a reconciliation of the vault; one that follows the chain from before ledger 6419501 books them as unattributed.
 
 Not covered: `AUTH_REQUIRED` with a *payer* as sender (the issuer's mint was used, which has the same receiver-side check); the revocation of an authorization after a payment; clawback (T-17, the live test still has no run).
+
+## 12. R-04 results: who can pay a `W...` today (E-04, 2026-12-25)
+
+Experiment E-04 asked which senders can target a `W...`. Only what could be run on this machine was measured; every other row says "not tested" and is not a claim either way. The destination was a `W...` of the demo vault (`CD2ZKRSC...L7DG`, id 5) and the asset the demo's `MUXUSD`.
+
+| Sender | Version | Result | Evidence and notes |
+|---|---|---|---|
+| `@stellar/stellar-sdk` (`addSacTransferOperation`, `encodeMuxedContractAddress`) | 17.5.0 | **Sends** | Live on testnet many times: R-01, R-02 (ids `0` and `2^64-1`), DM-01, DM-03, QA-03. The SDK also refuses an amount above `i64::MAX` before any call (section 11). Node 22.12 or later. |
+| `@muxpay/sdk` `buildSacTransfer` | this repository | **Sends** | Builds the unsigned transaction over the SDK above; used by the demo's payers (DM-01). |
+| `stellar` CLI (`stellar contract invoke ... -- transfer --to W...`) | 30.1.0 (`91ab0ef3`) | **Sends** | Simulation succeeds and the event carries `to_muxed_id` (u64 `5`). The built transaction holds the `W...` as the `to` argument. A real send: transaction `68a90d6bce07345ce62b4990171c3e19007a6228fefa70feaba94fd7f25f0754`, ledger 6438288, `SUCCESS`, the vault's balance went from 253000000 to 254000000 stroops of `MUXUSD`, event `to_muxed_id` = 5. The CLI's own help for `--to` lists a muxed contract (`W13...`) among the accepted values. Needs no code: one command. |
+| Older `@stellar/stellar-sdk` versions | not tested | Unknown | Downloading them was not part of the approval. `docs/research/ecosystem-analysis.md` says `W...` needs 17.3.0 or later; that comes from release notes and was not checked here, so the minimum version is **not** established by us. |
+| Freighter, Lobstr, xBull, Albedo, Hana and other wallets | not tested | Unknown | A wallet needs its browser extension or app and a funded account, which this machine does not have, and the rest of the tests here are scripts. A web search on 2026-12-25 found no official statement either way. H-01 (ordinary wallets cannot send to a `W...`) stays a hypothesis. |
+| Stellar Laboratory | not tested | Unknown | |
+| Go, Python, Java, Rust (non-`soroban-sdk`) SDKs | not tested | Unknown | |
+
+What this changes:
+
+1. **Positioning.** Any programmatic payer can pay a `W...` today with a library or a CLI that is current; nothing in these results says a customer can pay from the wallet they already use. The text in [competitive-positioning](../product/competitive-positioning.md) already avoids "solves wallet compatibility", and now says what was measured.
+2. **The sender helper matters.** `@muxpay/sdk/stellar` is the supported way in the MVP, because it is the only sender we have shown end to end together with the receiving side.
+3. **What would settle H-01.** One test per wallet with a real account on testnet (paste a `W...` as the recipient, or find that it is refused or that it sends a classic payment), and one install of each older SDK major; both are cheap but need hands on the wallets and an approval to download.
+
