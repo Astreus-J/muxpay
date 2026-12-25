@@ -1,13 +1,16 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { PrismaPg } from "@prisma/adapter-pg";
+import pg from "pg";
 import type { GetEventsRequest, GetEventsResponse, RpcContractEvent } from "@muxpay/stellar";
+import { PrismaClient } from "../generated/prisma/client.js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase, resetDatabase, shouldRunDatabaseTests, type TestDatabase } from "../database/test-database.js";
 import { accountAddress, contractAddress, eventIdAt, removalEvent, sacEvent } from "../testing/sac-events.js";
 import { IndexerLoop, type EventPage, type EventSource, type IndexerLogger } from "./indexer-loop.js";
 import { StreamLockLostError } from "./stream-errors.js";
 import { PaymentMatcher } from "./payment-matcher.js";
-import { PostgresPageSink } from "./postgres-page-sink.js";
+import { PostgresPageSink, type PostgresPageSinkOptions } from "./postgres-page-sink.js";
 
 /**
  * I-05: the proof that the indexer does nothing twice and leaves nothing half done (T-02, FR-14, NFR-02, NFR-07).
@@ -92,9 +95,10 @@ class Feeder {
   constructor(
     readonly streamKey: string,
     readonly sacs: string[] = [SAC],
+    prisma: PostgresPageSinkOptions["prisma"] = db.prisma,
   ) {
     this.sink = new PostgresPageSink({
-      prisma: db.prisma,
+      prisma,
       databaseUrl: db.url,
       network: "testnet",
       handler: new PaymentMatcher({ network: "testnet", logger: quiet }),
@@ -382,7 +386,13 @@ describe.skipIf(!shouldRunDatabaseTests)("replay and recovery of the indexer (I-
     });
 
     it("a backend killed in the middle of the transaction leaves nothing, and the page applies afterwards", async () => {
-      const f = feeder(REFERENCE_STREAM);
+      // The page goes through a pool of its own, so that the server ending one of its connections is reported to a listener
+      // here and not to the pool of the other tests.
+      const pool = new pg.Pool({ connectionString: db.url, max: 5 });
+      pool.on("error", () => undefined);
+      const doomed = new PrismaClient({ adapter: new PrismaPg(pool) });
+      const f = new Feeder(REFERENCE_STREAM, [SAC], doomed);
+      feeders.push(f);
       const pages = pagesOf(SCRIPT);
       await f.accept(pages[0] ?? []);
       const before = await picture();
@@ -398,7 +408,7 @@ describe.skipIf(!shouldRunDatabaseTests)("replay and recovery of the indexer (I-
       let killed = 0;
       for (let tries = 0; tries < 100 && killed === 0; tries++) {
         const { rows } = await db.pool.query<{ killed: boolean }>(
-          `SELECT pg_terminate_backend(pid) AS killed FROM pg_stat_activity WHERE wait_event = 'PgSleep' AND pid <> pg_backend_pid()`,
+          `SELECT pg_terminate_backend(pid) AS killed FROM pg_stat_activity WHERE wait_event = 'PgSleep' AND datname = current_database() AND pid <> pg_backend_pid()`,
         );
         killed = rows.filter((r) => r.killed).length;
         if (killed === 0) await new Promise((resolve) => setTimeout(resolve, 20));
@@ -411,6 +421,8 @@ describe.skipIf(!shouldRunDatabaseTests)("replay and recovery of the indexer (I-
       f.reset(pages[0]?.[pages[0].length - 1]?.id ?? null);
       for (const events of pages.slice(1)) await f.accept(events);
       expect(await picture()).toEqual(reference);
+      await doomed.$disconnect();
+      await pool.end().catch(() => undefined);
     }, 30_000);
   });
 
