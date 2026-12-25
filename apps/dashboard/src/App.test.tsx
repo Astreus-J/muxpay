@@ -16,13 +16,13 @@ function keyResponse(scopes: readonly string[] = ["read"]): Response {
 
 /** What the API holds for the pages behind the gate; tests change it between polls. */
 let feedPayments: unknown[] = [];
+/** What the readiness probe answers; `null` makes it fail. */
+let healthBody: unknown = { status: "ok", checks: {}, indexer: { health: "ok", lagLedgers: 3, lastLedger: 1200, latestLedger: 1203, reasons: [] } };
 
 /** Answers by URL after the first call, so pages that poll get a fresh, readable body every time. */
 function routed(url: string): Response {
   if (url.endsWith("/v1/api-keys/current")) return keyResponse();
-  if (url.endsWith("/health/ready")) {
-    return jsonResponse({ status: "ok", checks: {}, indexer: { health: "ok", lagLedgers: 3, lastLedger: 1200, latestLedger: 1203, reasons: [] } });
-  }
+  if (url.endsWith("/health/ready")) return healthBody === null ? new Response("down", { status: 500 }) : jsonResponse(healthBody);
   if (url.includes("/v1/payments")) {
     const data = url.includes("status=unattributed") ? feedPayments.filter((item) => (item as { status: string }).status === "unattributed") : feedPayments;
     return jsonResponse({ data, nextCursor: null });
@@ -65,6 +65,7 @@ async function connect(): Promise<void> {
 
 beforeEach(() => {
   feedPayments = [];
+  healthBody = { status: "ok", checks: {}, indexer: { health: "ok", lagLedgers: 3, lastLedger: 1200, latestLedger: 1203, reasons: [] } };
 });
 
 describe("dashboard scaffold", () => {
@@ -297,4 +298,60 @@ describe("dashboard scaffold", () => {
     expect(await screen.findByText("New")).toBeTruthy();
     expect(summary.textContent).toContain("Payments3");
   }, 10_000);
+  const row = (n: number) => ({
+    id: `01890000-0000-7000-8000-${String(n).padStart(12, "0")}`,
+    status: "confirmed",
+    customerId: null,
+    destinationId: null,
+    vaultId: "01890000-0000-7000-8000-0000000000f1",
+    assetId: "01890000-0000-7000-8000-0000000000a1",
+    amount: "1",
+    from: null,
+    txHash: "ab".repeat(32),
+    ledger: n,
+    eventId: `${n}-0`,
+    occurredAt: `2026-12-24T12:00:${String(n).padStart(2, "0")}.000Z`,
+  });
+
+  it("lists only the ten newest payments on the overview, and all of them on the payments page", async () => {
+    feedPayments = Array.from({ length: 12 }, (_, i) => row(i + 1));
+    stubFetch();
+    renderApp();
+    await connect();
+
+    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(10));
+    expect(screen.getByRole("region", { name: "Summary" }).textContent).toContain("Payments12");
+
+    fireEvent.click(screen.getByRole("link", { name: "Payments" }));
+    await screen.findByRole("heading", { level: 1, name: "Payments" });
+    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(12));
+  });
+
+  it.each([
+    [1, "Indexer lag1 ledgerIndexer ok"],
+    [0, "Indexer lag0 ledgersIndexer ok"],
+    [null, "Indexer lag—Indexer ok"],
+  ])("shows an indexer lag of %s as '%s'", async (lagLedgers, expected) => {
+    healthBody = { status: "ok", checks: {}, indexer: { health: "ok", lagLedgers, lastLedger: 1200, latestLedger: 1203, reasons: [] } };
+    stubFetch();
+    renderApp();
+    await connect();
+
+    const summary = screen.getByRole("region", { name: "Summary" });
+    await waitFor(() => expect(summary.textContent).toContain(expected));
+  });
+
+  it("says the health probe could not be read, and still shows the payments", async () => {
+    healthBody = null;
+    feedPayments = [row(1)];
+    stubFetch();
+    renderApp();
+    await connect();
+
+    const summary = screen.getByRole("region", { name: "Summary" });
+    await waitFor(() => expect(summary.textContent).toContain("Payments1"));
+    expect(summary.textContent).toContain("Indexer lag—");
+    expect(summary.textContent).toContain("The health probe could not be read.");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  });
 });

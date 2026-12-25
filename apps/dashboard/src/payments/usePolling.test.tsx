@@ -104,6 +104,38 @@ describe("usePolling", () => {
     expect(result.current).toMatchObject({ data: "third", error: null });
   });
 
+  it("does not start a second load when the page is shown again while one is still running", async () => {
+    let finish: (value: string) => void = () => undefined;
+    const load = vi.fn(() => new Promise<string>((resolve) => (finish = resolve)));
+    renderHook(() => usePolling(load));
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      setHidden(true);
+      setHidden(false);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      finish("done");
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not load again after unmount when the next poll was already scheduled", async () => {
+    const load = vi.fn(() => Promise.resolve("x"));
+    const { unmount } = renderHook(() => usePolling(load));
+    await flush();
+    expect(load).toHaveBeenCalledTimes(1);
+
+    unmount();
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3));
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   it("stops polling and drops a late answer after unmount", async () => {
     let finish: (value: string) => void = () => undefined;
     const load = vi.fn(() => new Promise<string>((resolve) => (finish = resolve)));

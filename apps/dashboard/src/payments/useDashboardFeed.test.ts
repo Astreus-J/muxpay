@@ -1,7 +1,8 @@
+import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { DashboardApi } from "../api/client.js";
-import type { ListPaymentsQuery, Payment, PaymentPage } from "../api/types.js";
-import { FEED_PAGE_LIMIT, PaymentHistory } from "./useDashboardFeed.js";
+import type { ListPaymentsQuery, Payment, PaymentPage, ReadyHealth } from "../api/types.js";
+import { FEED_PAGE_LIMIT, PaymentHistory, useDashboardFeed, useLookups, useNewIds } from "./useDashboardFeed.js";
 
 function payment(id: string, occurredAt: string): Payment {
   return {
@@ -73,5 +74,78 @@ describe("PaymentHistory", () => {
     expect(await history.poll()).toEqual([]);
     expect(await history.poll()).toEqual([]);
     expect(queries).toEqual([{ limit: FEED_PAGE_LIMIT }, { limit: FEED_PAGE_LIMIT }]);
+  });
+});
+
+describe("useDashboardFeed", () => {
+  const health: ReadyHealth = { status: "ok", indexer: { health: "ok", lagLedgers: 1, lastLedger: 10, latestLedger: 11, reasons: [] } };
+
+  it("counts only the unattributed payments, out of all that it holds", async () => {
+    const rows = [
+      { ...payment("p1", at(1)), status: "confirmed" as const },
+      { ...payment("p2", at(2)), status: "unattributed" as const },
+      { ...payment("p3", at(3)), status: "confirmed" as const },
+      { ...payment("p4", at(4)), status: "reversed" as const },
+    ];
+    const { api } = fakeApi(rows);
+    const readHealth = vi.fn(() => Promise.resolve(health));
+
+    const { result } = renderHook(() => useDashboardFeed(Object.assign(api, { readHealth })));
+
+    await waitFor(() => expect(result.current.data).not.toBeNull());
+    expect(result.current.data?.payments).toHaveLength(4);
+    expect(result.current.data?.unattributedCount).toBe(1);
+    expect(result.current.data?.health).toEqual(health);
+  });
+
+  it("still shows the payments, with no health, when the probe cannot be read", async () => {
+    const { api } = fakeApi([payment("p1", at(1))]);
+    const readHealth = vi.fn(() => Promise.reject(new Error("probe down")));
+
+    const { result } = renderHook(() => useDashboardFeed(Object.assign(api, { readHealth })));
+
+    await waitFor(() => expect(result.current.data).not.toBeNull());
+    expect(result.current.error).toBeNull();
+    expect(result.current.data?.payments).toHaveLength(1);
+    expect(result.current.data?.health).toBeNull();
+  });
+});
+
+describe("useLookups", () => {
+  it("maps each asset by id and each vault to its own network", async () => {
+    const asset = { id: "a1", network: "mainnet", sacContractId: "C", code: "USDC", issuer: "G", decimals: 7 };
+    const api = {
+      listAssets: vi.fn(() => Promise.resolve({ data: [asset], nextCursor: null })),
+      listVaults: vi.fn(() =>
+        Promise.resolve({
+          data: [
+            { id: "v-main", network: "mainnet" },
+            { id: "v-test", network: "testnet" },
+          ],
+          nextCursor: null,
+        }),
+      ),
+    } as unknown as DashboardApi;
+
+    const { result } = renderHook(() => useLookups(api));
+
+    await waitFor(() => expect(result.current.assets.size).toBe(1));
+    expect(result.current.assets.get("a1")?.code).toBe("USDC");
+    expect(result.current.networks.get("v-main")).toBe("mainnet");
+    expect(result.current.networks.get("v-test")).toBe("testnet");
+  });
+});
+
+describe("useNewIds", () => {
+  it("marks nothing new on the first answer, and then only the ids that were not there before", () => {
+    const first = [payment("p1", at(1)), payment("p2", at(2))];
+    const { result, rerender } = renderHook(({ payments }) => useNewIds(payments), { initialProps: { payments: first } });
+    expect([...result.current]).toEqual([]);
+
+    rerender({ payments: [payment("p3", at(3)), ...first] });
+    expect([...result.current]).toEqual(["p3"]);
+
+    rerender({ payments: [payment("p3", at(3)), ...first] });
+    expect([...result.current]).toEqual([]);
   });
 });
