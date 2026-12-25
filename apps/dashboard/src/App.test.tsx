@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.js";
 
 const KEY = `mpk_0123456789ab_${"a".repeat(64)}`;
@@ -14,8 +14,30 @@ function keyResponse(scopes: readonly string[] = ["read"]): Response {
   return jsonResponse({ id: KEY_ID, scopes });
 }
 
+/** What the API holds for the pages behind the gate; tests change it between polls. */
+let feedPayments: unknown[] = [];
+
+/** Answers by URL after the first call, so pages that poll get a fresh, readable body every time. */
+function routed(url: string): Response {
+  if (url.endsWith("/v1/api-keys/current")) return keyResponse();
+  if (url.endsWith("/health/ready")) {
+    return jsonResponse({ status: "ok", checks: {}, indexer: { health: "ok", lagLedgers: 3, lastLedger: 1200, latestLedger: 1203, reasons: [] } });
+  }
+  if (url.includes("/v1/payments")) {
+    const data = url.includes("status=unattributed") ? feedPayments.filter((item) => (item as { status: string }).status === "unattributed") : feedPayments;
+    return jsonResponse({ data, nextCursor: null });
+  }
+  return jsonResponse({ data: [], nextCursor: null });
+}
+
+/** The first call (the key check) gets `response`; every later call is answered by `routed`. */
 function stubFetch(response: Response = keyResponse()): ReturnType<typeof vi.fn> {
-  const fetchMock = vi.fn((): Promise<Response> => Promise.resolve(response));
+  let first = true;
+  const fetchMock = vi.fn((input: string): Promise<Response> => {
+    if (!first) return Promise.resolve(routed(input));
+    first = false;
+    return Promise.resolve(response);
+  });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -40,6 +62,10 @@ async function connect(): Promise<void> {
   await submitKey();
   await screen.findByRole("heading", { level: 1, name: "Overview" });
 }
+
+beforeEach(() => {
+  feedPayments = [];
+});
 
 describe("dashboard scaffold", () => {
   it("opens on the connect screen and shows no navigation before a key is verified", () => {
@@ -80,7 +106,7 @@ describe("dashboard scaffold", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "Payments" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Payments" })).toBeTruthy();
-    expect(screen.getByText("Payment feed placeholder")).toBeTruthy();
+    expect(await screen.findByText("No payments yet. New ones appear here within a few seconds.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("link", { name: "Customers" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Customers" })).toBeTruthy();
@@ -231,4 +257,44 @@ describe("dashboard scaffold", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("The API did not say what this key may do.");
     expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
   });
+
+  it("shows the counts, the indexer lag and the newest payments, and a new payment appears without a refresh", async () => {
+    const payment = (id: string, status: string) => ({
+      id,
+      status,
+      customerId: status === "unattributed" ? null : "01890000-0000-7000-8000-0000000000c1",
+      destinationId: null,
+      vaultId: "01890000-0000-7000-8000-0000000000f1",
+      assetId: "01890000-0000-7000-8000-0000000000a1",
+      amount: "10000000",
+      from: null,
+      txHash: "ab".repeat(32),
+      ledger: 1200,
+      eventId: "0000001200-0000",
+      occurredAt: "2026-12-24T12:00:00.000Z",
+    });
+    feedPayments = [payment("01890000-0000-7000-8000-000000000001", "confirmed"), payment("01890000-0000-7000-8000-000000000002", "unattributed")];
+    stubFetch();
+    renderApp();
+    await connect();
+
+    const summary = screen.getByRole("region", { name: "Summary" });
+    await waitFor(() => {
+      expect(summary.textContent).toContain("Payments2");
+    });
+    expect(summary.textContent).toContain("Unattributed1");
+    expect(summary.textContent).toContain("Indexer lag3 ledgers");
+    expect(summary.textContent).toContain("last ledger 1200");
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+
+    feedPayments = [payment("01890000-0000-7000-8000-000000000003", "confirmed"), ...feedPayments];
+    await waitFor(
+      () => {
+        expect(screen.getAllByRole("listitem")).toHaveLength(3);
+      },
+      { timeout: 4_000 },
+    );
+    expect(await screen.findByText("New")).toBeTruthy();
+    expect(summary.textContent).toContain("Payments3");
+  }, 10_000);
 });

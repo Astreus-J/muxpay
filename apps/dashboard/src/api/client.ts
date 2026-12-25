@@ -1,5 +1,15 @@
 import { MuxPay, MuxPayError, type FetchLike } from "@muxpay/sdk";
-import type { ApiKeyScope, CurrentApiKey, CustomerPage, ListCustomersQuery, ListPaymentsQuery, PaymentPage } from "./types.js";
+import type {
+  ApiKeyScope,
+  AssetPage,
+  CurrentApiKey,
+  CustomerPage,
+  ListCustomersQuery,
+  ListPaymentsQuery,
+  PaymentPage,
+  ReadyHealth,
+  VaultPage,
+} from "./types.js";
 
 export interface DashboardApiOptions {
   readonly apiKey: string;
@@ -17,9 +27,11 @@ export interface DashboardApiOptions {
 export class DashboardApi {
   readonly baseUrl: string;
   readonly #client: MuxPay;
+  readonly #fetch: FetchLike;
 
   constructor(options: DashboardApiOptions) {
     this.baseUrl = options.baseUrl;
+    this.#fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
     this.#client = new MuxPay({
       apiKey: options.apiKey,
       baseUrl: options.baseUrl,
@@ -44,6 +56,26 @@ export class DashboardApi {
 
   listPayments(query: ListPaymentsQuery = {}): Promise<PaymentPage> {
     return this.#client.http.request<PaymentPage>({ method: "GET", path: "/payments", query: { ...query } });
+  }
+
+  /** The registered assets, for the code and decimals of each payment's amount. */
+  listAssets(): Promise<AssetPage> {
+    return this.#client.http.request<AssetPage>({ method: "GET", path: "/assets", query: { limit: 100 } });
+  }
+
+  /** The tenant's vaults, for the network each payment's explorer link points at. */
+  listVaults(): Promise<VaultPage> {
+    return this.#client.http.request<VaultPage>({ method: "GET", path: "/vaults", query: { limit: 100 } });
+  }
+
+  /**
+   * `GET /health/ready`: public and unversioned, so it is read without the key. A 503 carries the same
+   * body (a probe failed), so both are read; anything else is an error.
+   */
+  async readHealth(): Promise<ReadyHealth> {
+    const response = await this.#fetch(`${this.baseUrl.replace(/\/+$/, "")}/health/ready`, { method: "GET", headers: { Accept: "application/json" } });
+    if (response.status !== 200 && response.status !== 503) throw new MuxPayError(`The health probe answered with status ${response.status}.`);
+    return (await response.json()) as ReadyHealth;
   }
 }
 

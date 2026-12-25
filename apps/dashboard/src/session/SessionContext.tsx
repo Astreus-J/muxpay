@@ -53,3 +53,10 @@ export function useSession(): SessionContextValue {
   if (value === null) throw new Error("useSession must be used inside SessionProvider.");
   return value;
 }
+
+/** The API of the connected session. Routed pages render only behind the connect gate, so it is always there. */
+export function useApi(): DashboardApi {
+  const { session } = useSession();
+  if (session === null) throw new Error("useApi must be used behind the connect screen.");
+  return session.api;
+}
