@@ -1,20 +1,20 @@
 {
-    "data": [
+  "data": [
+    {
+      "id": "01a2aec0-777a-70fd-8892-c15dd36ebc40",
+      "network": "testnet",
+      "contractId": "CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG",
+      "wasmHash": "2ffaed6076f0f033da210c4fb1d98b315857c73ec686ab517ff54dc209ffefba",
+      "status": "verified",
+      "registeredFromLedger": "6440903",
+      "createdAt": "2026-12-25T19:49:38.810Z",
+      "assets": [
         {
-            "id": "01a2aec0-777a-70fd-8892-c15dd36ebc40",
-            "network": "testnet",
-            "contractId": "CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG",
-            "wasmHash": "2ffaed6076f0f033da210c4fb1d98b315857c73ec686ab517ff54dc209ffefba",
-            "status": "verified",
-            "registeredFromLedger": "6440903",
-            "createdAt": "2026-12-25T19:49:38.810Z",
-            "assets": [
-                {
-                    "assetId": "01a2aec0-766c-700d-a035-45fb49ef0dfa",
-                    "enabled": true
-                }
-            ]
+          "assetId": "01a2aec0-766c-700d-a035-45fb49ef0dfa",
+          "enabled": true
         }
-    ],
-    "nextCursor": null
+      ]
+    }
+  ],
+  "nextCursor": null
 }

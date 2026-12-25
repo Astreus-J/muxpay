@@ -1,9 +1,9 @@
 {
-    "customerId": "01a2aec0-78a5-719a-a991-27a1b5372cfc",
-    "balances": [
-        {
-            "assetId": "01a2aec0-766c-700d-a035-45fb49ef0dfa",
-            "amount": "75000000"
-        }
-    ]
+  "customerId": "01a2aec0-78a5-719a-a991-27a1b5372cfc",
+  "balances": [
+    {
+      "assetId": "01a2aec0-766c-700d-a035-45fb49ef0dfa",
+      "amount": "75000000"
+    }
+  ]
 }
