@@ -2,6 +2,7 @@ import { HttpClient, type HttpClientInternals, type HttpClientOptions } from "./
 import { AssetsResource } from "./resources/assets.js";
 import { CustomersResource } from "./resources/customers.js";
 import { DestinationsResource } from "./resources/destinations.js";
+import { PaymentsResource } from "./resources/payments.js";
 import { VaultsResource } from "./resources/vaults.js";
 import { WebhookEndpointsResource } from "./resources/webhook-endpoints.js";
 
@@ -31,13 +32,15 @@ function consoleWarn(message: string): void {
 }
 
 /**
- * The MuxPay API client. Typed resources sit on top of `http`: `customers`, `vaults`, `assets`,
+ * The MuxPay API client. Typed resources sit on top of `http`: `customers`, `payments`, `vaults`, `assets`,
  * `destinations` and `webhookEndpoints`.
  */
 export class MuxPay {
   /** The HTTP layer every resource uses. */
   readonly http: HttpClient;
-  /** Customer create, list, read and update. */
+  /** Payment reads and async-iterator pagination. */
+  readonly payments: PaymentsResource;
+  /** Customer create, list, read, update and attributed balances. */
   readonly customers: CustomersResource;
   /** Vault registration, list, read and asset enablement. */
   readonly vaults: VaultsResource;
@@ -50,6 +53,7 @@ export class MuxPay {
 
   constructor(options: MuxPayOptions, internals?: HttpClientInternals) {
     this.http = new HttpClient(options, internals);
+    this.payments = new PaymentsResource(this.http);
     this.customers = new CustomersResource(this.http);
     this.vaults = new VaultsResource(this.http);
     this.assets = new AssetsResource(this.http);

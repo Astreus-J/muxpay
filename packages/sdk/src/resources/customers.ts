@@ -1,4 +1,4 @@
-import type { CreateCustomerInput, Customer, Page, UpdateCustomerInput } from "@muxpay/shared";
+import type { Balances, CreateCustomerInput, Customer, Page, UpdateCustomerInput } from "@muxpay/shared";
 import type { HttpClient } from "../http.js";
 import { mutationOptions, type MutationOptions } from "./options.js";
 import { paginated, type PageRequest, type Paginated } from "./pagination.js";
@@ -32,6 +32,14 @@ export class CustomersResource {
       path: `/customers/${encodeURIComponent(id)}`,
       body: input,
       ...mutationOptions(options),
+    });
+  }
+
+  /** What a customer holds per asset, read from the ledger postings. */
+  balances(customerId: string): Promise<Balances> {
+    return this.http.request<Balances>({
+      method: "GET",
+      path: `/customers/${encodeURIComponent(customerId)}/balances`,
     });
   }
 }

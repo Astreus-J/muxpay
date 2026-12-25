@@ -12,10 +12,11 @@ export {
   DestinationsResource,
   mutationOptions,
   paginated,
+  PaymentsResource,
   VaultsResource,
   WebhookEndpointsResource,
 } from "./resources/index.js";
-export type { ListDestinationsParams, MutationOptions, Page, PageRequest, Paginated } from "./resources/index.js";
+export type { ListDestinationsParams, ListPaymentsParams, MutationOptions, Page, PageRequest, Paginated } from "./resources/index.js";
 export {
   apiErrorFor,
   AuthenticationError,
@@ -33,15 +34,20 @@ export type { ApiErrorResponse, SignatureErrorCode } from "./errors.js";
 export type {
   ApiErrorCode,
   Asset,
+  Balances,
   CreateCustomerInput,
   CreateDestinationInput,
   CreatedWebhookEndpoint,
   CreateWebhookEndpointInput,
   Customer,
+  CustomerBalance,
   Destination,
   Network,
+  Payment,
   PaymentConfirmedData,
   PaymentConfirmedEvent,
+  PaymentFilters,
+  PaymentStatus,
   PaymentUnattributedData,
   PaymentUnattributedEvent,
   ProblemDetails,
@@ -54,6 +60,8 @@ export type {
   UpdateCustomerInput,
   Vault,
   VaultAsset,
+  VaultAssetBalance,
+  VaultBalances,
   WebhookEndpoint,
   WebhookEndpointList,
   WebhookEndpointStatus,
