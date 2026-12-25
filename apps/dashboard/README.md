@@ -1,6 +1,6 @@
 # apps/dashboard
 
-Status: **In progress** — scaffold (D-01) and pasted-key authentication (D-02) on `develop`; the live feed, customer views and settings arrive with D-03, D-04 and D-06.
+Status: **In progress** — scaffold (D-01), pasted-key authentication (D-02) and the live overview and payment feed (D-03); customer views, payment detail and settings arrive with D-04, D-05 and D-06.
 
 Optional read-only React dashboard (P1). See [MVP scope](../../docs/product/mvp-scope.md).
 
@@ -10,6 +10,8 @@ Optional read-only React dashboard (P1). See [MVP scope](../../docs/product/mvp-
 - **Routing** with React Router: `/` (Overview), `/payments`, `/customers`, `/settings` and a not-found route, all inside one base layout with a skip link, primary navigation, read-only status and a disconnect action. The route pages are deliberate placeholders until D-03, D-04 and D-06.
 - **SDK-backed API client** (`src/api/client.ts`): a `DashboardApi` built on `@muxpay/sdk`'s `MuxPay` client, so bearer auth, timeouts, retries and typed errors (`AuthenticationError`, `PermissionError`, `RateLimitError`, ...) match every other SDK consumer. It exposes `verifyReadAccess()` (reads `GET /v1/api-keys/current` and returns the key's scopes), `listCustomers()` and `listPayments()`; response types live in `src/api/types.ts` and mirror the published API contract until the SDK resource helpers (K-03/K-04) replace them with shared types.
 - **Pasted-key authentication (D-02)**: the operator pastes a read-scoped key on the first screen. It is verified with `GET /v1/api-keys/current` before the shell appears, is kept in React memory for the tab only (never localStorage, sessionStorage or cookies), and is never rendered back. Refreshing the page or **Disconnect** drops it, so the key has to be pasted again. A key with the `write` or `admin` scope is accepted but marked "Key can write" and warned about on every page until it is disconnected; an answer without scopes is refused rather than assumed read-only.
+
+- **Live overview and payment feed (D-03)**: the overview shows three cards — payments, unattributed payments and the indexer's lag from the public `GET /health/ready` probe — and the ten newest payments; `/payments` lists them all, newest first. The API lists payments oldest first, so the first poll reads every page and later polls ask only from the newest `occurredAt` already held (`PaymentHistory`), skipping ids they hold; a status that changes after a payment was read (a manual reversal) shows on the next page load. Each row has a status badge (`confirmed`, `unattributed`, `reversed`), the amount in the asset's code and decimals (exact, with `BigInt`), the customer and a link to the transaction on stellar.expert for the vault's network; payments that arrived since the last poll are marked **New**. Polling (`src/payments/usePolling.ts`) runs every 3 seconds, never two requests at once, backs off to 30 seconds while the tab is hidden and polls at once when it is shown again; a failed poll keeps the last answer on screen and says it is retrying. One keyed request a poll (more only when a page fills) stays well under the default 120 per minute per key.
 
 ### Demo-grade authentication
 
@@ -29,7 +31,7 @@ npm run typecheck -w @muxpay/dashboard
 npm run dev -w @muxpay/dashboard             # Vite dev server on http://localhost:5173
 ```
 
-The development and preview servers proxy `/v1` to `http://127.0.0.1:3000` (`vite.config.ts`), so the API runs unchanged on its default port with no CORS change. Start it with the commands in [apps/api README](../api/README.md) and seed a tenant with a `read`-scoped key (`node dist/cli/seed-tenant.js --name demo --scopes read`). Paste that key into the connect screen.
+The development and preview servers proxy `/v1` and `/health` to `http://127.0.0.1:3000` (`vite.config.ts`), so the API runs unchanged on its default port with no CORS change. Start it with the commands in [apps/api README](../api/README.md) and seed a tenant with a `read`-scoped key (`node dist/cli/seed-tenant.js --name demo --scopes read`). Paste that key into the connect screen.
 
 For a deployed build on a different origin, set `VITE_MUXPAY_API_URL` to the API origin and allow-list the dashboard origin on the API, as required by [API security](../../docs/security/api-security.md); the API enables no CORS by default. Serving the static bundle behind the same origin as the API (reverse proxy) needs neither.
 
@@ -39,7 +41,8 @@ For a deployed build on a different origin, set `VITE_MUXPAY_API_URL` to the API
 src/
   api/          DashboardApi over @muxpay/sdk, response types, error messages
   components/   BrandMark, PageHeader, base Layout (nav + shell)
-  pages/        Overview, Payments, Customers, Settings, NotFound placeholders
+  pages/        Overview (cards + latest payments), Payments (live feed), Customers, Settings, NotFound
+  payments/     polling hook, feed data hooks, PaymentFeed, amount and explorer-link formatting
   session/      SessionProvider (memory-only session), ConnectScreen
   testing/      Vitest setup (RTL cleanup, storage reset)
   App.tsx       routes; the connect screen gates the shell
@@ -47,6 +50,6 @@ src/
   main.tsx      React entry with BrowserRouter
 ```
 
-Tests fail if the key is rendered or stored, if connect does not use the SDK with a bearer header, if routing/layout disappears, or if an authentication error echoes the key. `src/api/client.test.ts` checks the SDK request shape; `src/App.test.tsx` covers the connect gate, navigation, disconnect, not-found route and the write-key warning.
+Tests fail if the key is rendered or stored, if connect does not use the SDK with a bearer header, if routing/layout disappears, or if an authentication error echoes the key. `src/api/client.test.ts` checks the SDK request shape; `src/App.test.tsx` covers the connect gate, navigation, disconnect, not-found route, the write-key warning and a new payment appearing on the overview without a refresh; `src/payments/` tests the polling cadence with fake timers, the feed rows and the amount formatting.
 
 Related issues: D-01..D-06

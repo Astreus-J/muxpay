@@ -9,6 +9,8 @@ const API_PROXY_TARGET = "http://127.0.0.1:3000";
 
 const proxy = {
   "/v1": { target: API_PROXY_TARGET, changeOrigin: false },
+  // The overview reads the indexer lag from the public readiness probe.
+  "/health": { target: API_PROXY_TARGET, changeOrigin: false },
 };
 
 export default defineConfig({
