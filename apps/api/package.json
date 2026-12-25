@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@muxpay/config": "*",
+    "@muxpay/sdk": "*",
     "@nestjs/testing": "12.7.3",
     "@stellar/stellar-sdk": "^17.5.0",
     "@types/pg": "8.23.1",

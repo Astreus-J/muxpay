@@ -89,6 +89,10 @@ const balances = await muxpay.customers.balances(customerId);
 - `payments.get(id)` reads one payment with its chain evidence (`txHash`, `ledger`, `eventId`).
 - `customers.balances(customerId)` reads attributed balances per asset from the ledger; amounts are decimal strings.
 
+## Contract with the API
+
+The SDK's types come from the schemas of `@muxpay/shared`, which the API's responses are built from, and `docs/api/openapi.json` is generated from the same code. `npm run test:contract` (CI job `sdk-contract`, K-05) runs this SDK against the real HTTP application on a test database and checks every response it returns against that document and against the shared schemas, field by field: a field renamed, dropped, added or retyped in the API fails the job, as does a spec that was not regenerated. It also covers pagination across pages, filters, the typed errors (`NotFoundError`, `AuthenticationError`, `PermissionError`, `ValidationError`, `ConflictError`), idempotent replays and tenant isolation. The SDK has no method yet for the correction, adjustment and reconciliation routes (`reverse`, `assign`, `adjustments`, `reconciliations`); they are not part of its contract.
+
 ## Sender helper (`@muxpay/sdk/stellar`)
 
 Builds an unsigned Stellar transaction with one SAC `transfer` operation to a `W...` muxed contract address, wrapping `TransactionBuilder.addSacTransferOperation` (VF-12). It **never signs and never receives or stores a secret key**: the caller signs the returned transaction (or XDR) with its own key and submits it.

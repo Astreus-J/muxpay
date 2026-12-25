@@ -26,6 +26,8 @@
     "test": "vitest run --tags-filter=\"!integration && !testnet\"",
     "pretest:integration": "npm run prisma:generate -w @muxpay/api",
     "test:integration": "vitest run --tags-filter=integration",
+    "pretest:contract": "npm run prisma:generate -w @muxpay/api",
+    "test:contract": "vitest run --tags-filter=\"!testnet\" apps/api/src/testing/sdk-contract.integration.test.ts apps/api/src/testing/openapi-conformance.test.ts apps/api/src/openapi.test.ts",
     "pretest:testnet": "npm run prisma:generate -w @muxpay/api",
     "test:testnet": "vitest run --mode testnet --tags-filter=testnet",
     "pretest:volume": "npm run prisma:generate -w @muxpay/api",
