@@ -95,7 +95,7 @@ export function OverviewPage(): ReactNode {
           </h2>
           <FeedStatus updatedAt={feed.updatedAt} error={feed.error} />
         </div>
-        {feed.data === null ? null : <PaymentFeed payments={feed.data.payments.slice(0, OVERVIEW_FEED_SIZE)} lookups={lookups} fresh={fresh} />}
+        {feed.data === null ? null : <PaymentFeed payments={feed.data.payments.slice(0, OVERVIEW_FEED_SIZE)} lookups={lookups} fresh={fresh} linkToDetail />}
         <Link
           to="/payments"
           className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-300 transition hover:text-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"

@@ -5,7 +5,7 @@ import { decodeCursor, toPage, type Page } from "../common/pagination.js";
 import { TenantDbService } from "../database/tenant-db.js";
 import type { Payment, Prisma } from "../generated/prisma/client.js";
 import { toAmount } from "../ledger/amounts.js";
-import type { BalancesView, ListPaymentsQuery, PaymentView, VaultBalancesView } from "./payment.dto.js";
+import type { BalancesView, ListPaymentsQuery, PaymentPostingsView, PaymentView, VaultBalancesView } from "./payment.dto.js";
 
 export const presentPayment = (row: Payment): PaymentView => ({
   id: row.id,
@@ -56,6 +56,33 @@ export class PaymentsService {
     const row = await this.db.forTenant(context).payment.findUnique({ where: { id } });
     if (row === null) throw notFound("Payment");
     return presentPayment(row);
+  }
+
+  /** The journals that book a payment and their postings, in the order they were written. */
+  async postings(context: TenantContext, paymentId: string): Promise<PaymentPostingsView> {
+    const db = this.db.forTenant(context);
+    if ((await db.payment.findUnique({ where: { id: paymentId }, select: { id: true } })) === null) throw notFound("Payment");
+    const rows = await db.posting.findMany({
+      where: { journal: { paymentId } },
+      orderBy: { id: "asc" },
+      include: {
+        journal: { select: { id: true, kind: true, createdAt: true } },
+        account: { select: { id: true, type: true, vaultId: true, customerId: true } },
+      },
+    });
+    const journals = new Map<string, PaymentPostingsView["journals"][number]>();
+    for (const row of rows) {
+      const journal = journals.get(row.journal.id) ?? {
+        id: row.journal.id,
+        kind: row.journal.kind as PaymentPostingsView["journals"][number]["kind"],
+        createdAt: row.journal.createdAt.toISOString(),
+        postings: [],
+      };
+      journal.postings.push({ id: row.id.toString(), account: row.account, assetId: row.assetId, amount: toAmount(row.amount).toString() });
+      journals.set(journal.id, journal);
+    }
+    // Journal ids are UUIDv7, so sorting by id is creation order.
+    return { paymentId, journals: [...journals.values()].sort((x, y) => (x.id < y.id ? -1 : 1)) };
   }
 
   /**

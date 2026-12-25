@@ -20,6 +20,7 @@ Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids 
 | GET | `/v1/destinations` / `/v1/destinations/{id}` | List (cursor; `customerId` and `vaultId` filters) / read | P0 (done) |
 | GET | `/v1/payments` | Filters: `customerId`, `status`, `assetId`, `vaultId`, `from`, `to`; cursor pagination | P0 (done) |
 | GET | `/v1/payments/{id}` | Read, with chain evidence (`txHash`, `ledger`, `eventId`) | P0 (done) |
+| GET | `/v1/payments/{id}/postings` | The ledger journals that book the payment (its own, then a reversal's or an adjustment's) with every posting: account, asset and a signed amount (positive debits the account, negative credits it; each journal adds up to zero). `read` scope. `404` for an unknown or another tenant's payment | P2 (done, D-05) |
 | GET | `/v1/customers/{id}/balances` | Attributed balance per asset | P0 (done) |
 | GET | `/v1/vaults/{id}/balances` | What the vault holds per asset, with the unattributed part apart | P0 (done) |
 | POST | `/v1/webhook-endpoints` | Register `{ url, events[] }` → returns secret once | P0 |

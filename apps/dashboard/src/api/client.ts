@@ -11,6 +11,7 @@ import type {
   ListPaymentsQuery,
   Payment,
   PaymentPage,
+  PaymentPostings,
   ReadyHealth,
   VaultPage,
 } from "./types.js";
@@ -89,6 +90,16 @@ export class DashboardApi {
       if (page.nextCursor === null) return { payments: newest.reverse(), total };
       cursor = page.nextCursor;
     }
+  }
+
+  /** One payment with its chain evidence. */
+  getPayment(id: string): Promise<Payment> {
+    return this.#client.payments.get(id);
+  }
+
+  /** The ledger journals that book the payment, exactly as the API returns them. */
+  getPaymentPostings(id: string): Promise<PaymentPostings> {
+    return this.#client.payments.postings(id);
   }
 
   listPayments(query: ListPaymentsQuery = {}): Promise<PaymentPage> {
