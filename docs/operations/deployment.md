@@ -107,6 +107,16 @@ setsid nohup node dist/indexer.js \           kill "$(cat indexer.pid)"
 echo $! > indexer.pid
 ```
 
+### Live feed in the terminal (DM-05)
+
+```bash
+node scripts/demo/feed.ts            # the last 5 payments, then every new one within a poll or two
+node scripts/demo/feed.ts --history 0 --interval 1
+node scripts/demo/feed.ts --once     # print what is there and stop
+```
+
+It is the dashboard's feed without a browser, for a recording or a terminal-only demo: it reads `GET /v1/payments` through the SDK with the demo tenant's key (`MUXPAY_API_KEY` or `.env.demo.tenant`; the `read` scope is enough) and prints one line per payment (time, `NEW`, status, amount, customer, ledger, short transaction hash) with the explorer link under it. A payment that changes status, for example an unattributed one that is assigned, is printed again as `UPDATE`. If the API stops answering it says so once and keeps trying; a refused key stops it with the reason. Ctrl-C stops it. The API has no "since" filter, so each poll reads the last page it knows of, and a payment far behind that page that changes status is not noticed.
+
 ## Reset between rehearsals
 
 Drop and recreate the database volume; set `INDEXER_START_LEDGER` to the ledger printed by step 5.
