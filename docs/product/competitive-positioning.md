@@ -35,7 +35,8 @@ For Stellar developers who hold customer funds in Soroban contract accounts, **M
 2. **Developer-first.** TypeScript SDK, OpenAPI, signed webhooks with a verification helper, copy-pasteable quickstart.
 3. **Non-custodial by architecture.** MuxPay cannot move funds; say so and prove it in the threat model.
 4. **Honest scope.** Label status per feature; no unverified claims.
-5. **Path beyond CAP-84.** Same pipeline serves `M…` and memo deposits later (H-04), so the product is not hostage to `W…` wallet adoption.
+5. **What was measured about senders (R-04).** js-stellar-sdk 17.5.0 and stellar-cli 30.1.0 both send to a `W…` on testnet; no wallet was tested and older SDK versions were not either, so we say "programmatic payers" and do not say "wallets".
+6. **Path beyond CAP-84.** Same pipeline serves `M…` and memo deposits later (H-04), so the product is not hostage to `W…` wallet adoption.
 
 ## Messaging to avoid
 
