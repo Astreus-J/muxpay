@@ -23,7 +23,7 @@ Priority scale: **P0** essential for the MVP, **P1** important for the MVP, **P2
 | FR-15 | **Reconciliation**: compare vault on-chain balance with the sum of attributed payments minus recorded sweeps; report differences. | P1 | |
 | FR-16 | Read-only **dashboard**: live payment feed, customers, payment detail. | P1 | See [mvp-scope.md](mvp-scope.md). |
 | FR-17 | **Audit log** of security-relevant API actions. | P1 | |
-| FR-18 | Payment requests (expected amount, status paid/partial/overpaid). | P2 | |
+| FR-18 | Payment requests (expected amount, status paid/partial/overpaid). Spec: [payment-requests](../architecture/payment-requests.md). | P2 | |
 | FR-19 | Record vault **outflows and clawbacks** as vault movements surfaced in reconciliation (P1). Reverse a payment on manual correction via compensating entries (P2). A clawback is an issuer action on the vault balance and is not attributable to one customer. | P1 movements / P2 manual | I-09, P-05 |
 | FR-20 | Classic `M…` and memo deposits through the same pipeline. | P3 | H-04. |
 | FR-21 | Sweep or withdrawal helpers returning **unsigned** transactions for the tenant to sign. | P2 | Non-custodial. |
