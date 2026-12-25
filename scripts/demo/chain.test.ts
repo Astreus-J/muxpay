@@ -1,7 +1,7 @@
 import { Account, Keypair, Networks, TransactionBuilder, encodeMuxedContractAddress, StrKey } from "@stellar/stellar-sdk";
 import type { FeeBumpTransaction, Transaction } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { testnetChain } from "./chain.ts";
+import { NODE_CALL_TRIES, NODE_RETRY_WAIT_MS, testnetChain, withNodeRetries } from "./chain.ts";
 import type { DemoNode } from "./chain.ts";
 import { DemoError } from "./config.ts";
 import type { DemoConfig } from "./config.ts";
@@ -49,7 +49,7 @@ class FakeNode implements DemoNode {
   }
 }
 
-const options = (node: FakeNode, secretFor = (): string => payer.secret()) => ({ node, secretFor, sleep: () => Promise.resolve() });
+const options = (node: DemoNode, secretFor = (): string => payer.secret()) => ({ node, secretFor, sleep: () => Promise.resolve() });
 
 describe("testnetChain", () => {
   it("builds the payment with the SDK, signs it with the payer's own key and answers with the hash and the ledger", async () => {
@@ -132,5 +132,68 @@ describe("testnetChain", () => {
     await expect(testnetChain(config, options(node)).pay({ payer: ref, destination: W, amount: 0n })).rejects.toThrow(/positive integer/);
     await expect(testnetChain(config, options(node)).pay({ payer: ref, destination: vault, amount: 0n })).rejects.toThrow(/positive integer/);
     expect(node.sent).toEqual([]);
+  });
+});
+
+describe("withNodeRetries (QA-04: retry only at the network call)", () => {
+  const flaky = (failures: number, answer: unknown): { node: DemoNode; calls: () => number } => {
+    let calls = 0;
+    const call = (): Promise<never> => {
+      calls += 1;
+      if (calls <= failures) return Promise.reject(new Error(`network down ${calls}`));
+      return Promise.resolve(answer as never);
+    };
+    return { node: { getAccount: call, getTransaction: call, sendTransaction: call }, calls: () => calls };
+  };
+  const waits = (): { sleep: (ms: number) => Promise<void>; waited: number[] } => {
+    const waited: number[] = [];
+    return { waited, sleep: (ms) => (waited.push(ms), Promise.resolve()) };
+  };
+
+  it("tries a call that throws again, waiting longer each time, and returns the first answer", async () => {
+    const { node, calls } = flaky(2, { status: "SUCCESS", ledger: 7 });
+    const { sleep, waited } = waits();
+    await expect(withNodeRetries(node, sleep).getTransaction("h")).resolves.toEqual({ status: "SUCCESS", ledger: 7 });
+    expect(calls()).toBe(3);
+    expect(waited).toEqual([NODE_RETRY_WAIT_MS, NODE_RETRY_WAIT_MS * 2]);
+  });
+
+  it("gives up after the tries and throws the last error, not the first", async () => {
+    const { node, calls } = flaky(99, undefined);
+    await expect(withNodeRetries(node, waits().sleep).getAccount("G")).rejects.toThrow(`network down ${NODE_CALL_TRIES}`);
+    expect(calls()).toBe(NODE_CALL_TRIES);
+  });
+
+  it("does not retry an answer, even a bad one: the node said no", async () => {
+    for (const status of ["ERROR", "TRY_AGAIN_LATER", "FAILED"]) {
+      const { node, calls } = flaky(0, { status, hash: "ab" });
+      const answer = await withNodeRetries(node, waits().sleep).sendTransaction({} as Transaction);
+      expect(answer.status).toBe(status);
+      expect(calls()).toBe(1);
+    }
+  });
+
+  it("takes DUPLICATE (the node already has the same signed transaction) for accepted", async () => {
+    const { node } = flaky(1, { status: "DUPLICATE", hash: "ab" });
+    await expect(withNodeRetries(node, waits().sleep).sendTransaction({} as Transaction)).resolves.toMatchObject({ status: "PENDING", hash: "ab" });
+  });
+
+  it("is what testnetChain uses: a dropped connection while sending does not fail the payment", async () => {
+    const real = new FakeNode();
+    let dropped = false;
+    const node: DemoNode = {
+      getAccount: (address) => real.getAccount(address),
+      getTransaction: (hash) => real.getTransaction(hash),
+      sendTransaction: (tx) => {
+        if (!dropped) {
+          dropped = true;
+          return Promise.reject(new Error("socket hang up"));
+        }
+        return real.sendTransaction(tx);
+      },
+    };
+    const result = await testnetChain(config, options(node)).pay({ payer: ref, destination: W, amount: 1n });
+    expect(result.txHash).toBe("ab".repeat(32));
+    expect(real.sent).toHaveLength(1);
   });
 });
