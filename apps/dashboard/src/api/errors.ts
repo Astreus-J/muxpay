@@ -1,5 +1,15 @@
 import { AuthenticationError, MuxPayApiError, MuxPayConnectionError, MuxPayError, PermissionError, RateLimitError } from "@muxpay/sdk";
 
+/**
+ * Like `dashboardErrorMessage`, for the Settings actions: a refusal there is about what the key may change, not about reading.
+ * A rate limit says how long to wait, because management routes allow 10 calls a minute.
+ */
+export function managementErrorMessage(error: unknown): string {
+  if (error instanceof PermissionError) return "This key cannot do that. Managing webhook endpoints and API keys needs the read, write and admin scopes.";
+  if (error instanceof RateLimitError) return "Management calls are limited to 10 a minute per key. Wait a minute and try again.";
+  return dashboardErrorMessage(error);
+}
+
 /** Turns SDK failures into concise text for the connection form; never includes the API key. */
 export function dashboardErrorMessage(error: unknown): string {
   if (error instanceof AuthenticationError) return "The API rejected this key. Check the key and try again.";

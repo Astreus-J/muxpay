@@ -298,7 +298,7 @@ describe("dashboard scaffold", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "Payments" }));
     await screen.findByRole("heading", { level: 1, name: "Payments" });
-    expect(screen.getByRole("alert").textContent).toContain("Disconnect and use a read-only key.");
+    expect(screen.getByRole("alert").textContent).toContain("use a read-only key unless you need that");
 
     fireEvent.click(screen.getByRole("link", { name: "Settings" }));
     await screen.findByRole("heading", { level: 1, name: "Settings" });

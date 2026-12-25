@@ -38,7 +38,7 @@ Checked on 2026-12-25 against `develop` (release v0.1.0): unit and integration t
 | REST API `/v1` + OpenAPI | Done | 34 operations (32 under `/v1`, plus the two health checks) in [docs/api/openapi.json](docs/api/openapi.json): customers, assets, vaults, destinations, payments, balances, reconciliations, corrections (reversal, assignment, adjustments), webhook endpoints and deliveries, and API keys (the current one, list, create, revoke). API keys with scopes, idempotency keys, rate limits, an audit log and row-level security |
 | TypeScript SDK | Done for the MVP | `@muxpay/sdk`: client with retries and idempotency, typed errors, resources for customers, vaults, assets, destinations, payments (async-iterator pagination, K-04) and webhook endpoints, `buildSacTransfer` to pay a `W…`, and `verifyWebhook` (`@muxpay/sdk/webhooks`). Contract tests against the real API (K-05) and the [quickstart](docs/sdk/quickstart.md) (K-06) are in; no methods yet for reversal, assignment, adjustments or reconciliations. Not published to npm |
 | Signed webhooks with retries | Done | Events written in the payment's own transaction, HMAC signatures with shared test vectors, BullMQ delivery with a retry schedule and an SSRF guard, delivery log, manual redelivery, secret rotation with a dual-signing window. The demo has a local receiver that verifies signatures |
-| Read-only dashboard | Partial | Vite + React 19 + Tailwind 4: sign-in with a pasted key (D-02), overview and live payment feed (D-03), customers with balances and history (D-04). payment detail with the chain evidence, the explorer link and the ledger postings (D-05). Webhook and API key settings (D-06) are not built; the terminal feed (`node scripts/demo/feed.ts`, DM-05) shows the same payments as they arrive |
+| Dashboard | Done for the MVP scope | Vite + React 19 + Tailwind 4: sign-in with a pasted key (D-02), overview and live payment feed (D-03), customers with balances and history (D-04). payment detail with the chain evidence, the explorer link and the ledger postings (D-05). Settings (D-06) manage webhook endpoints and API keys, with secrets shown once, when the pasted key has the read, write and admin scopes (otherwise the dashboard only reads); the terminal feed (`node scripts/demo/feed.ts`, DM-05) shows the same payments as they arrive |
 | Demo scenario on testnet | Done, evidence capture pending | `node scripts/demo/setup.ts`, `run.ts` and `resilience.ts`: three customers paid 25, 40 and 7.5 MUXUSD, unattributed transfers, indexer restart, replay, a second tenant that cannot see the first. Recording, screenshots and the evidence report (DM-04) are not done |
 | Opt-in testnet test of the CAP-84 flow | Done | `npm run test:testnet` (needs Postgres and a funded payer); skipped everywhere else. The manual GitHub workflow needs the `testnet` environment to be created by the repository owner |
 | Mainnet use, security audit | Not planned for the hackathon | Our own security review (QA-09, [review](docs/security/review-qa-09.md)) and threat model review (QA-05) are done; no external audit |
@@ -71,7 +71,7 @@ Details: [architecture overview](docs/architecture/overview.md), [ADRs](docs/arc
 | Data | PostgreSQL 17, Prisma 7 (raw SQL for constraints and row-level security) |
 | Async | Postgres outbox + BullMQ 6 on Redis 7 |
 | SDK | TypeScript, no runtime dependencies (ADR-0009) |
-| Dashboard | React 19, Vite 8, Tailwind 4 (read-only, partial, see the table) |
+| Dashboard | React 19, Vite 8, Tailwind 4 (reads; Settings can manage webhooks and keys with an admin key) |
 | Infra | Docker, Docker Compose, GitHub Actions |
 
 The stack's compatibility was settled by spike R-05 (see [technical-validation](docs/research/technical-validation.md)); the details are in the lockfile.
@@ -101,7 +101,7 @@ Start reading at [docs/README.md](docs/README.md). The hackathon scenario is in 
 
 ```
 apps/api            NestJS app: HTTP API, indexer, webhook worker
-apps/dashboard      Read-only dashboard (Vite + React: overview, payments, customers)
+apps/dashboard      Dashboard (Vite + React: overview, payments, customers, settings)
 packages/stellar    Stellar integration: RPC client, W address codec, SAC event parser, vault verification
 packages/shared     Zod schemas, error codes, webhook events and signatures
 packages/sdk        TypeScript SDK, webhook verification and the sender helper

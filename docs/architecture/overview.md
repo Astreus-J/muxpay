@@ -66,7 +66,7 @@ Rule: **chain is the truth for money; MuxPay is the truth for attribution.** The
 | SDK | `packages/sdk` | Typed client for tenants |
 | Config presets | `packages/config` | tsconfig, eslint presets |
 | Vault contract | `contracts/vault` | Rust, Soroban |
-| Dashboard | `apps/dashboard` | Optional read-only UI (P1) |
+| Dashboard | `apps/dashboard` | Optional UI (P1): reads by default; with an admin key, Settings manages webhook endpoints and API keys |
 
 ## Key decisions at a glance
 
