@@ -47,6 +47,16 @@ Checked on 2026-12-25 against `develop` (release v0.1.0): unit and integration t
 
 The fastest way to judge the project is the recorded run of the demo scenario: three customers paid on testnet, two transfers nobody could attribute, an indexer that was stopped and restarted without losing a payment, signed webhooks (one deliberately tampered with and refused), and the dashboard reading all of it. Everything is in [`docs/demo/evidence/`](docs/demo/evidence/README.md): terminal recordings, API answers, screenshots, webhook logs and test output, each with the transaction hashes to check on an explorer. The same evidence says what it does not show, including that the vault's on-chain balance (111.9 MUXUSD) is higher than the books of the database captured for the run (86.5 MUXUSD), because earlier runs paid the same vault before that database existed.
 
+### The dashboard
+
+The look of the dashboard after the redesign. These screens are drawn from **sample data** served by a throwaway local server, not from a testnet run; the [captures of the real run](docs/demo/evidence/README.md) predate the new look. More screens, and how they were taken, are in [`docs/demo/dashboard-sample/`](docs/demo/dashboard-sample/README.md).
+
+![The overview: four figures and the live list of payments](docs/demo/dashboard-sample/02-overview.png)
+
+![One payment: the chain evidence and the ledger postings that balance to zero](docs/demo/dashboard-sample/04-payment-detail.png)
+
+![Settings with a key that can write: webhook endpoints and API keys](docs/demo/dashboard-sample/07-settings.png)
+
 ## Known limits
 
 Not built, or built only in part, as of v0.1.0. The [changelog](CHANGELOG.md) has the long list.
