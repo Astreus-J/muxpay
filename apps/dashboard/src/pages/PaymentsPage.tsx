@@ -19,7 +19,7 @@ export function PaymentsPage(): ReactNode {
         title="Payments"
         description="Incoming payments, newest first, with their status and a link to the transaction on the explorer. New ones appear without a refresh."
       />
-      <div className="mb-4">
+      <div className="mb-4 flex justify-end">
         <FeedStatus updatedAt={feed.updatedAt} error={feed.error} />
       </div>
       {feed.data === null ? null : <PaymentFeed payments={feed.data.payments} lookups={lookups} fresh={fresh} linkToDetail />}

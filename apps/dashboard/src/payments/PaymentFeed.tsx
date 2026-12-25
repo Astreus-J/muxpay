@@ -4,14 +4,21 @@ import type { Payment, PaymentStatus } from "../api/types.js";
 import { explorerTxUrl, formatAmount, shortId } from "./format.js";
 import type { Lookups } from "./useDashboardFeed.js";
 
-const STATUS_STYLE: Record<PaymentStatus, string> = {
-  confirmed: "border-emerald-400/30 bg-emerald-400/10 text-emerald-200",
-  unattributed: "border-amber-400/30 bg-amber-400/10 text-amber-200",
-  reversed: "border-rose-400/30 bg-rose-400/10 text-rose-200",
+/** A status is a word with a square of its colour in front, the way a ledger flags a line. No pill, no tint. */
+const STATUS_STYLE: Record<PaymentStatus, { readonly text: string; readonly square: string }> = {
+  confirmed: { text: "text-verdigris", square: "bg-verdigris" },
+  unattributed: { text: "text-ochre", square: "bg-ochre" },
+  reversed: { text: "text-oxblood", square: "bg-oxblood" },
 };
 
 export function StatusBadge({ status }: { readonly status: PaymentStatus }): ReactNode {
-  return <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${STATUS_STYLE[status]}`}>{status}</span>;
+  const style = STATUS_STYLE[status];
+  return (
+    <span data-status={status} className={`inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.1em] ${style.text}`}>
+      <span aria-hidden="true" className={`size-2 ${style.square}`} />
+      {status}
+    </span>
+  );
 }
 
 interface PaymentFeedProps {
@@ -25,15 +32,11 @@ interface PaymentFeedProps {
 /** Newest first, as the API returns them. Every row links to its transaction on the explorer when the network is known. */
 export function PaymentFeed({ payments, lookups, fresh, linkToDetail = false }: PaymentFeedProps): ReactNode {
   if (payments.length === 0) {
-    return (
-      <p className="rounded-2xl border border-dashed border-slate-700/80 bg-slate-900/35 p-6 text-sm text-slate-400">
-        No payments yet. New ones appear here within a few seconds.
-      </p>
-    );
+    return <p className="border border-dashed border-ink/30 p-6 text-sm text-ink-soft">No payments yet. New ones appear here within a few seconds.</p>;
   }
 
   return (
-    <ul aria-label="Payments" className="divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/50">
+    <ul aria-label="Payments" className="sheet divide-y divide-rule">
       {payments.map((payment) => {
         const asset = lookups.assets.get(payment.assetId);
         const network = lookups.networks.get(payment.vaultId);
@@ -43,38 +46,33 @@ export function PaymentFeed({ payments, lookups, fresh, linkToDetail = false }: 
           <li
             key={payment.id}
             data-new={isNew ? "true" : undefined}
-            className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm ${isNew ? "bg-emerald-400/[0.06]" : ""}`}
+            className={`figures grid items-baseline gap-x-5 gap-y-1 border-l-[3px] px-4 py-3.5 text-sm md:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,14rem)_auto] ${isNew ? "border-vermilion bg-wash/60" : "border-transparent"}`}
           >
-            <StatusBadge status={payment.status} />
-            {linkToDetail ? (
-              <Link
-                to={`/payments/${encodeURIComponent(payment.id)}`}
-                className="font-mono text-slate-100 underline decoration-slate-600 underline-offset-4 hover:text-white hover:decoration-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
-              >
-                {amountText}
-                <span className="sr-only"> (open the payment)</span>
-              </Link>
-            ) : (
-              <span className="font-mono text-slate-100">{amountText}</span>
-            )}
-            <span className="text-slate-400" title={payment.customerId ?? undefined}>
+            <span className="flex items-center gap-3">
+              <StatusBadge status={payment.status} />
+            </span>
+            <span className="flex flex-wrap items-baseline gap-x-3">
+              {linkToDetail ? (
+                <Link to={`/payments/${encodeURIComponent(payment.id)}`} className="link font-mono text-[15px] font-semibold !text-ink">
+                  {amountText}
+                  <span className="sr-only"> (open the payment)</span>
+                </Link>
+              ) : (
+                <span className="font-mono text-[15px] font-semibold text-ink">{amountText}</span>
+              )}
+              {isNew ? <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-vermilion">New</span> : null}
+            </span>
+            <span className="truncate text-ink-soft" title={payment.customerId ?? undefined}>
               {payment.customerId === null ? "No customer" : `Customer ${shortId(payment.customerId)}`}
             </span>
-            {isNew ? <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">New</span> : null}
-            <span className="ml-auto flex items-center gap-3 text-xs text-slate-500">
+            <span className="flex items-baseline gap-4 text-xs text-ink-faint md:justify-end">
               <time dateTime={payment.occurredAt}>{new Date(payment.occurredAt).toLocaleString()}</time>
               {network === undefined ? (
                 <span className="font-mono" title={payment.txHash}>
                   {shortId(payment.txHash)}
                 </span>
               ) : (
-                <a
-                  href={explorerTxUrl(network, payment.txHash)}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  title={payment.txHash}
-                  className="font-mono text-emerald-300 hover:text-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
-                >
+                <a href={explorerTxUrl(network, payment.txHash)} target="_blank" rel="noreferrer noopener" title={payment.txHash} className="link font-mono">
                   {shortId(payment.txHash)}
                   <span className="sr-only"> (open the transaction on the explorer)</span>
                 </a>
