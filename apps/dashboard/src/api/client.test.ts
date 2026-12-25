@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { AuthenticationError, MuxPayApiError, MuxPayConnectionError, MuxPayError, PermissionError, RateLimitError } from "@muxpay/sdk";
-import { createDashboardApi } from "./client.js";
+import { createDashboardApi, keyAccess } from "./client.js";
 import { dashboardErrorMessage } from "./errors.js";
 
 const KEY = `mpk_0123456789ab_${"a".repeat(64)}`;
@@ -15,17 +15,17 @@ describe("DashboardApi", () => {
     const fetch = vi.fn((input: string, init: RequestInit): Promise<Response> => {
       void input;
       void init;
-      return Promise.resolve(jsonResponse({ data: [], nextCursor: null }));
+      return Promise.resolve(jsonResponse({ id: "01890000-0000-7000-8000-0000000000aa", scopes: ["read"] }));
     });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
     const api = createDashboardApi({ apiKey: KEY, baseUrl: BASE, fetch });
-    await api.verifyReadAccess();
+    expect(await api.verifyReadAccess()).toEqual({ scopes: ["read"], canWrite: false });
 
     expect(warn).not.toHaveBeenCalled();
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(`${BASE}/v1/customers?limit=1`);
+    expect(url).toBe(`${BASE}/v1/api-keys/current`);
     expect(init.method).toBe("GET");
     const headers = init.headers as Record<string, string>;
     expect(headers).toMatchObject({ Accept: "application/json", Authorization: `Bearer ${KEY}` });
@@ -120,5 +120,34 @@ describe("DashboardApi", () => {
   ])("explains %s without the key", (_name, error, expected) => {
     expect(dashboardErrorMessage(error)).toBe(expected);
     expect(dashboardErrorMessage(error)).not.toContain(KEY);
+  });
+});
+
+describe("keyAccess", () => {
+  it.each([
+    [["read"], false],
+    [["read", "write"], true],
+    [["read", "admin"], true],
+    [["write"], true],
+    [[], false],
+  ] as const)("scopes %j can write: %s", (scopes, canWrite) => {
+    expect(keyAccess(scopes)).toEqual({ scopes, canWrite });
+  });
+
+  it("copies the scopes, so the session never shares the response's array", () => {
+    const scopes = ["read"] as const;
+    expect(keyAccess(scopes).scopes).not.toBe(scopes);
+  });
+});
+
+describe("DashboardApi.verifyReadAccess", () => {
+  it("fails when the answer carries no scopes, instead of treating the key as read-only", async () => {
+    const fetch = vi.fn((): Promise<Response> => Promise.resolve(jsonResponse({ id: "01890000-0000-7000-8000-0000000000aa" })));
+    const api = createDashboardApi({ apiKey: KEY, baseUrl: BASE, fetch });
+
+    const error: unknown = await api.verifyReadAccess().catch((cause: unknown) => cause);
+
+    expect(error).toBeInstanceOf(MuxPayError);
+    expect(dashboardErrorMessage(error)).toBe("The API did not say what this key may do.");
   });
 });

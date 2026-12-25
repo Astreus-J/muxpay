@@ -228,6 +228,7 @@ const ATTACKS: Attack[] = [
   },
   { operation: "POST /v1/assets", request: () => ({ path: "/v1/assets", body: { network: "testnet", sacContractId: fakeStrkey("C", 1) } }), answer: "other" },
   { operation: "GET /v1/assets", request: () => ({ path: "/v1/assets?limit=100" }), answer: "other" },
+  { operation: "GET /v1/api-keys/current", request: () => ({ path: "/v1/api-keys/current" }), answer: "other" },
   { operation: "POST /v1/vaults", request: (a) => ({ path: "/v1/vaults", body: { network: "testnet", contractId: a.contractId } }), answer: "other" },
 ];
 

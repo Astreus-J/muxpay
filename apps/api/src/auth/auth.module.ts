@@ -7,9 +7,11 @@ import { IpRateLimitGuard, KeyRateLimitGuard } from "../rate-limit/rate-limit.gu
 import { RedisRateLimitStore } from "../rate-limit/rate-limit.store.js";
 import { ApiKeyGuard } from "./api-key.guard.js";
 import { ApiKeyService, CLOCK } from "./api-key.service.js";
+import { ApiKeysController } from "./api-keys.controller.js";
 
 /** Global guards run in the order listed: IP limit, then authentication, then the per-key limit. */
 @Module({
+  controllers: [ApiKeysController],
   providers: [
     ApiKeyService,
     { provide: CLOCK, useValue: { now: () => new Date() } },

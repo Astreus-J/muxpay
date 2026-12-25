@@ -1,12 +1,14 @@
 export { API_ERROR_CODES, isApiErrorCode } from "./errors.js";
 export type { ApiErrorCode, ProblemDetails, ProblemFieldError } from "./errors.js";
 export {
+  apiKeyScopeSchema,
   assetSchema,
   balancesSchema,
   createCustomerSchema,
   createDestinationSchema,
   createdWebhookEndpointSchema,
   createWebhookEndpointSchema,
+  currentApiKeySchema,
   customerSchema,
   DEFAULT_PAGE_LIMIT,
   destinationFiltersSchema,
@@ -33,12 +35,14 @@ export {
   webhookEndpointSchema,
 } from "./resources/index.js";
 export type {
+  ApiKeyScope,
   Asset,
   Balances,
   CreateCustomerInput,
   CreateDestinationInput,
   CreatedWebhookEndpoint,
   CreateWebhookEndpointInput,
+  CurrentApiKey,
   Customer,
   CustomerBalance,
   Destination,

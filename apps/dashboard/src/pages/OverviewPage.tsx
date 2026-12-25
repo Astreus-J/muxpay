@@ -49,8 +49,7 @@ export function OverviewPage(): ReactNode {
                 API connection verified
               </h2>
               <p className="mt-1 text-sm leading-6 text-slate-400">
-                The SDK reached <code className="break-all font-mono text-xs text-slate-300">{session?.apiBaseUrl}</code> and read a customer page with the
-                pasted key.
+                The SDK reached <code className="break-all font-mono text-xs text-slate-300">{session?.apiBaseUrl}</code> and read what the pasted key may do.
               </p>
             </div>
           </div>
@@ -58,7 +57,7 @@ export function OverviewPage(): ReactNode {
 
         <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Session</p>
-          <p className="mt-2 text-lg font-semibold text-white">Read-only</p>
+          <p className="mt-2 text-lg font-semibold text-white">{session?.canWrite === true ? "Key can write" : "Read-only"}</p>
           <p className="mt-1 text-xs leading-5 text-slate-500">Key held in memory only. Refresh or disconnect to clear it.</p>
         </div>
       </section>

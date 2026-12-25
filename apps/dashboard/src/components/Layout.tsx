@@ -79,6 +79,21 @@ function DisconnectButton({ className }: { readonly className: string }): ReactN
   );
 }
 
+/**
+ * Shown on every page while a key that can write is connected. The dashboard never writes, but a key
+ * with `write` or `admin` pasted into a browser can be read by any script on the page.
+ */
+function WriteKeyWarning(): ReactNode {
+  return (
+    <div role="alert" className="mb-8 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm leading-6 text-amber-100">
+      <p className="font-semibold">This key can change data.</p>
+      <p className="mt-1 text-amber-100/80">
+        The dashboard only reads, but a key with the write or admin scope should not be pasted into a browser. Disconnect and use a read-only key.
+      </p>
+    </div>
+  );
+}
+
 /** The base shell: navigation, read-only status and the routed content. */
 export function Layout(): ReactNode {
   const { session } = useSession();
@@ -137,16 +152,24 @@ export function Layout(): ReactNode {
             <p className="mt-0.5 text-sm text-slate-300">Read-only access through the MuxPay SDK</p>
           </div>
           <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200 sm:inline-flex">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-400" />
-              Read-only
-            </span>
+            {session?.canWrite === true ? (
+              <span className="hidden items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[11px] font-medium text-amber-200 sm:inline-flex">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-400" />
+                Key can write
+              </span>
+            ) : (
+              <span className="hidden items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200 sm:inline-flex">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-400" />
+                Read-only
+              </span>
+            )}
             <DisconnectButton className="md:hidden" />
           </div>
         </header>
 
         <main id="main-content" tabIndex={-1} className="flex-1 px-5 py-8 outline-none md:px-8 md:py-10">
           <div className="mx-auto w-full max-w-5xl">
+            {session?.canWrite === true ? <WriteKeyWarning /> : null}
             <Outlet />
           </div>
         </main>

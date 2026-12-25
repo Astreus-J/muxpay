@@ -4,12 +4,17 @@ import { describe, expect, it, vi } from "vitest";
 import { App } from "./App.js";
 
 const KEY = `mpk_0123456789ab_${"a".repeat(64)}`;
+const KEY_ID = "01890000-0000-7000-8000-0000000000aa";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-function stubFetch(response: Response = jsonResponse({ data: [], nextCursor: null })): ReturnType<typeof vi.fn> {
+function keyResponse(scopes: readonly string[] = ["read"]): Response {
+  return jsonResponse({ id: KEY_ID, scopes });
+}
+
+function stubFetch(response: Response = keyResponse()): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn((): Promise<Response> => Promise.resolve(response));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -54,7 +59,7 @@ describe("dashboard scaffold", () => {
     await connect();
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toMatch(/\/v1\/customers\?limit=1$/);
+    expect(url).toMatch(/\/v1\/api-keys\/current$/);
     expect(init.method).toBe("GET");
     expect(init.headers).toMatchObject({ Authorization: `Bearer ${KEY}` });
     expect(screen.getByRole("navigation", { name: "Primary" })).toBeTruthy();
@@ -177,7 +182,53 @@ describe("dashboard scaffold", () => {
     fireEvent.submit(screen.getByLabelText("Read-only API key").closest("form") as HTMLFormElement);
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
-    finishSecond(jsonResponse({ data: [], nextCursor: null }));
+    finishSecond(keyResponse());
     expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeTruthy();
+  });
+
+  it("shows no write warning for a key that can only read", async () => {
+    stubFetch(keyResponse(["read"]));
+    renderApp();
+    await connect();
+
+    expect(screen.queryByText("This key can change data.")).toBeNull();
+    expect(screen.queryByText("Key can write")).toBeNull();
+    expect(screen.getAllByText("Read-only")).toHaveLength(2); // the header badge and the overview's session card
+  });
+
+  it.each([
+    ["write", ["read", "write"]],
+    ["admin", ["read", "admin"]],
+  ])("accepts a key with the %s scope but warns on every page until it is disconnected", async (_scope, scopes) => {
+    stubFetch(keyResponse(scopes));
+    renderApp();
+    await connect();
+
+    expect(screen.getByRole("alert").textContent).toContain("This key can change data.");
+    expect(screen.getAllByText("Key can write")).toHaveLength(2); // the header badge and the overview's session card
+    expect(screen.queryByText("Read-only")).toBeNull();
+
+    fireEvent.click(screen.getByRole("link", { name: "Payments" }));
+    await screen.findByRole("heading", { level: 1, name: "Payments" });
+    expect(screen.getByRole("alert").textContent).toContain("Disconnect and use a read-only key.");
+
+    fireEvent.click(screen.getByRole("link", { name: "Settings" }));
+    await screen.findByRole("heading", { level: 1, name: "Settings" });
+    expect(screen.getAllByText("Key can write")).toHaveLength(2); // the header badge and the session's access row
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Disconnect" })[0] as HTMLElement);
+    await screen.findByRole("heading", { name: "Connect to your tenant" });
+    expect(screen.queryByText("This key can change data.")).toBeNull();
+  });
+
+  it("refuses to open the shell when the API does not say what the key may do", async () => {
+    stubFetch(jsonResponse({ data: [], nextCursor: null }));
+    renderApp();
+
+    fireEvent.change(screen.getByLabelText("Read-only API key"), { target: { value: KEY } });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("The API did not say what this key may do.");
+    expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
   });
 });

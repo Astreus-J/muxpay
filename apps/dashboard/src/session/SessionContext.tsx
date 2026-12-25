@@ -6,6 +6,8 @@ export interface DashboardSession {
   /** SDK-backed API client. The key stays inside the SDK's private field. */
   readonly api: DashboardApi;
   readonly apiBaseUrl: string;
+  /** True when the key can write or administer: the dashboard keeps working but warns. */
+  readonly canWrite: boolean;
 }
 
 export interface ConnectInput {
@@ -24,7 +26,7 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 /**
  * Holds the dashboard's API session in React state only: no localStorage, sessionStorage or
  * cookies, so a refresh requires pasting the key again. The key is verified with a read request
- * before the shell is shown and is never rendered.
+ * before the shell is shown and is never rendered. A key that can write is accepted with a warning.
  */
 export function SessionProvider({ children }: { readonly children: ReactNode }): ReactNode {
   const [session, setSession] = useState<DashboardSession | null>(null);
@@ -33,8 +35,8 @@ export function SessionProvider({ children }: { readonly children: ReactNode }):
     const apiKey = input.apiKey.trim();
     if (apiKey === "") throw new MuxPayError("Paste a read-scoped API key to continue.");
     const api = createDashboardApi({ apiKey, baseUrl: input.baseUrl.trim() });
-    await api.verifyReadAccess();
-    setSession({ api, apiBaseUrl: api.baseUrl });
+    const access = await api.verifyReadAccess();
+    setSession({ api, apiBaseUrl: api.baseUrl, canWrite: access.canWrite });
   }, []);
 
   const disconnect = useCallback((): void => {
