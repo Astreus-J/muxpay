@@ -1,0 +1,53 @@
+asset    MUXUSD 01a2aec0-766c-700d-a035-45fb49ef0dfa (SAC CBOA6VGDWRBWS5SCI74HEJKQKTMRFY6EWO4KGPUIHAMR2VRPJCEIPTPZ)
+vault    01a2aec0-777a-70fd-8892-c15dd36ebc40 (contract CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG, wasm 2ffaed6076f0f033da210c4fb1d98b315857c73ec686ab517ff54dc209ffefba)
+customer alice  found   01a2aec0-77dd-755c-80ad-64bad8263768  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK
+customer bob    found   01a2aec0-783d-7180-912d-402e54e4640a  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAJW4K
+customer carol  found   01a2aec0-78a5-719a-a991-27a1b5372cfc  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAANGNK
+
+== unattributed ==
+
+== restart ==
+before   raw_events 9, payments 5 (2 unattributed), journals 5, postings 10
+pay      2 MUXUSD to restart-a, indexer running
+stop     the indexer
+pay      3 MUXUSD to restart-b, indexer down
+down     tx 948ae464d1cdd601e5bad68ac5dd868427a58a8a637f69ef4015ce4f083b2bd4 is in ledger 6441036; the API has no payment for it yet
+start    the indexer
+after    raw_events 11, payments 7 (2 unattributed), journals 7, postings 14
+
+== replay ==
+before   raw_events 11, payments 7 (2 unattributed), journals 7, postings 14
+stop     the indexer
+rewind   stellar:testnet:sac-events: ledger 6441037 to 6440940
+start    the indexer
+after    raw_events 11, payments 7 (2 unattributed), journals 7, postings 14
+
+== isolation ==
+No key for the second tenant in .env.demo.other: creating the tenant "other-co".
+GET /customers/01a2aec0-77dd-755c-80ad-64bad8263768  first tenant 200, second tenant 404
+GET /customers/01a2aec0-77dd-755c-80ad-64bad8263768/balances  first tenant 200, second tenant 404
+GET /payments/01a2aec3-57e4-721a-8df2-cbe87076d6b9  first tenant 200, second tenant 404
+GET /vaults/01a2aec0-777a-70fd-8892-c15dd36ebc40/balances  first tenant 200, second tenant 404
+
+Evidence
+unattributed
+  plain vault address: payment 01a2aec3-ecae-70a9-9256-c8093127960a unattributed, no customer, 1.5 MUXUSD, tx 488984342216ede0f8090ab6c219bb953c5ad987b357225c519f663cc2df3182 (already recorded)
+  W address with the unissued id 4000000000000: payment 01a2aec3-fec9-743b-987d-6490af58e886 unattributed, no customer, 2.5 MUXUSD, tx 379320ba26d57c5dcc2a945357a38e2caa553db69ff0b5315146400b33ecead6 (already recorded)
+restart
+  payment 01a2aeca-83f9-776f-8f9a-a69c72ed2ffd before the stop, payment 01a2aeca-a85d-7012-9f09-5c237ff785ab made while the indexer was down and recorded after it came back
+  rows added: raw_events 2, payments 2, journals 2, postings 4 (two payments, nothing doubled)
+  before: raw_events 9, payments 5 (2 unattributed), journals 5, postings 10
+  after:  raw_events 11, payments 7 (2 unattributed), journals 7, postings 14
+replay
+  the cursor went back to ledger 6440940 and the indexer read forward again to ledger 6441037
+  before: raw_events 11, payments 7 (2 unattributed), journals 7, postings 14
+  after:  raw_events 11, payments 7 (2 unattributed), journals 7, postings 14
+  the rows and the content of every payment are identical
+isolation
+  GET /customers/01a2aec0-77dd-755c-80ad-64bad8263768: 200 for the owner, 404 for the second tenant
+  GET /customers/01a2aec0-77dd-755c-80ad-64bad8263768/balances: 200 for the owner, 404 for the second tenant
+  GET /payments/01a2aec3-57e4-721a-8df2-cbe87076d6b9: 200 for the owner, 404 for the second tenant
+  GET /vaults/01a2aec0-777a-70fd-8892-c15dd36ebc40/balances: 200 for the owner, 404 for the second tenant
+  the second tenant's own lists of customers and payments are empty
+
+All resilience beats passed.

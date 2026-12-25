@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "id": "01a2aec0-766c-700d-a035-45fb49ef0dfa",
+      "network": "testnet",
+      "sacContractId": "CBOA6VGDWRBWS5SCI74HEJKQKTMRFY6EWO4KGPUIHAMR2VRPJCEIPTPZ",
+      "code": "MUXUSD",
+      "issuer": "GCQYJYGHWE67K5YODSVHRWF45NQLO45KFXXJGXWFKFMUZ4ESQW7BTE6M",
+      "decimals": 7
+    }
+  ],
+  "nextCursor": null
+}
