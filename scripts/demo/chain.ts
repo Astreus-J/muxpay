@@ -27,6 +27,37 @@ export interface TestnetChainOptions {
   readonly attempts?: number;
 }
 
+/** How many times one call to the node is tried when it throws (a dropped connection, a timeout, a 5xx), and the wait between tries. */
+export const NODE_CALL_TRIES = 3;
+export const NODE_RETRY_WAIT_MS = 1_000;
+
+/**
+ * Retries a call to the node that threw, and nothing else (QA-04: testnet flakes, so the retry sits at the network call and
+ * never around the scenario). An answer from the node, even a bad one (`ERROR`, `FAILED`, a refused payment), is returned
+ * as it is and ends the matter. Sending the same signed transaction again is safe: the node knows it by its hash and answers
+ * `DUPLICATE`, which means it has it, so that status is taken for "accepted" like `PENDING`. The last error is the one thrown.
+ */
+export function withNodeRetries(node: DemoNode, sleep: (ms: number) => Promise<void>, tries: number = NODE_CALL_TRIES): DemoNode {
+  const retry = async <T>(call: () => Promise<T>): Promise<T> => {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await call();
+      } catch (error) {
+        if (attempt >= tries) throw error;
+        await sleep(NODE_RETRY_WAIT_MS * attempt);
+      }
+    }
+  };
+  return {
+    getAccount: (address) => retry(() => node.getAccount(address)),
+    getTransaction: (hash) => retry(() => node.getTransaction(hash)),
+    async sendTransaction(transaction) {
+      const sent = await retry(() => node.sendTransaction(transaction));
+      return sent.status === "DUPLICATE" ? { ...sent, status: "PENDING" } : sent;
+    },
+  };
+}
+
 /**
  * The transfer to a `W...` address is the SDK's `buildSacTransfer`. The resilience beats also pay the vault's plain `C...`
  * address, which the SDK's builder refuses on purpose (it exists for muxed destinations), so that one is built here.
@@ -47,6 +78,7 @@ function buildTransfer(input: { source: string; sequence: string; destination: s
 export function testnetChain(config: DemoConfig, options: TestnetChainOptions): Chain {
   const asset = new Asset(config.assetCode, config.assetIssuer);
   const attempts = options.attempts ?? 30;
+  const node = withNodeRetries(options.node, options.sleep);
   return {
     async pay({ payer, destination, amount }: { payer: PayerRef; destination: string; amount: bigint }) {
       const secret = options.secretFor(payer.identity);
@@ -54,17 +86,17 @@ export function testnetChain(config: DemoConfig, options: TestnetChainOptions): 
       if (keypair.publicKey() !== payer.address) {
         throw new DemoError(`The key of ${payer.identity} is not the account ${payer.address} that .env.demo lists for it.`);
       }
-      const account = await options.node.getAccount(payer.address);
+      const account = await node.getAccount(payer.address);
       const { transaction } = buildTransfer({ source: payer.address, sequence: account.sequenceNumber(), destination, asset, amount });
       transaction.sign(keypair);
-      const sent = await options.node.sendTransaction(transaction);
+      const sent = await node.sendTransaction(transaction);
       if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
         throw new DemoError(
           `The node did not accept the payment from ${payer.identity}: ${sent.status}${sent.errorResult === undefined ? "" : ` (${sent.errorResult.toXDR("base64")})`}.`,
         );
       }
       for (let attempt = 0; attempt < attempts; attempt += 1) {
-        const status = await options.node.getTransaction(sent.hash);
+        const status = await node.getTransaction(sent.hash);
         if (status.status === rpc.Api.GetTransactionStatus.SUCCESS) return { txHash: sent.hash, ledger: status.ledger };
         if (status.status === rpc.Api.GetTransactionStatus.FAILED) throw new DemoError(`The payment ${sent.hash} failed on the network.`);
         await options.sleep(1000);

@@ -108,7 +108,7 @@ packages/sdk        TypeScript SDK, webhook verification and the sender helper
 packages/config     TS / lint presets
 contracts/vault     Soroban vault (Rust)
 infrastructure/     Dockerfile, scripts                        (docker-compose.yml at the root)
-tests/              fixtures and the plans for integration and e2e tests (the e2e automation, QA-04, is not built)
+tests/              fixtures and the plans for integration and e2e tests (the e2e automation, QA-04, is `npm run demo:e2e`, see the runbook)
 docs/               research, product, architecture, security, operations, demo, planning
 planning/           machine-readable issue, label and milestone manifests
 scripts/            demo scenario, testnet setup, vault deploy, planning tool, docs check
