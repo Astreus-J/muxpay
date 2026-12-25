@@ -14,17 +14,67 @@ function keyResponse(scopes: readonly string[] = ["read"]): Response {
   return jsonResponse({ id: KEY_ID, scopes });
 }
 
+const ASSET_ID = "01890000-0000-7000-8000-0000000000a1";
+const VAULT_ID = "01890000-0000-7000-8000-0000000000f1";
+
 /** What the API holds for the pages behind the gate; tests change it between polls. */
 let feedPayments: unknown[] = [];
 /** What the readiness probe answers; `null` makes it fail. */
 let healthBody: unknown = { status: "ok", checks: {}, indexer: { health: "ok", lagLedgers: 3, lastLedger: 1200, latestLedger: 1203, reasons: [] } };
+let feedCustomers: { id: string; externalId: string | null; name: string | null; metadata: object; createdAt: string }[] = [];
+let feedBalances: { assetId: string; amount: string }[] = [];
+const CUSTOMER_PAGE = 2;
 
 /** Answers by URL after the first call, so pages that poll get a fresh, readable body every time. */
 function routed(url: string): Response {
   if (url.endsWith("/v1/api-keys/current")) return keyResponse();
   if (url.endsWith("/health/ready")) return healthBody === null ? new Response("down", { status: 500 }) : jsonResponse(healthBody);
+  const customer = /\/v1\/customers\/([^/?]+)(\/balances)?$/.exec(url);
+  if (customer !== null) {
+    const found = feedCustomers.find((item) => item.id === customer[1]);
+    if (found === undefined)
+      return jsonResponse({ type: "about:blank", title: "Not Found", status: 404, code: "not_found", detail: "Customer not found." }, 404);
+    return jsonResponse(customer[2] === undefined ? found : { customerId: found.id, balances: feedBalances });
+  }
+  if (url.includes("/v1/customers")) {
+    const start = Number(new URL(url).searchParams.get("cursor") ?? "0");
+    const data = feedCustomers.slice(start, start + CUSTOMER_PAGE);
+    return jsonResponse({ data, nextCursor: start + CUSTOMER_PAGE < feedCustomers.length ? String(start + CUSTOMER_PAGE) : null });
+  }
+  if (url.includes("/v1/destinations")) {
+    const customerId = new URL(url).searchParams.get("customerId");
+    const data =
+      customerId === null
+        ? []
+        : [
+            {
+              id: "01890000-0000-7000-8000-0000000000d1",
+              customerId,
+              vaultId: VAULT_ID,
+              muxId: "1001",
+              wAddress: `W${"Q".repeat(68)}`,
+              label: "main",
+              createdAt: "2026-12-24T10:00:00.000Z",
+            },
+          ];
+    return jsonResponse({ data, nextCursor: null });
+  }
+  if (url.includes("/v1/assets")) {
+    return jsonResponse({
+      data: [{ id: ASSET_ID, network: "testnet", sacContractId: `C${"A".repeat(55)}`, code: "MUXUSD", issuer: `G${"B".repeat(55)}`, decimals: 7 }],
+      nextCursor: null,
+    });
+  }
+  if (url.includes("/v1/vaults")) {
+    return jsonResponse({ data: [{ id: VAULT_ID, network: "testnet", contractId: `C${"V".repeat(55)}`, status: "verified" }], nextCursor: null });
+  }
   if (url.includes("/v1/payments")) {
-    const data = url.includes("status=unattributed") ? feedPayments.filter((item) => (item as { status: string }).status === "unattributed") : feedPayments;
+    const customerId = new URL(url).searchParams.get("customerId");
+    const data = feedPayments.filter(
+      (item) =>
+        (!url.includes("status=unattributed") || (item as { status: string }).status === "unattributed") &&
+        (customerId === null || (item as { customerId: string | null }).customerId === customerId),
+    );
     return jsonResponse({ data, nextCursor: null });
   }
   return jsonResponse({ data: [], nextCursor: null });
@@ -66,6 +116,8 @@ async function connect(): Promise<void> {
 beforeEach(() => {
   feedPayments = [];
   healthBody = { status: "ok", checks: {}, indexer: { health: "ok", lagLedgers: 3, lastLedger: 1200, latestLedger: 1203, reasons: [] } };
+  feedCustomers = [];
+  feedBalances = [];
 });
 
 describe("dashboard scaffold", () => {
@@ -111,7 +163,7 @@ describe("dashboard scaffold", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "Customers" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Customers" })).toBeTruthy();
-    expect(screen.getByText("Customer views placeholder")).toBeTruthy();
+    expect(await screen.findByText("No customers yet.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("link", { name: "Settings" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
@@ -353,5 +405,130 @@ describe("dashboard scaffold", () => {
     expect(summary.textContent).toContain("Indexer lag—");
     expect(summary.textContent).toContain("The health probe could not be read.");
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("lists customers a page at a time and opens one with its balances equal to the API, its destinations and its payments (D-04)", async () => {
+    const alice = "01890000-0000-7000-8000-0000000000c1";
+    feedCustomers = [
+      { id: alice, externalId: "alice-001", name: "Alice", metadata: {}, createdAt: "2026-12-20T10:00:00.000Z" },
+      { id: "01890000-0000-7000-8000-0000000000c2", externalId: "bob-002", name: null, metadata: {}, createdAt: "2026-12-21T10:00:00.000Z" },
+      { id: "01890000-0000-7000-8000-0000000000c3", externalId: null, name: null, metadata: {}, createdAt: "2026-12-22T10:00:00.000Z" },
+    ];
+    // Above 2^53: the page must show the API's figure, not a float's.
+    feedBalances = [{ assetId: ASSET_ID, amount: "123456789012345678901" }];
+    const paid = (n: number, customerId: string | null) => ({
+      id: `01890000-0000-7000-8000-00000000010${n}`,
+      status: "confirmed",
+      customerId,
+      destinationId: null,
+      vaultId: VAULT_ID,
+      assetId: ASSET_ID,
+      amount: `${n}0000000`,
+      from: null,
+      txHash: `${n}${n}`.repeat(32),
+      ledger: 1200 + n,
+      eventId: `000000120${n}-0000`,
+      occurredAt: `2026-12-24T12:0${n}:00.000Z`,
+    });
+    feedPayments = [paid(1, alice), paid(2, null), paid(3, alice)];
+    stubFetch();
+    renderApp();
+    await connect();
+
+    fireEvent.click(screen.getByRole("link", { name: "Customers" }));
+    const list = await screen.findByRole("list", { name: "Customers" });
+    expect(list.textContent).toContain("Alice");
+    expect(list.textContent).toContain("bob-002");
+    fireEvent.click(screen.getByRole("button", { name: "Load more customers" }));
+    await waitFor(() => {
+      expect(screen.getByRole("list", { name: "Customers" }).textContent).toContain("Customer 018900…00c3");
+    });
+    expect(screen.queryByRole("button", { name: "Load more customers" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("link", { name: "Alice" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Alice" })).toBeTruthy();
+    const balances = screen.getByRole("region", { name: "Balances" });
+    expect(balances.textContent).toContain("123456789012345678901 base units");
+    await waitFor(() => {
+      expect(balances.textContent).toContain("12345678901234.5678901 MUXUSD");
+    });
+    expect(screen.getByRole("region", { name: "Destinations" }).textContent).toContain(`W${"Q".repeat(68)}`);
+    const history = screen.getByRole("region", { name: "Payment history" });
+    expect(history.textContent).toContain("2 payments, newest first.");
+    const rows = screen.getAllByRole("listitem").filter((row) => history.contains(row));
+    expect(rows.map((row) => row.textContent?.match(/\d+ MUXUSD/)?.[0])).toEqual(["3 MUXUSD", "1 MUXUSD"]);
+  });
+
+  it("says when the customer does not exist for this key's tenant (D-04)", async () => {
+    stubFetch();
+    renderApp("/customers/01890000-0000-7000-8000-00000000dead");
+    await submitKey();
+
+    expect((await screen.findByRole("alert")).textContent).toBe("No customer with this id for this key's tenant.");
+  });
+
+  it("asks for 50 customers at a time, shows their external ids, and does not ask twice for the same page", async () => {
+    feedCustomers = [
+      { id: "01890000-0000-7000-8000-0000000000c1", externalId: "alice-001", name: "Alice", metadata: {}, createdAt: "2026-12-20T10:00:00.000Z" },
+      { id: "01890000-0000-7000-8000-0000000000c2", externalId: "bob-002", name: "Bob", metadata: {}, createdAt: "2026-12-21T10:00:00.000Z" },
+      { id: "01890000-0000-7000-8000-0000000000c3", externalId: "cy-003", name: "Cy", metadata: {}, createdAt: "2026-12-22T10:00:00.000Z" },
+    ];
+    const fetchMock = stubFetch();
+    renderApp();
+    await connect();
+
+    fireEvent.click(screen.getByRole("link", { name: "Customers" }));
+    const list = await screen.findByRole("list", { name: "Customers" });
+    expect(list.textContent).toContain("alice-001");
+    const calls = (): string[] => fetchMock.mock.calls.map((call) => String(call[0])).filter((url) => /\/v1\/customers\?/.test(url));
+    expect(calls()).toEqual([expect.stringContaining("limit=50")]);
+
+    const more = screen.getByRole("button", { name: "Load more customers" });
+    fireEvent.click(more);
+    fireEvent.click(more);
+    await waitFor(() => expect(screen.getByRole("list", { name: "Customers" }).textContent).toContain("Cy"));
+    expect(calls().filter((url) => url.includes("cursor=2"))).toHaveLength(1);
+  });
+
+  it("shows a customer's destination with its label, mux id and vault, and says when nothing was credited (D-04)", async () => {
+    const id = "01890000-0000-7000-8000-0000000000c3";
+    feedCustomers = [{ id, externalId: null, name: null, metadata: {}, createdAt: "2026-12-22T10:00:00.000Z" }];
+    feedBalances = [];
+    feedPayments = [
+      {
+        id: "01890000-0000-7000-8000-000000000101",
+        status: "confirmed",
+        customerId: id,
+        destinationId: null,
+        vaultId: VAULT_ID,
+        assetId: ASSET_ID,
+        amount: "10000000",
+        from: null,
+        txHash: "ab".repeat(32),
+        ledger: 1200,
+        eventId: "0000001200-0000",
+        occurredAt: "2026-12-24T12:00:00.000Z",
+      },
+    ];
+    stubFetch();
+    renderApp(`/customers/${id}`);
+    await submitKey();
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Customer 018900…00c3" })).toBeTruthy();
+    expect(screen.getByText(/No external id/)).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Balances" }).textContent).toContain("Nothing credited yet.");
+    expect(screen.getByRole("region", { name: "Destinations" }).textContent).toContain("main · mux id 1001 · vault 018900…00f1");
+    expect(screen.getByRole("region", { name: "Payment history" }).textContent).toContain("1 payment, newest first.");
+  });
+
+  it("puts the customer id in the balances path encoded, so an odd id cannot reach another route", async () => {
+    const fetchMock = stubFetch();
+    renderApp("/customers/a%2Fb%3Fc");
+    await submitKey();
+
+    await screen.findByRole("alert");
+    const urls = fetchMock.mock.calls.map((call) => String(call[0]));
+    expect(urls.some((url) => url.endsWith("/v1/customers/a%2Fb%3Fc/balances"))).toBe(true);
+    expect(urls.some((url) => url.includes("/v1/customers/a/b"))).toBe(false);
   });
 });

@@ -16,6 +16,22 @@ export interface Customer {
   readonly createdAt: string;
 }
 
+export interface Destination {
+  readonly id: string;
+  readonly customerId: string;
+  readonly vaultId: string;
+  readonly muxId: string;
+  readonly wAddress: string;
+  readonly label: string | null;
+  readonly createdAt: string;
+}
+
+/** `GET /v1/customers/{id}/balances`: from the ledger postings, one entry per asset. */
+export interface CustomerBalances {
+  readonly customerId: string;
+  readonly balances: readonly { readonly assetId: string; readonly amount: string }[];
+}
+
 export type PaymentStatus = "confirmed" | "unattributed" | "reversed";
 
 export interface Payment {
