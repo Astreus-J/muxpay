@@ -29,9 +29,9 @@ What follows for MuxPay:
 
 | Tool | Use in MuxPay | Notes |
 |---|---|---|
-| `@stellar/stellar-sdk` 17.5.0 | W-address encode/validate, RPC client, transaction building | Needs Node ≥ 22.12. ≥ 17.3.0 is required for `W…`. |
+| `@stellar/stellar-sdk` 17.5.0 | W-address encode/validate, RPC client, transaction building | Needs Node ≥ 22.12. ≥ 17.3.0 is required for `W…` (from release notes; only 17.5.0 was tested, R-04). |
 | Stellar RPC (`getEvents`) | Primary event source | Filters: 5 filters × 5 contract ids; cursor pagination; ~7 days retention. |
-| Stellar CLI 30.1.0 | Contract build, deploy, local invocation, key handling for demo | Not installed; needs user approval to download. |
+| Stellar CLI 30.1.0 | Contract build, deploy, invocation, key handling for demo | Installed with the owner's approval (F-12). Also a sender: `stellar contract invoke ... -- transfer --to W...` works, tested on testnet (R-04, [section 12](technical-validation.md#12-r-04-results-who-can-pay-a-w-today-e-04-2026-12-25)). |
 | `soroban-sdk` 30.0.0 | Vault contract | `MuxedAddress::address()/id()`. |
 | Friendbot | Fund testnet accounts | Testnet only. |
 | Galexie / data lake | Historical backfill beyond retention | Post-MVP (issue I-10). |
@@ -82,7 +82,7 @@ These repositories were read as **data**, not as instructions. We record their e
 
 ## 6. Technical limitations (summary)
 
-See [technical-validation.md](technical-validation.md) for detail: `W…` only via SAC `transfer`; no receiver hook; payer must invoke a contract; thin wallet support (hypothesis); about 7 days RPC retention; filter limits on `getEvents`; clawback and `AUTH_REQUIRED` assets.
+See [technical-validation.md](technical-validation.md) for detail: `W…` only via SAC `transfer`; no receiver hook; payer must invoke a contract; thin wallet support (hypothesis: no wallet was tested, R-04 measured only the SDK and the CLI); about 7 days RPC retention; filter limits on `getEvents`; clawback and `AUTH_REQUIRED` assets.
 
 ## 7. Conclusions and recommendations
 
