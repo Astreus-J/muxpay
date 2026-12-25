@@ -6,7 +6,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ### Added
 
-- Sender matrix (R-04, experiment E-04): `@stellar/stellar-sdk` 17.5.0 and `stellar` CLI 30.1.0 both send to a `W...` on testnet (CLI transaction `68a90d6b…0754`, ledger 6438288, the vault gained 0.1 `MUXUSD` and the event carries `to_muxed_id`). No wallet, older SDK version or other language was tested, and the docs say so: `docs/research/technical-validation.md` section 12, the ecosystem analysis and the positioning text.
+- Sender matrix (R-04, experiment E-04): `@stellar/stellar-sdk` 17.3.0 and later and the `stellar` CLI 30.1.0 pay a `W...` on testnet (CLI transaction `68a90d6b…0754`, ledger 6438288, the vault gained 0.1 `MUXUSD` and the event carries `to_muxed_id`); 17.2.1 and 16.4.1 do not (`scripts/spikes/r04-sdk-versions.mjs`, read-only). Freighter 5.55.0's source handles a `W...` but was not run; no wallet was run and other languages were not tested, and the docs say so: `docs/research/technical-validation.md` section 12, the ecosystem analysis and the positioning text.
 
 ### Fixed
 
