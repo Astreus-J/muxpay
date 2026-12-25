@@ -170,6 +170,52 @@ describe("DashboardApi lookups and health", () => {
     expect((fetch.mock.calls[0]?.[1]?.headers as Record<string, string>)["Authorization"]).toBe(`Bearer ${KEY}`);
   });
 
+  it("reads a customer, its balances and every page of its destinations through the SDK (D-04)", async () => {
+    const fetch = vi.fn((input: string, init: RequestInit): Promise<Response> => {
+      void init;
+      if (input.includes("/v1/destinations")) {
+        const second = input.includes("cursor=d2");
+        return Promise.resolve(jsonResponse({ data: [{ id: second ? "d2" : "d1" }], nextCursor: second ? null : "d2" }));
+      }
+      if (input.endsWith("/balances")) return Promise.resolve(jsonResponse({ customerId: "c 1", balances: [{ assetId: "a", amount: "9007199254740993" }] }));
+      return Promise.resolve(jsonResponse({ id: "c 1" }));
+    });
+    const api = createDashboardApi({ apiKey: KEY, baseUrl: BASE, fetch });
+
+    expect(await api.getCustomer("c 1")).toEqual({ id: "c 1" });
+    expect((await api.getCustomerBalances("c 1")).balances[0]?.amount).toBe("9007199254740993");
+    expect((await api.listCustomerDestinations("c 1")).map((destination) => destination.id)).toEqual(["d1", "d2"]);
+
+    expect(fetch.mock.calls.map((call) => call[0])).toEqual([
+      `${BASE}/v1/customers/c%201`,
+      `${BASE}/v1/customers/c%201/balances`,
+      `${BASE}/v1/destinations?customerId=c+1&limit=100`,
+      `${BASE}/v1/destinations?customerId=c+1&limit=100&cursor=d2`,
+    ]);
+  });
+
+  it("walks every page of a customer's payments and keeps the newest, newest first, with the total (D-04)", async () => {
+    const pages: Record<string, { data: { id: string }[]; nextCursor: string | null }> = {
+      start: { data: [{ id: "p1" }, { id: "p2" }], nextCursor: "c2" },
+      c2: { data: [{ id: "p3" }, { id: "p4" }], nextCursor: "c3" },
+      c3: { data: [{ id: "p5" }], nextCursor: null },
+    };
+    const fetch = vi.fn((input: string, init: RequestInit): Promise<Response> => {
+      void init;
+      return Promise.resolve(jsonResponse(pages[new URL(input).searchParams.get("cursor") ?? "start"]));
+    });
+    const api = createDashboardApi({ apiKey: KEY, baseUrl: BASE, fetch });
+
+    const all = await api.listCustomerPayments("c1");
+    expect(all.payments.map((payment) => payment.id)).toEqual(["p5", "p4", "p3", "p2", "p1"]);
+    expect(all.total).toBe(5);
+
+    const newest = await api.listCustomerPayments("c1", 3);
+    expect(newest.payments.map((payment) => payment.id)).toEqual(["p5", "p4", "p3"]);
+    expect(newest.total).toBe(5);
+    expect(new URL(fetch.mock.calls[0]?.[0] ?? "").searchParams.get("customerId")).toBe("c1");
+  });
+
   it.each([200, 503])("reads the unversioned readiness probe without the key, and its body on %i", async (status) => {
     const body = {
       status: status === 200 ? "ok" : "unavailable",
