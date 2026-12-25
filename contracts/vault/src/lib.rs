@@ -201,4 +201,6 @@ impl MuxPayVault {
 #[cfg(test)]
 mod budget;
 #[cfg(test)]
+mod properties;
+#[cfg(test)]
 mod test;
