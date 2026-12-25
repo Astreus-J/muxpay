@@ -1,4 +1,15 @@
-import { MuxPay, MuxPayError, type FetchLike } from "@muxpay/sdk";
+import {
+  MuxPay,
+  MuxPayError,
+  type ApiKey,
+  type CreateApiKeyInput,
+  type CreatedApiKey,
+  type CreatedWebhookEndpoint,
+  type CreateWebhookEndpointInput,
+  type FetchLike,
+  type RotatedWebhookEndpoint,
+  type WebhookEndpoint,
+} from "@muxpay/sdk";
 import type {
   ApiKeyScope,
   AssetPage,
@@ -106,6 +117,44 @@ export class DashboardApi {
     return this.#client.http.request<PaymentPage>({ method: "GET", path: "/payments", query: { ...query } });
   }
 
+  /** Webhook endpoints of the tenant, oldest first. Needs `read` and `admin`. */
+  async listWebhookEndpoints(): Promise<WebhookEndpoint[]> {
+    return (await this.#client.webhookEndpoints.list()).data;
+  }
+
+  /** Registers an endpoint; the signing secret is in the answer, once. Needs `write` and `admin`. */
+  createWebhookEndpoint(input: CreateWebhookEndpointInput): Promise<CreatedWebhookEndpoint> {
+    return this.#client.webhookEndpoints.create(input);
+  }
+
+  /** A new signing secret, once; the old one keeps signing for the overlap window. */
+  rotateWebhookEndpointSecret(id: string): Promise<RotatedWebhookEndpoint> {
+    return this.#client.webhookEndpoints.rotateSecret(id);
+  }
+
+  disableWebhookEndpoint(id: string): Promise<WebhookEndpoint> {
+    return this.#client.webhookEndpoints.disable(id);
+  }
+
+  /** The tenant's API keys, never a secret. Needs `read` and `admin`. */
+  async listApiKeys(): Promise<ApiKey[]> {
+    return (await this.#client.apiKeys.list()).data;
+  }
+
+  /** Creates a key; the key itself is in the answer, once. Needs `write` and `admin`. */
+  createApiKey(input: CreateApiKeyInput): Promise<CreatedApiKey> {
+    return this.#client.apiKeys.create(input);
+  }
+
+  revokeApiKey(id: string): Promise<ApiKey> {
+    return this.#client.apiKeys.revoke(id);
+  }
+
+  /** The id of the key this session uses, so the page can tell it from the others. */
+  async currentKeyId(): Promise<string> {
+    return (await this.#client.apiKeys.current()).id;
+  }
+
   /** The registered assets, for the code and decimals of each payment's amount. */
   listAssets(): Promise<AssetPage> {
     return this.#client.http.request<AssetPage>({ method: "GET", path: "/assets", query: { limit: 100 } });
@@ -132,10 +181,16 @@ export interface KeyAccess {
   readonly scopes: readonly ApiKeyScope[];
   /** True when the key can change data (`write`) or reach operator routes (`admin`). */
   readonly canWrite: boolean;
+  /** True when the key has `read`, `write` and `admin`: what the Settings page needs to manage webhook endpoints and keys. */
+  readonly canManage: boolean;
 }
 
 export function keyAccess(scopes: readonly ApiKeyScope[]): KeyAccess {
-  return { scopes: [...scopes], canWrite: scopes.some((scope) => scope !== "read") };
+  return {
+    scopes: [...scopes],
+    canWrite: scopes.some((scope) => scope !== "read"),
+    canManage: ["read", "write", "admin"].every((scope) => scopes.includes(scope as ApiKeyScope)),
+  };
 }
 
 export function createDashboardApi(options: DashboardApiOptions): DashboardApi {

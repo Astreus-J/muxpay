@@ -20,7 +20,7 @@ describe("DashboardApi", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
     const api = createDashboardApi({ apiKey: KEY, baseUrl: BASE, fetch });
-    expect(await api.verifyReadAccess()).toEqual({ scopes: ["read"], canWrite: false });
+    expect(await api.verifyReadAccess()).toEqual({ scopes: ["read"], canWrite: false, canManage: false });
 
     expect(warn).not.toHaveBeenCalled();
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -125,13 +125,14 @@ describe("DashboardApi", () => {
 
 describe("keyAccess", () => {
   it.each([
-    [["read"], false],
-    [["read", "write"], true],
-    [["read", "admin"], true],
-    [["write"], true],
-    [[], false],
-  ] as const)("scopes %j can write: %s", (scopes, canWrite) => {
-    expect(keyAccess(scopes)).toEqual({ scopes, canWrite });
+    [["read"], false, false],
+    [["read", "write"], true, false],
+    [["read", "admin"], true, false],
+    [["write"], true, false],
+    [["write", "admin", "read"], true, true],
+    [[], false, false],
+  ] as const)("scopes %j can write: %s, can manage: %s", (scopes, canWrite, canManage) => {
+    expect(keyAccess(scopes)).toEqual({ scopes, canWrite, canManage });
   });
 
   it("copies the scopes, so the session never shares the response's array", () => {

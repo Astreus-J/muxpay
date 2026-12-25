@@ -8,6 +8,8 @@ export interface DashboardSession {
   readonly apiBaseUrl: string;
   /** True when the key can write or administer: the dashboard keeps working but warns. */
   readonly canWrite: boolean;
+  /** True when the key has `read`, `write` and `admin`: Settings can manage webhook endpoints and API keys. */
+  readonly canManage: boolean;
 }
 
 export interface ConnectInput {
@@ -36,7 +38,7 @@ export function SessionProvider({ children }: { readonly children: ReactNode }):
     if (apiKey === "") throw new MuxPayError("Paste a read-scoped API key to continue.");
     const api = createDashboardApi({ apiKey, baseUrl: input.baseUrl.trim() });
     const access = await api.verifyReadAccess();
-    setSession({ api, apiBaseUrl: api.baseUrl, canWrite: access.canWrite });
+    setSession({ api, apiBaseUrl: api.baseUrl, canWrite: access.canWrite, canManage: access.canManage });
   }, []);
 
   const disconnect = useCallback((): void => {

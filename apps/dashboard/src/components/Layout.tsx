@@ -88,7 +88,8 @@ function WriteKeyWarning(): ReactNode {
     <div role="alert" className="mb-8 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm leading-6 text-amber-100">
       <p className="font-semibold">This key can change data.</p>
       <p className="mt-1 text-amber-100/80">
-        The dashboard only reads, but a key with the write or admin scope should not be pasted into a browser. Disconnect and use a read-only key.
+        Every page but Settings only reads. With the read, write and admin scopes, Settings can manage webhook endpoints and API keys, but a key like this
+        should not be pasted into a browser you do not control. Disconnect and use a read-only key unless you need that.
       </p>
     </div>
   );

@@ -1,14 +1,20 @@
 import type { ReactNode } from "react";
 import { PageHeader } from "../components/PageHeader.js";
 import { useSession } from "../session/SessionContext.js";
+import { ApiKeysPanel } from "../settings/ApiKeysPanel.js";
+import { WebhookEndpointsPanel } from "../settings/WebhookEndpointsPanel.js";
 
-/** Session details and the placeholder for integration settings (D-06). */
+/** The session, and with a key that has read, write and admin, the webhook endpoints and API keys of the tenant (D-06). */
 export function SettingsPage(): ReactNode {
   const { session, disconnect } = useSession();
 
   return (
     <div>
-      <PageHeader eyebrow="Settings" title="Settings" description="The current read-only session and, later, webhook endpoints and API key management." />
+      <PageHeader
+        eyebrow="Settings"
+        title="Settings"
+        description="The current session and, with a key that has the read, write and admin scopes, the tenant's webhook endpoints and API keys."
+      />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section aria-labelledby="session-details-title" className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
@@ -41,16 +47,25 @@ export function SettingsPage(): ReactNode {
           </button>
         </section>
 
-        <section aria-labelledby="integrations-title" className="rounded-2xl border border-dashed border-slate-700/80 bg-slate-900/35 p-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Not built yet</p>
-          <h2 id="integrations-title" className="mt-2 text-sm font-semibold text-white">
-            Integration settings
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-slate-400">
-            Webhook endpoints and API key controls will be read from the API here in D-06. Nothing on this screen can mutate the tenant.
-          </p>
-        </section>
+        {session?.canManage === true ? null : (
+          <section aria-labelledby="integrations-title" className="rounded-2xl border border-dashed border-slate-700/80 bg-slate-900/35 p-6">
+            <h2 id="integrations-title" className="text-sm font-semibold text-white">
+              Webhook endpoints and API keys
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-slate-400">
+              Managing them needs a key with the read, write and admin scopes. This key does not have them, so nothing here can change the tenant. Disconnect
+              and connect with such a key to manage them, preferably from a browser you control.
+            </p>
+          </section>
+        )}
       </div>
+
+      {session?.canManage === true ? (
+        <div className="mt-6 grid gap-6 xl:grid-cols-2">
+          <WebhookEndpointsPanel />
+          <ApiKeysPanel />
+        </div>
+      ) : null}
     </div>
   );
 }
