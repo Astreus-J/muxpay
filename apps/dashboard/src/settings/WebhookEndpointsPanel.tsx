@@ -73,11 +73,11 @@ export function WebhookEndpointsPanel(): ReactNode {
   }
 
   return (
-    <section aria-labelledby="webhooks-title" className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
-      <h2 id="webhooks-title" className="text-sm font-semibold text-white">
+    <section aria-labelledby="webhooks-title" className="sheet p-6">
+      <h2 id="webhooks-title" className="border-b border-ink pb-2 font-serif text-xl font-semibold text-ink">
         Webhook endpoints
       </h2>
-      <p className="mt-1 text-xs leading-5 text-slate-500">Where MuxPay sends payment events. Each endpoint has its own signing secret, shown once.</p>
+      <p className="mt-3 text-xs leading-5 text-ink-faint">Where MuxPay sends payment events. Each endpoint has its own signing secret, shown once.</p>
 
       {revealed === null ? null : (
         <div className="mt-4">
@@ -85,29 +85,31 @@ export function WebhookEndpointsPanel(): ReactNode {
         </div>
       )}
       {error === null ? null : (
-        <p role="alert" className="mt-4 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-100">
+        <p role="alert" className="mt-4 border-2 border-oxblood bg-paper p-3 text-sm text-oxblood">
           {error}
         </p>
       )}
 
       {endpoints === null ? (
         error === null ? (
-          <p className="mt-4 text-sm text-slate-400">Loading endpoints…</p>
+          <p className="mt-4 text-sm text-ink-faint">Loading endpoints…</p>
         ) : null
       ) : endpoints.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-400">No endpoints yet.</p>
+        <p className="mt-4 text-sm text-ink-soft">No endpoints yet.</p>
       ) : (
-        <ul aria-label="Webhook endpoints" className="mt-4 divide-y divide-slate-800 overflow-hidden rounded-xl border border-slate-800">
+        <ul aria-label="Webhook endpoints" className="mt-4 divide-y divide-rule border-y border-ink/30">
           {endpoints.map((endpoint) => (
-            <li key={endpoint.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
+            <li key={endpoint.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5 text-sm">
               <div className="min-w-0 flex-1">
-                <p className="break-all font-mono text-slate-100">{endpoint.url}</p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="break-all font-mono text-ink">{endpoint.url}</p>
+                <p className="mt-1 text-xs text-ink-faint">
                   {endpoint.events.join(", ")} · <span className="font-mono">{shortId(endpoint.id)}</span> · created{" "}
                   {new Date(endpoint.createdAt).toLocaleDateString()}
                 </p>
               </div>
-              <span className={endpoint.status === "active" ? "text-xs text-emerald-300" : "text-xs text-slate-500"}>{endpoint.status}</span>
+              <span className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${endpoint.status === "active" ? "text-verdigris" : "text-ink-faint"}`}>
+                {endpoint.status}
+              </span>
               {endpoint.status === "active" ? (
                 <span className="flex items-center gap-2">
                   <ConfirmButton
@@ -143,7 +145,7 @@ export function WebhookEndpointsPanel(): ReactNode {
       )}
 
       <form onSubmit={submit} aria-label="Add a webhook endpoint" className="mt-6 space-y-3">
-        <label className="block text-sm text-slate-300">
+        <label className="folio block !text-ink">
           Endpoint URL
           <input
             type="url"
@@ -152,25 +154,21 @@ export function WebhookEndpointsPanel(): ReactNode {
             onChange={(event) => setUrl(event.target.value)}
             placeholder="https://example.com/muxpay/webhooks"
             autoComplete="off"
-            className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950/60 px-3 py-2 font-mono text-sm text-slate-100 placeholder:text-slate-600 focus-visible:outline-2 focus-visible:outline-emerald-300"
+            className="field"
           />
         </label>
         <fieldset>
-          <legend className="text-sm text-slate-300">Events</legend>
+          <legend className="folio !text-ink">Events</legend>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
             {EVENT_TYPES.map((type) => (
-              <label key={type} className="flex items-center gap-2 text-xs text-slate-300">
-                <input type="checkbox" checked={events.includes(type)} onChange={() => toggle(type)} className="accent-emerald-300" />
+              <label key={type} className="flex items-center gap-2 text-xs text-ink-soft">
+                <input type="checkbox" checked={events.includes(type)} onChange={() => toggle(type)} className="size-4 accent-vermilion" />
                 {type}
               </label>
             ))}
           </div>
         </fieldset>
-        <button
-          type="submit"
-          disabled={busy || url.trim() === "" || events.length === 0}
-          className="cursor-pointer rounded-lg bg-emerald-300 px-3.5 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
-        >
+        <button type="submit" disabled={busy || url.trim() === "" || events.length === 0} className="btn-ink">
           Add endpoint
         </button>
       </form>
