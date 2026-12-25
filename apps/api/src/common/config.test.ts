@@ -211,6 +211,11 @@ describe(".env.example", () => {
     expect(() => loadConfig(example)).not.toThrow();
   });
 
+  it("sets no empty STELLAR_ variable, which the Stellar CLI would read from this file as set (RL-03)", () => {
+    const empty = Object.entries(example).filter(([name, value]) => name.startsWith("STELLAR_") && value === "");
+    expect(empty).toEqual([]);
+  });
+
   it("holds only placeholders: production refuses its secrets", () => {
     expect(() => loadConfig({ ...example, NODE_ENV: "production" })).toThrow(/API_KEY_PEPPER, APP_ENCRYPTION_KEY/);
   });

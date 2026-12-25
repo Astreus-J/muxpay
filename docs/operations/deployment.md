@@ -1,6 +1,6 @@
 # Deployment Runbook (hackathon demo)
 
-Status: plan; nothing here has been executed. Architecture: [deployment-architecture](../architecture/deployment-architecture.md).
+Status: rehearsed from a clean clone on Stellar testnet on 2026-12-25 (RL-03, [record below](#rehearsal-record-rl-03)). Architecture: [deployment-architecture](../architecture/deployment-architecture.md).
 
 ## Prerequisites (verified on the development machine, 2026-12-17; Stellar CLI row 2026-12-24)
 
@@ -14,12 +14,12 @@ Status: plan; nothing here has been executed. Architecture: [deployment-architec
 
 ## Steps (F-06, C-05, C-06, DM-01, DM-02 and DM-03 are done)
 
-1. `cp .env.example .env` and fill values (no real secrets are committed).
+1. `cp .env.example .env` and fill values (no real secrets are committed). Nothing reads `.env` by itself except Docker Compose and the Stellar CLI: in **every shell** that runs a step below, load it first with `set -a; . ./.env; set +a` (Prisma, the apps and the demo scripts take their settings from the environment). Keep `STELLAR_NETWORK_PASSPHRASE` commented out: the Stellar CLI also reads `.env` and treats an empty value as set, which breaks every `stellar ... --network testnet`.
 2. `docker compose up -d postgres redis`
 3. `npm ci`, `npm run build:packages`, `npm run build -w @muxpay/api`, run the migrations (`npm run db:migrate -w @muxpay/api`). The demo tenant is created by step 7.
    The migrations create the `muxpay_tenant` role (row-level security, ADR-0016) and let the user that runs them switch to it. When the API connects as a different database user than the one that migrates, run `GRANT muxpay_tenant TO <that user>;` once, or every tenant request fails with `permission denied to set role`.
-4. Build the vault: `scripts/vault-wasm-hash.sh` (prints its hash). Deploy it with `scripts/deploy-vault.mjs` (see below).
-5. `scripts/testnet-setup.sh`: generates the demo accounts into the Stellar CLI keystore, funds them via Friendbot, issues the demo asset `MUXUSD`, deploys its SAC and writes the public values to `.env.demo`. The vault is the one of step 4, whose `.env.vault` the demo reads.
+4. `scripts/testnet-setup.sh`: generates the demo accounts into the Stellar CLI keystore, funds them via Friendbot, issues the demo asset `MUXUSD`, deploys its SAC and writes the public values to `.env.demo`. It has to come before the vault, whose roles are these accounts. To rehearse with accounts that do not exist yet, point the CLI at an empty keystore: `export STELLAR_CONFIG_HOME=$(mktemp -d)`.
+5. Build the vault: `scripts/vault-wasm-hash.sh` (prints its hash). Deploy it with `scripts/deploy-vault.mjs` (see below), using the addresses of `.env.demo` as owner, operator and treasury; it writes `.env.vault`, which the demo reads, and prints the ledger of the deployment.
 6. Start `api` and `indexer` (`npm run start:api -w @muxpay/api`, `npm run start:indexer -w @muxpay/api`) with `STELLAR_NETWORK=testnet` and the vault's hash from step 4 in `MUXPAY_VAULT_WASM_HASHES`; set `INDEXER_START_LEDGER` a few ledgers below the current one so the indexer does not scan old history. For webhooks to the local receiver below, also start `worker` and set `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` in `.env` (development only; refused when `NODE_ENV=production`).
 7. `node scripts/demo/setup.ts`, then `node scripts/demo/run.ts` (see [Running the demo scenario](#running-the-demo-scenario-dm-01)).
 8. `node scripts/demo/resilience.ts` with your indexer's stop and start commands (see [Resilience beats](#resilience-beats-dm-03)).
@@ -96,6 +96,17 @@ Run it after `run.ts`, with `DATABASE_URL` in the environment (the beats count r
 
 The command exits 1 at the first beat whose result differs from what is promised, naming the difference. A beat that sends payments does not send them again when they are recorded, so running it twice sends nothing the second time; the replay and the isolation check run every time.
 
+### Stop and start commands for plain processes
+
+The compose commands above fit the `--profile app` stack. With the indexer started by hand (`node dist/indexer.js` from `apps/api`), the two commands are yours to write, and the **start command must detach**: the script waits until the command's output pipe closes, so a start that leaves the node process holding it makes the beat hang. Put the process in its own session and send its output to a file, and keep the pid of the node process itself, not of a wrapper:
+
+```bash
+# start.sh                                    # stop.sh
+setsid nohup node dist/indexer.js \           kill "$(cat indexer.pid)"
+  >> indexer.log 2>&1 < /dev/null &
+echo $! > indexer.pid
+```
+
 ## Reset between rehearsals
 
 Drop and recreate the database volume; set `INDEXER_START_LEDGER` to the ledger printed by step 5.
@@ -103,3 +114,22 @@ Drop and recreate the database volume; set `INDEXER_START_LEDGER` to the ledger 
 ## Rollback
 
 Application: redeploy previous image tag. Database: forward-only migrations; restore from backup if a migration fails. Chain: nothing to roll back on testnet.
+
+## Rehearsal record (RL-03)
+
+Run on 2026-12-25 from a fresh `git clone` of `develop` at commit `976188d` (the freeze commit is the owner's to record when the freeze is called), with an empty Stellar keystore (`STELLAR_CONFIG_HOME`), a new Compose project and volume, `npm ci --offline` (the local npm cache), and testnet accounts created for the occasion. The whole path ran: build, migrations, `testnet-setup.sh`, vault build (same hash, `3d10b58a…a1eb`) and deployment, API, indexer and worker, `setup.ts`, `run.ts` (three payments confirmed and attributed: 25, 40 and 7.5 `MUXUSD`), all four resilience beats, a signed webhook accepted by the local receiver, and the clone's unit tests, lint, format, docs, typecheck and integration suites.
+
+The vault was `CBM7JAB6DLMKDMX5RLBQADHOZYGDUCDTH453ITR4DX3KFQ6AIRA6ACLP` and the asset's SAC `CAPYKQEQI2NAKAXZXOVSRFWUYRDQJAPELJMG6LINJNSQPRGIH7O3AIEO`; the payments are `dcbd0ed7…f43e`, `a3ebe9d0…8bb6` and `3def158a…acd8` (testnet, public).
+
+Steps the documented path did not say, found by the rehearsal and fixed here:
+
+| What happened | Fix |
+|---|---|
+| `prisma migrate deploy` failed with "Authentication failed ... `placeholder`": nothing loads `.env` | Step 1 now says to load it in every shell |
+| `scripts/testnet-setup.sh` failed with "network passphrase is used but rpc-url is missing": `.env.example` had `STELLAR_NETWORK_PASSPHRASE=` empty and the Stellar CLI reads the `.env` of the directory it runs in | The line is commented out in `.env.example`, a test keeps any empty `STELLAR_` variable out of it, and step 1 says why |
+| The steps built and deployed the vault (step 4) before `testnet-setup.sh` created the accounts that are its roles (step 5) | Steps 4 and 5 swapped |
+| A resilience start command that leaves the node process attached to the output pipe hangs the beat | New section above, with a command that detaches |
+| `npm test` failed with the shell's `.env` loaded: `indexer.service.test.ts` took `INDEXER_START_LEDGER` from the environment | The test sets it empty |
+| `npm run test:integration` timed out once, in the `afterAll` of the volume test (10 s hook default), with every test inside it passing; it passed three times alone | Hook timeout of the API project raised to 60 s (the same flake was seen in I-05) |
+
+Not covered by the rehearsal: the optional `docker compose --profile app up --build` (the image `node:24.23.0-bookworm-slim` is not on this machine and pulling it was not part of the approval), the opt-in `npm run test:testnet` (QA-03, run on its own earlier), the dashboard, and the evidence capture of DM-04 (recording and screenshots), which is still to be done.
