@@ -1,0 +1,40 @@
+{
+    "data": [
+        {
+            "id": "01a2aec0-77dd-755c-80ad-64bad8263768",
+            "externalId": "alice",
+            "name": "Alice",
+            "metadata": {},
+            "createdAt": "2026-12-25T19:49:38.909Z"
+        },
+        {
+            "id": "01a2aec0-783d-7180-912d-402e54e4640a",
+            "externalId": "bob",
+            "name": "Bob",
+            "metadata": {},
+            "createdAt": "2026-12-25T19:49:39.005Z"
+        },
+        {
+            "id": "01a2aec0-78a5-719a-a991-27a1b5372cfc",
+            "externalId": "carol",
+            "name": "Carol",
+            "metadata": {},
+            "createdAt": "2026-12-25T19:49:39.109Z"
+        },
+        {
+            "id": "01a2aec4-01b9-7129-ab50-915f21538157",
+            "externalId": "restart-a",
+            "name": "restart-a",
+            "metadata": {},
+            "createdAt": "2026-12-25T19:53:30.809Z"
+        },
+        {
+            "id": "01a2aec4-020f-722e-ba43-2df2165f63b7",
+            "externalId": "restart-b",
+            "name": "restart-b",
+            "metadata": {},
+            "createdAt": "2026-12-25T19:53:30.895Z"
+        }
+    ],
+    "nextCursor": null
+}

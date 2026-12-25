@@ -1,0 +1,13 @@
+{
+    "vaultId": "01a2aec0-777a-70fd-8892-c15dd36ebc40",
+    "assets": [
+        {
+            "assetId": "01a2aec0-766c-700d-a035-45fb49ef0dfa",
+            "total": "865000000",
+            "attributed": "825000000",
+            "unattributed": "40000000",
+            "owedBack": "0",
+            "outflows": "0"
+        }
+    ]
+}

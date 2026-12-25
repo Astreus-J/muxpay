@@ -1,0 +1,49 @@
+[
+ {
+  "id": "01a2aed7-f215-73b1-8d76-d4c052470350",
+  "status": "delivered",
+  "attempts": [
+   {
+    "attemptNumber": 1,
+    "attemptedAt": "2026-12-25T20:15:18.096Z",
+    "statusCode": 401,
+    "durationMs": 10,
+    "error": "HTTP 401"
+   },
+   {
+    "attemptNumber": 2,
+    "attemptedAt": "2026-12-25T20:15:26.450Z",
+    "statusCode": 401,
+    "durationMs": 2,
+    "error": "HTTP 401"
+   },
+   {
+    "attemptNumber": 3,
+    "attemptedAt": "2026-12-25T20:16:20.315Z",
+    "statusCode": 200,
+    "durationMs": 2,
+    "error": null
+   }
+  ]
+ },
+ {
+  "id": "01a2aed8-1687-72e8-b78d-59c3039f6aac",
+  "status": "delivered",
+  "attempts": [
+   {
+    "attemptNumber": 1,
+    "attemptedAt": "2026-12-25T20:15:28.110Z",
+    "statusCode": 401,
+    "durationMs": 1,
+    "error": "HTTP 401"
+   },
+   {
+    "attemptNumber": 2,
+    "attemptedAt": "2026-12-25T20:15:36.714Z",
+    "statusCode": 200,
+    "durationMs": 7,
+    "error": null
+   }
+  ]
+ }
+]
