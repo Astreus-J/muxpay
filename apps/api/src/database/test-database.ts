@@ -40,6 +40,13 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     .sort()) {
     await pool.query(readFileSync(join(MIGRATIONS, dir, "migration.sql"), "utf8"));
   }
+  // For mutation checks only (scripts/check-idempotency-constraints.mjs): one statement that breaks the schema on purpose, to
+  // prove that a test notices. It is refused in CI, where a broken schema would only hide a real failure.
+  const mutation = process.env["MUXPAY_TEST_SCHEMA_MUTATION"];
+  if (mutation !== undefined && mutation !== "") {
+    if (process.env["CI"] === "true") throw new Error("MUXPAY_TEST_SCHEMA_MUTATION must not be set in CI");
+    await pool.query(mutation);
+  }
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) });
 
   return {
