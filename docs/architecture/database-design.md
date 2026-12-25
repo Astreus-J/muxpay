@@ -132,7 +132,7 @@ Two caller obligations: a replay is recognised by `paymentId` alone and nothing 
 - `raw_events` has no `tx_index` or `op_index`: the `getEvents` response has no such fields (VF-27); the position is in `event_id`. It has `(network, ledger)` as an index, for the backfill that I-06 will need.
 - CHECKs: `event_id` and `cursor` are `<19 digits>-<10 digits>`, `contract_id` is `C` + 55 base32 characters, `tx_hash` is 64 lowercase hex, `ledger` is positive, `topics` is a JSON array. The database refuses a row the node could not have sent, which makes the page fail instead of storing it.
 - `raw_events` rejects `UPDATE`, `DELETE` and `TRUNCATE` by trigger (error `23000`), like the ledger tables. A stored event is what the node said; a correction is a new fact elsewhere, never an edit.
-- The advisory lock is not a table: see the [indexer architecture](indexer-architecture.md#implementation-status-i-01-i-02).
+- The advisory lock is not a table: see the [indexer architecture](indexer-architecture.md#implementation-status-i-01-to-i-03-i-06-i-07).
 
 ## What I-03 implemented, and where it differs from the `payments` row above
 

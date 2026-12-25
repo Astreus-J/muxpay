@@ -193,6 +193,19 @@ describe("payments resource", () => {
     expect(calls[0]?.headers.Authorization).toBe(`Bearer ${API_KEY}`);
     expect(calls[0]?.headers["Idempotency-Key"]).toBeUndefined();
   });
+
+  it("reads the postings of a payment with a GET and no idempotency key", async () => {
+    const expected = { paymentId: PAYMENT_ID, journals: [] };
+    const { fetch, calls } = scripted(expected);
+
+    const result = await client(fetch).payments.postings(PAYMENT_ID);
+
+    expect(result).toEqual(expected);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url.toString()).toBe(`${BASE}/v1/payments/${PAYMENT_ID}/postings`);
+    expect(calls[0]?.init.method).toBe("GET");
+    expect(calls[0]?.headers["Idempotency-Key"]).toBeUndefined();
+  });
 });
 
 describe("ids in paths", () => {
@@ -202,6 +215,7 @@ describe("ids in paths", () => {
 
   it.each([
     ["payments.get", `/v1/payments/${ENCODED}`, (m: MuxPay) => m.payments.get(HOSTILE)],
+    ["payments.postings", `/v1/payments/${ENCODED}/postings`, (m: MuxPay) => m.payments.postings(HOSTILE)],
     ["customers.balances", `/v1/customers/${ENCODED}/balances`, (m: MuxPay) => m.customers.balances(HOSTILE)],
   ])("%s encodes the id", async (_name, pathname, run) => {
     const { fetch, calls } = scripted({});

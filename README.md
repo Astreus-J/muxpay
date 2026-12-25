@@ -35,11 +35,11 @@ Checked on 2026-12-25 against `develop` (release v0.1.0): unit and integration t
 | `W…` destination generation | Done | `POST /v1/destinations` derives the address with `@muxpay/stellar` (encode, decode, validation) |
 | Event indexer (resumable, replay-safe) | Done | Poll loop with cursor paging, raw events and the cursor stored in one transaction under a single-writer lock, retention-gap stop, RPC failover and backoff, lag metrics, vault outflows. Crash recovery and replay are tested (I-05) and shown on testnet (DM-03). There is no separate replay command: the demo rewinds the cursor. Backfill beyond RPC retention (I-10) is not built |
 | Payment identification and subledger | Done | Matcher creates payments by (vault, mux id); unattributed transfers are kept and reported; append-only balanced journals; reversals and adjustments; reconciliation of the vault balance against the subledger (`POST /v1/reconciliations`). Manual assignment of an unattributed payment (`POST /v1/payments/{id}/assignment`, P-07) is built; payment requests with an expected amount (P-06) are specified, not built |
-| REST API `/v1` + OpenAPI | Done | 28 operations (26 under `/v1`, plus the two health checks) in [docs/api/openapi.json](docs/api/openapi.json): customers, assets, vaults, destinations, payments, balances, reconciliations, webhook endpoints and deliveries. API keys with scopes, idempotency keys, rate limits, an audit log and row-level security |
-| TypeScript SDK | Partial | `@muxpay/sdk`: client with retries and idempotency, typed errors, resources for customers, vaults, assets, destinations and webhook endpoints, and `buildSacTransfer` to pay a `W…`. Payments and customer balances with pagination (K-04) are in; contract tests against a running API (K-05) and the quickstart (K-06) are not |
+| REST API `/v1` + OpenAPI | Done | 34 operations (32 under `/v1`, plus the two health checks) in [docs/api/openapi.json](docs/api/openapi.json): customers, assets, vaults, destinations, payments, balances, reconciliations, corrections (reversal, assignment, adjustments), webhook endpoints and deliveries, and API keys (the current one, list, create, revoke). API keys with scopes, idempotency keys, rate limits, an audit log and row-level security |
+| TypeScript SDK | Done for the MVP | `@muxpay/sdk`: client with retries and idempotency, typed errors, resources for customers, vaults, assets, destinations, payments (async-iterator pagination, K-04) and webhook endpoints, `buildSacTransfer` to pay a `W…`, and `verifyWebhook` (`@muxpay/sdk/webhooks`). Contract tests against the real API (K-05) and the [quickstart](docs/sdk/quickstart.md) (K-06) are in; no methods yet for reversal, assignment, adjustments or reconciliations. Not published to npm |
 | Signed webhooks with retries | Done | Events written in the payment's own transaction, HMAC signatures with shared test vectors, BullMQ delivery with a retry schedule and an SSRF guard, delivery log, manual redelivery, secret rotation with a dual-signing window. The demo has a local receiver that verifies signatures |
-| Read-only dashboard | Partial | Vite + React 19 + Tailwind 4: sign-in with a pasted key (D-02), overview and live payment feed (D-03), customers with balances and history (D-04). Payment detail with chain evidence (D-05) and webhook and API key settings (D-06) are not built; a terminal feed (DM-05) is the fallback |
-| Demo scenario on testnet | Done, evidence capture pending | `node scripts/demo/setup.ts`, `run.ts` and `resilience.ts`: three customers paid 25, 40 and 7.5 MUXUSD, unattributed transfers, indexer restart, replay, a second tenant that cannot see the first. Recording, screenshots and the evidence report (DM-04) are not done |
+| Dashboard | Done for the MVP scope | Vite + React 19 + Tailwind 4: sign-in with a pasted key (D-02), overview and live payment feed (D-03), customers with balances and history (D-04). payment detail with the chain evidence, the explorer link and the ledger postings (D-05). Settings (D-06) manage webhook endpoints and API keys, with secrets shown once, when the pasted key has the read, write and admin scopes (otherwise the dashboard only reads); the terminal feed (`node scripts/demo/feed.ts`, DM-05) shows the same payments as they arrive |
+| Demo scenario on testnet | Done, evidence captured | `node scripts/demo/setup.ts`, `run.ts` and `resilience.ts`: three customers paid 25, 40 and 7.5 MUXUSD, unattributed transfers, indexer restart, replay, a second tenant that cannot see the first. Recordings, screenshots, explorer links, webhook and test output are in [`docs/demo/evidence/`](docs/demo/evidence/README.md) (DM-04) |
 | Opt-in testnet test of the CAP-84 flow | Done | `npm run test:testnet` (needs Postgres and a funded payer); skipped everywhere else. The manual GitHub workflow needs the `testnet` environment to be created by the repository owner |
 | Mainnet use, security audit | Not planned for the hackathon | Our own security review (QA-09, [review](docs/security/review-qa-09.md)) and threat model review (QA-05) are done; no external audit |
 
@@ -70,8 +70,8 @@ Details: [architecture overview](docs/architecture/overview.md), [ADRs](docs/arc
 | Chain | `@stellar/stellar-sdk` 17.5, Stellar RPC, Soroban SDK 30 |
 | Data | PostgreSQL 17, Prisma 7 (raw SQL for constraints and row-level security) |
 | Async | Postgres outbox + BullMQ 6 on Redis 7 |
-| SDK | TypeScript (partial, see the table) |
-| Dashboard | React 19, Vite 8, Tailwind 4 (scaffold) |
+| SDK | TypeScript, no runtime dependencies (ADR-0009) |
+| Dashboard | React 19, Vite 8, Tailwind 4 (reads; Settings can manage webhooks and keys with an admin key) |
 | Infra | Docker, Docker Compose, GitHub Actions |
 
 The stack's compatibility was settled by spike R-05 (see [technical-validation](docs/research/technical-validation.md)); the details are in the lockfile.
@@ -101,10 +101,10 @@ Start reading at [docs/README.md](docs/README.md). The hackathon scenario is in 
 
 ```
 apps/api            NestJS app: HTTP API, indexer, webhook worker
-apps/dashboard      Read-only dashboard (Vite + React scaffold, D-01)
+apps/dashboard      Dashboard (Vite + React: overview, payments, customers, settings)
 packages/stellar    Stellar integration: RPC client, W address codec, SAC event parser, vault verification
 packages/shared     Zod schemas, error codes, webhook events and signatures
-packages/sdk        TypeScript SDK (partial) and the sender helper
+packages/sdk        TypeScript SDK, webhook verification and the sender helper
 packages/config     TS / lint presets
 contracts/vault     Soroban vault (Rust)
 infrastructure/     Dockerfile, scripts                        (docker-compose.yml at the root)
@@ -118,6 +118,10 @@ scripts/            demo scenario, testnet setup, vault deploy, planning tool, d
 ## Roadmap
 
 Hackathon MVP (2026-12-18 → 2026-12-29) → hardening → product breadth → ecosystem. See [roadmap](docs/product/roadmap.md), [MVP scope](docs/product/mvp-scope.md) and the [execution plan](docs/planning/execution-plan.md), which states plainly that the full P0 list exceeds one or two builders' capacity and defines a cut ladder.
+
+## Project board
+
+Execution is tracked on the public [MuxPay board](https://github.com/users/wallace-mht/projects/1) (a personal project of `wallace-mht`, because GitHub refused to create it under the organization): Backlog → Ready → In progress → In review → Done, with Priority, Milestone and Estimate fields, and views by priority and by milestone. The board is generated and verified from the manifests by `python3 scripts/planning/github_planning.py board --repo Astreus-J/muxpay --owner wallace-mht`; see [GitHub setup](docs/planning/github-setup.md#project-board).
 
 ## Contributing
 

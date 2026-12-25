@@ -27,6 +27,16 @@
         "default": "./dist/cjs/stellar/index.js"
       }
     },
+    "./webhooks": {
+      "import": {
+        "types": "./dist/esm/webhooks/index.d.ts",
+        "default": "./dist/esm/webhooks/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/webhooks/index.d.ts",
+        "default": "./dist/cjs/webhooks/index.js"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [

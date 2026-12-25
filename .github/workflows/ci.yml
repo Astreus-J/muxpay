@@ -23,6 +23,8 @@ jobs:
           python-version: "3.12"
       - name: Validate planning manifests
         run: python3 -I scripts/planning/github_planning.py validate
+      - name: Planning tool tests (no network)
+        run: python3 -I -m unittest discover -s scripts/planning -p 'test_*.py' -v
       - name: Check docs (links, issue ids, secret patterns)
         run: python3 -I scripts/check_docs.py
       - name: Index is up to date
@@ -126,6 +128,36 @@ jobs:
         run: npm test
       - name: Unit and integration tests with coverage (reported, not a merge gate)
         run: npm run test:coverage
+
+  sdk-contract:
+    # The SDK against the real API on a test database, every response checked against docs/api/openapi.json (K-05).
+    # Fails when a response field is renamed, dropped or retyped, or when the spec drifts from the code.
+    name: sdk-contract
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12-alpine3.25@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: SDK contract tests
+        run: npm run test:contract
 
   audit:
     # Reported, not a merge gate (deployment architecture): findings are triaged per the security

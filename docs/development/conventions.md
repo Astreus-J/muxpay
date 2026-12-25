@@ -45,6 +45,7 @@ Vitest runs once from the repository root (`vitest.config.mts`). Each app and pa
 | `npm run test:integration` | Tests tagged `integration`. They need `DATABASE_URL`; locally they are skipped without it, CI never skips them |
 | `npm run test:testnet` | Tests tagged `testnet`, which send real transactions. Skipped in every other run, including a plain `npx vitest` |
 | `npm run test:volume` | Tests tagged `volume`: the indexer volume measurement (QA-07), which takes minutes and needs `DATABASE_URL`. Skipped in every other run |
+| `npm run test:contract` | The SDK against the real API on a test database (needs `DATABASE_URL`): every response the SDK returns is checked against `docs/api/openapi.json` and the schemas of `@muxpay/shared`, plus the OpenAPI snapshot tests. Its own CI job, `sdk-contract` (K-05) |
 | `npm run test:coverage` | Unit and integration tests with a coverage report in `coverage/`, no thresholds |
 | `npm test -- --project @muxpay/api` | One project only (the same works for the other scripts) |
 

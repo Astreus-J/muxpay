@@ -1,6 +1,6 @@
 # Architecture Overview
 
-Status: design, nothing implemented. Decisions are recorded as ADRs in [`decisions/`](decisions/README.md).
+Status: design, and the hackathon MVP slice is built on it: see the status table of the [README](../../README.md) for what exists and how it was checked. Parts of this page that the table does not list (for example the production topology) are still design. Decisions are recorded as ADRs in [`decisions/`](decisions/README.md).
 
 ## Shape
 
@@ -66,7 +66,7 @@ Rule: **chain is the truth for money; MuxPay is the truth for attribution.** The
 | SDK | `packages/sdk` | Typed client for tenants |
 | Config presets | `packages/config` | tsconfig, eslint presets |
 | Vault contract | `contracts/vault` | Rust, Soroban |
-| Dashboard | `apps/dashboard` | Optional read-only UI (P1) |
+| Dashboard | `apps/dashboard` | Optional UI (P1): reads by default; with an admin key, Settings manages webhook endpoints and API keys |
 
 ## Key decisions at a glance
 

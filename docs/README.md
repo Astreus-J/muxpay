@@ -1,6 +1,6 @@
 # MuxPay Documentation
 
-Status labels: **Planned** (designed, not built), **Validated** (confirmed by experiment), **Implemented**. At this commit, everything is **Planned**; research facts are marked verified or assumed inside each document.
+Status labels: **Planned** (designed, not built), **Validated** (confirmed by experiment), **Implemented**. What is built, and how it was checked, is in the status table of the [README](../README.md); each document carries its own status line, and research facts are marked verified or assumed inside each document.
 
 ## Start here
 
@@ -19,9 +19,9 @@ Status labels: **Planned** (designed, not built), **Validated** (confirmed by ex
 | Architecture | [overview](architecture/overview.md), [system-design](architecture/system-design.md), [backend](architecture/backend-architecture.md), [smart-contract](architecture/smart-contract-architecture.md), [indexer](architecture/indexer-architecture.md), [database](architecture/database-design.md), [sdk](architecture/sdk-architecture.md), [security](architecture/security-architecture.md), [integration](architecture/integration-architecture.md), [deployment](architecture/deployment-architecture.md), [payment-requests](architecture/payment-requests.md), [ADRs](architecture/decisions/README.md) |
 | Security | [threat-model](security/threat-model.md), [key-management](security/key-management.md), [api-security](security/api-security.md), [webhook-security](security/webhook-security.md), [audit 2026-12-18](security/audit-2026-12-18.md) |
 | Operations | [deployment](operations/deployment.md), [monitoring](operations/monitoring.md), [backup-and-recovery](operations/backup-and-recovery.md), [incident-response](operations/incident-response.md) |
-| API | [api draft](api/README.md) |
+| API | [api draft](api/README.md), [SDK quickstart](sdk/quickstart.md) |
 | Demo | [demo plan](demo/demo-plan.md) |
-| Development | [conventions](development/conventions.md), [invariant checklist](development/invariant-checklist.md), [planning workflow](development/planning-workflow.md) |
+| Development | [conventions](development/conventions.md), [invariant checklist](development/invariant-checklist.md), [planning workflow](development/planning-workflow.md), [documentation review](development/review-qa-08.md) |
 | Planning | [execution plan](planning/execution-plan.md), [issue index](planning/issue-index.md), [GitHub setup](planning/github-setup.md), [open questions](planning/open-questions.md), [ownership and merge rule](planning/ownership.md) |
 
 ## Identifier legend

@@ -7,6 +7,7 @@ export type { MuxPayOptions } from "./client.js";
 export { HttpClient } from "./http.js";
 export type { FetchLike, HttpClientOptions, Query, RequestOptions } from "./http.js";
 export {
+  ApiKeysResource,
   AssetsResource,
   CustomersResource,
   DestinationsResource,
@@ -33,11 +34,16 @@ export {
 export type { ApiErrorResponse, SignatureErrorCode } from "./errors.js";
 export type {
   ApiErrorCode,
+  ApiKey,
+  ApiKeyList,
+  ApiKeyScope,
   Asset,
   Balances,
   CreateCustomerInput,
   CreateDestinationInput,
+  CreatedApiKey,
   CreatedWebhookEndpoint,
+  CreateApiKeyInput,
   CreateWebhookEndpointInput,
   Customer,
   CustomerBalance,
@@ -47,6 +53,8 @@ export type {
   PaymentConfirmedData,
   PaymentConfirmedEvent,
   PaymentFilters,
+  PaymentPostings,
+  RotatedWebhookEndpoint,
   PaymentStatus,
   PaymentUnattributedData,
   PaymentUnattributedEvent,

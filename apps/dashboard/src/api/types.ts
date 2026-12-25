@@ -49,6 +49,29 @@ export interface Payment {
   readonly occurredAt: string;
 }
 
+export type AccountType = "vault_holdings" | "customer" | "unattributed" | "vault_outflows" | "reversal_payable";
+
+/** `GET /v1/payments/{id}/postings`: the ledger journals that book one payment. Amounts are signed: positive debits, negative credits. */
+export interface PaymentPostings {
+  readonly paymentId: string;
+  readonly journals: readonly {
+    readonly id: string;
+    readonly kind: "payment" | "reversal" | "adjustment";
+    readonly createdAt: string;
+    readonly postings: readonly {
+      readonly id: string;
+      readonly account: {
+        readonly id: string;
+        readonly type: AccountType;
+        readonly vaultId: string | null;
+        readonly customerId: string | null;
+      };
+      readonly assetId: string;
+      readonly amount: string;
+    }[];
+  }[];
+}
+
 export type CustomerPage = Page<Customer>;
 export type PaymentPage = Page<Payment>;
 

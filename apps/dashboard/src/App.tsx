@@ -5,6 +5,7 @@ import { CustomerDetailPage } from "./pages/CustomerDetailPage.js";
 import { CustomersPage } from "./pages/CustomersPage.js";
 import { NotFoundPage } from "./pages/NotFoundPage.js";
 import { OverviewPage } from "./pages/OverviewPage.js";
+import { PaymentDetailPage } from "./pages/PaymentDetailPage.js";
 import { PaymentsPage } from "./pages/PaymentsPage.js";
 import { SettingsPage } from "./pages/SettingsPage.js";
 import { ConnectScreen } from "./session/ConnectScreen.js";
@@ -20,6 +21,7 @@ export function AppRoutes(): ReactNode {
       <Route element={<Layout />}>
         <Route index element={<OverviewPage />} />
         <Route path="payments" element={<PaymentsPage />} />
+        <Route path="payments/:id" element={<PaymentDetailPage />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="customers/:id" element={<CustomerDetailPage />} />
         <Route path="settings" element={<SettingsPage />} />

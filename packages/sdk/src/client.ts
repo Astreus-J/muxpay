@@ -1,4 +1,5 @@
 import { HttpClient, type HttpClientInternals, type HttpClientOptions } from "./http.js";
+import { ApiKeysResource } from "./resources/api-keys.js";
 import { AssetsResource } from "./resources/assets.js";
 import { CustomersResource } from "./resources/customers.js";
 import { DestinationsResource } from "./resources/destinations.js";
@@ -33,7 +34,7 @@ function consoleWarn(message: string): void {
 
 /**
  * The MuxPay API client. Typed resources sit on top of `http`: `customers`, `payments`, `vaults`, `assets`,
- * `destinations` and `webhookEndpoints`.
+ * `destinations`, `webhookEndpoints` and `apiKeys`.
  */
 export class MuxPay {
   /** The HTTP layer every resource uses. */
@@ -50,6 +51,8 @@ export class MuxPay {
   readonly destinations: DestinationsResource;
   /** Webhook endpoint registration, list and disablement. */
   readonly webhookEndpoints: WebhookEndpointsResource;
+  /** The tenant's API keys: the current key, and with `admin` list, create and revoke. */
+  readonly apiKeys: ApiKeysResource;
 
   constructor(options: MuxPayOptions, internals?: HttpClientInternals) {
     this.http = new HttpClient(options, internals);
@@ -59,6 +62,7 @@ export class MuxPay {
     this.assets = new AssetsResource(this.http);
     this.destinations = new DestinationsResource(this.http);
     this.webhookEndpoints = new WebhookEndpointsResource(this.http);
+    this.apiKeys = new ApiKeysResource(this.http);
     if (options.dangerouslyAllowBrowser !== true && inBrowser()) (options.warn ?? consoleWarn)(BROWSER_WARNING);
   }
 }

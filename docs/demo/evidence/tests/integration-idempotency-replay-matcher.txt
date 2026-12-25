@@ -1,0 +1,149 @@
+
+ RUN  v5.1.2 /home/kazemiya/Astreus/develop/hackaton/stella/MuxPay
+
+ ↓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > lockKeyOf > is stable, differs per stream and fits a signed 64-bit integer
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > a page > stores the events and moves the cursor together; a stream that never ran resumes from nothing 308ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > a page > stores every field of an event as the node sent it 46ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > a page > an empty page moves the cursor and does not call the handler 40ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what a page becomes > decides every case of the issue in one page: ignore, plain, known id, unknown id, wrong asset, wrong vault 531ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what a page becomes > books each payment: the customer is credited, the rest waits as unattributed, the vault holds both 146ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > a page > stores a large page in one transaction 332ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > a page > keeps the first copy when the node repeats an id inside one page 32ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > a page > keeps events of different networks apart even when the ids are the same 46ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what a page becomes > records what the chain said: sender, hash, ledger, time, asset and vault 94ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > only newly inserted events go on > a page delivered twice reaches the handler once 53ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > only newly inserted events go on > a page with old and new events hands over only the new ones, in order 38ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what a page becomes > keeps a mint, which has no sender 100ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what a page becomes > keeps the largest amount and the largest mux id exactly 92ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > only newly inserted events go on > an event that comes again with different content is reported and the stored row is kept 41ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > only newly inserted events go on > an event that comes again with a different topic is reported, and only that field 34ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > only newly inserted events go on > an event that comes again with a different ledger is reported, and only that field 33ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > the reference run > books what the script says, so that 'the same as the reference' means something 112ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what a page becomes > sends mux id 0 to the lookup and, since no destination has it (ids start at 1), makes it unattributed 94ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > only newly inserted events go on > an event that comes again with a different contract is reported, and only that field 48ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > only newly inserted events go on > compares with the stored event of its own network only 53ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > only newly inserted events go on > an identical event that comes again is not reported 30ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what a page becomes > ignores a transfer that moved nothing 64ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > a page is applied entirely or not at all > a handler that fails leaves the events, its own writes and the cursor as they were 32ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > a page is applied entirely or not at all > the same page goes through once the handler works, and its writes commit with the cursor 24ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > a page is applied entirely or not at all > a cursor that someone else moved refuses the page and stores nothing of it 34ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what a page becomes > makes one payment per event, also for several events of one ledger 115ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > a page is applied entirely or not at all > a first page for a stream that already has a cursor is refused 26ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > a page is applied entirely or not at all > an event the database refuses rolls the whole page back 30ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > a page is applied entirely or not at all > an event with a time that is not a time is refused before anything is written 20ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > which vaults count > ignores a vault that is pending, disabled, or on another network 95ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > which vaults count > ignores an asset the vault holds but has disabled 73ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > the reference run > is the same on every run: the picture holds no generated value 487ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > which vaults count > follows a vault verified after the indexer started, from the next page 117ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > tenants > matches the same mux id in two vaults to two different customers, each in its own tenant 98ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > tenants > does not give a tenant a payment for a mux id that only exists in another tenant's vault 91ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > single writer > a second instance waits for the stream and processes nothing until the first lets go 445ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > replays and failures > writes nothing the second time the same page arrives 118ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a page that comes again > adds nothing when each page is delivered a second time, right after the first 458ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > replays and failures > creates only the new payments when a page overlaps the previous one 127ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > single writer > stopping while waiting ends the wait without taking the lock 227ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > replay > answers a repeated request with the stored response and runs the handler once 204ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > replay > treats a body that differs only in key order as the same request 61ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > replay > keeps the status of a handler that answers 204 and replays it without a body 55ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > replays and failures > stores nothing of a page whose matching fails: no raw event, no payment, no journal, no cursor 132ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > single writer > stopping ends the wait at once, not at the next attempt 120ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > replays and failures > reports an event of a registered SAC that it cannot read, keeps it raw, and makes no payment 82ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > guards > matches only against the registry the page was requested with: a SAC outside it is not ours 87ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > replay > makes POST /v1/customers safe to retry: one customer, the same answer 68ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > replay > works for PATCH, and a key used for POST and then PATCH is a reuse 85ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > single writer > a lock connection that ends without an error is noticed too 122ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > single writer > two streams do not block each other 27ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a page that comes again > adds nothing when the whole script is delivered again after it finished 392ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > guards > stops instead of booking over a payment that already exists for an event the database had not stored 54ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > more guards > does not report broken events of contracts that are not in the registry: they are not ours 53ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > replay > runs a request without the header every time, and ignores the header on a GET 30ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > reuse with a different request > answers 422 idempotency_key_reuse for another body, and does not run the handler 54ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > reuse with a different request > answers 422 for the same body sent to another path or with another query 75ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > more guards > refuses a close time it cannot read, instead of storing a wrong one 37ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > reuse with a different request > still answers 422 for the other body while the first request is running 80ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > single writer > a lock connection the server ends is noticed: the next page is refused, and another instance can take over 243ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > more guards > works on mainnet as it does on testnet, and a vault of the other network is not followed 109ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what the database refuses > refuses a customer of another tenant, even with the right vault 37ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > single writer > close gives the lock back, and closing twice is harmless 132ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > concurrency > runs the handler once when ten identical requests arrive together 165ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what the database refuses > refuses a vault that belongs to another tenant than the payment 56ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what the database refuses > refuses a destination that is not the customer's, the vault's or the tenant's 91ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > raw_events > rejects UPDATE, DELETE and TRUNCATE: a stored event is provenance 74ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > raw_events > refuses shapes the node never sends 58ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > raw_events > refuses a cursor that is not an event id 2ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > concurrency > answers 409 to a retry that arrives while the first request runs, and replays it once it is done 97ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what the database refuses > refuses a destination without a customer, so the destination check cannot be skipped 46ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what the database refuses > refuses an asset the vault does not hold 57ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > recording a gap (I-06) > marks the stream as stopped at a gap and leaves the cursor and the events where they were 43ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > recording a gap (I-06) > keeps the node's window start unknown when the node did not say 27ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > recording a gap (I-06) > can record the same gap again 28ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > recording a gap (I-06) > clears the gap when the next page applies: the node served what the stream needed 32ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a page that comes again > adds nothing when the same events come in pages cut differently 493ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > failures > does not store a failed response: the retry runs the handler again, and its success is then stored 65ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > failures > does not store a request that validation or the guard refused 12ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > failures > refuses a key that is empty with 400 validation_failed 6ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > failures > refuses a key that is with a space with 400 validation_failed 5ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > failures > refuses a key that is with a non-ASCII character with 400 validation_failed 5ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > failures > refuses a key that is over 255 characters with 400 validation_failed 6ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > failures > accepts a key of exactly 255 characters 22ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what the database refuses > refuses a payment on another network than its vault 49ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what the database refuses > refuses a payment without the raw event it came from 51ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > recording a gap (I-06) > writes nothing when the stored cursor is no longer the one the gap was found at, and says so 29ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > recording a gap (I-06) > refuses when this instance does not hold the stream lock 1ms
+ ✓ |@muxpay/api| src/indexer/postgres-page-sink.integration.test.ts > PostgresPageSink > recording a gap (I-06) > keeps a stream in a gap and a stream that runs apart: the database refuses a half-described state 58ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > tenants > scopes a key to its tenant: another tenant can use the same key and never sees the first response 51ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what the database refuses > lets an event become a payment only once 57ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what the database refuses > ties customer presence to the status 62ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > tenants > replays each tenant its own response when both used the same key 104ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > routes that must not store their response > refuses the header with 400, runs nothing and stores nothing 8ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > routes that must not store their response > runs normally without the header, and still ignores the decorator on safe reads 6ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > retention and abandoned requests > forgets a key after 24 hours: the same key runs again as a new request 53ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > retention and abandoned requests > still replays just before the 24 hours are over 42ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > retention and abandoned requests > purges every expired key, of every tenant, and keeps the recent ones 52ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what the database refuses > refuses what the chain could not have sent: a hash that is not 32 bytes of hex, a ledger below 1, a sender that is not an address 109ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > pages that overlap > books each event once when every page repeats the last two events of the one before 391ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what the database refuses > accepts only an amount from 1 to i128::MAX 99ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > retention and abandoned requests > takes over a request that died without answering, once its timeout has passed 42ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what the database refuses > refuses a journal that points at a payment that does not exist, or at another tenant's 125ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > retention and abandoned requests > lets only one of several retries take over a dead request, and holds the key while it runs 156ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > retention and abandoned requests > never erases or overwrites a response that was already stored, even if a slower attempt finishes or fails afterwards 39ms
+ ✓ |@muxpay/api| src/idempotency/idempotency.integration.test.ts > Idempotency-Key > retention and abandoned requests > does not take over a request that started a moment ago 30ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what the database refuses > keeps what the chain said: the identity of a payment cannot change and it cannot be deleted 186ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > pages that overlap > books each event once when a page starts in the middle of the previous one 309ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > what the database refuses > leaves status editable for the transitions that P-03 will guard 101ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > announcing payments (W-03) > queues the notification of every payment of a page with the payment, one delivery per subscribed endpoint 127ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a crash inside the transaction > while writing raw_events of page 0: nothing of the page stays, and the page then applies as if it never failed 344ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > announcing payments (W-03) > tells the log how many events and deliveries the page queued 86ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > announcing payments (W-03) > carries the facts of the chain event in the payload: amount, sender, hash, ledger and when it happened 82ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > announcing payments (W-03) > announces a mint, which has no sender, with from = null 82ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > announcing payments (W-03) > queues nothing for an event the matcher ignores 61ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > announcing payments (W-03) > queues nothing for a disabled endpoint, and nothing is sent to an endpoint created after the page 91ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a crash inside the transaction > while writing payments of page 0: nothing of the page stays, and the page then applies as if it never failed 333ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > announcing payments (W-03) > writes nothing the second time the same page arrives, nor when a page overlaps the previous one 139ms
+ ✓ |@muxpay/api| src/indexer/payment-matcher.integration.test.ts > the payment matcher > announcing payments (W-03) > creates none of it when the page fails after the payments and their notifications were written 148ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a crash inside the transaction > while writing accounts of page 0: nothing of the page stays, and the page then applies as if it never failed 348ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a crash inside the transaction > while writing journals of page 0: nothing of the page stays, and the page then applies as if it never failed 302ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a crash inside the transaction > while writing postings of page 0: nothing of the page stays, and the page then applies as if it never failed 313ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a crash inside the transaction > while writing webhook_events of page 0: nothing of the page stays, and the page then applies as if it never failed 343ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a crash inside the transaction > while writing webhook_deliveries of page 0: nothing of the page stays, and the page then applies as if it never failed 341ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a crash inside the transaction > while writing vault_movements of page 2: nothing of the page stays, and the page then applies as if it never failed 290ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a crash inside the transaction > while writing journals of page 2: nothing of the page stays, and the page then applies as if it never failed 278ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a crash inside the transaction > while writing postings of page 2: nothing of the page stays, and the page then applies as if it never failed 285ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a crash inside the transaction > while moving the cursor of page 0: the events, payments and notifications of the page are undone with it 308ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a crash inside the transaction > while moving the cursor of page 3: the events, payments and notifications of the page are undone with it 286ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a crash inside the transaction > a crash on every page in turn, each retried once, ends in the reference picture 375ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a crash inside the transaction > a backend killed in the middle of the transaction leaves nothing, and the page applies afterwards 386ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > two indexers at once > on one stream, the same page sent by both at the same moment is applied once; the one without the stream lock is refused 254ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > two indexers at once > on two streams that read the same events at the same moment, the books are those of one 263ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > two indexers at once > the second real loop waits for the first, takes over from its cursor and repeats nothing 264ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a restart in the middle of the stream > a loop stopped after some pages and a new one started from the stored cursor end in the reference picture 276ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a restart in the middle of the stream > a node that fails and a matcher that fails along the way change nothing in the end 428ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a replay of everything > with the cursor gone, the loop reads the whole range again and the picture does not change 293ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > a replay of everything > with the cursor moved back to every point of the range in turn, the picture does not change 456ms
+ ✓ |@muxpay/api| src/indexer/replay-and-recovery.integration.test.ts > replay and recovery of the indexer (I-05) > events recorded from the real testnet > the R-01 payment, and the E-02 edge cases, are booked once and a replay of all of them adds nothing 374ms
+
+ Test Files  4 passed (4)
+      Tests  139 passed | 1 skipped (140)
+
+   Duration  12.34s (tests 85%, import 13%, transform 2%)
+

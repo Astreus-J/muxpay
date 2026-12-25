@@ -1,0 +1,20 @@
+Payments of the tenant at http://localhost:3000
+Waiting for new payments (every 2 s). Ctrl-C stops.
+19:52:48  NEW    confirmed          25 MUXUSD  Alice          ledger 6440941  tx 3b4044b2…e315
+          https://stellar.expert/explorer/testnet/tx/3b4044b2ba354b6e289325c97189e0c45fa93027277614a3601e53fd9003e315
+19:52:52  NEW    confirmed          40 MUXUSD  Bob            ledger 6440942  tx 85a64517…a03f
+          https://stellar.expert/explorer/testnet/tx/85a645174876cfc43661a4cdcbff3265dfaac44379283663007c3c17f9d9a03f
+19:52:58  NEW    confirmed         7.5 MUXUSD  Carol          ledger 6440943  tx e15a7dc0…3d44
+          https://stellar.expert/explorer/testnet/tx/e15a7dc04ff7f2333d8f8abba0b9088e2b6bbbaab3fd70b4a4e4000add093d44
+19:53:26  NEW    unattributed      1.5 MUXUSD  (no customer)  ledger 6440949  tx 48898434…3182
+          https://stellar.expert/explorer/testnet/tx/488984342216ede0f8090ab6c219bb953c5ad987b357225c519f663cc2df3182
+19:53:30  NEW    unattributed      2.5 MUXUSD  (no customer)  ledger 6440950  tx 379320ba…ead6
+          https://stellar.expert/explorer/testnet/tx/379320ba26d57c5dcc2a945357a38e2caa553db69ff0b5315146400b33ecead6
+20:00:39  NEW    confirmed           2 MUXUSD  restart-a      ledger 6441035  tx ee4de837…9d4a
+          https://stellar.expert/explorer/testnet/tx/ee4de837b1ac3b3d689c77101ed2e79c8ef7cde11e73a1f91305647a15819d4a
+20:00:47  NEW    confirmed           3 MUXUSD  restart-b      ledger 6441036  tx 948ae464…2bd4
+          https://stellar.expert/explorer/testnet/tx/948ae464d1cdd601e5bad68ac5dd868427a58a8a637f69ef4015ce4f083b2bd4
+20:15:18  NEW    confirmed           2 MUXUSD  restart-a      ledger 6441211  tx 4ceef875…f967
+          https://stellar.expert/explorer/testnet/tx/4ceef875fd623d3d09d1e18566b097180ee5dbeac964c40a01a3de0aea49f967
+20:15:28  NEW    confirmed           3 MUXUSD  restart-b      ledger 6441212  tx be1d3cb9…d436
+          https://stellar.expert/explorer/testnet/tx/be1d3cb94417c81c0ec9e5ef0b0f0e6172fd7690fc53d94ba115184d797cd436

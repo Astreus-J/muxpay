@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.js";
@@ -23,6 +23,7 @@ let feedPayments: unknown[] = [];
 let healthBody: unknown = { status: "ok", checks: {}, indexer: { health: "ok", lagLedgers: 3, lastLedger: 1200, latestLedger: 1203, reasons: [] } };
 let feedCustomers: { id: string; externalId: string | null; name: string | null; metadata: object; createdAt: string }[] = [];
 let feedBalances: { assetId: string; amount: string }[] = [];
+let feedPostings: unknown = { paymentId: "", journals: [] };
 const CUSTOMER_PAGE = 2;
 
 /** Answers by URL after the first call, so pages that poll get a fresh, readable body every time. */
@@ -67,6 +68,13 @@ function routed(url: string): Response {
   }
   if (url.includes("/v1/vaults")) {
     return jsonResponse({ data: [{ id: VAULT_ID, network: "testnet", contractId: `C${"V".repeat(55)}`, status: "verified" }], nextCursor: null });
+  }
+  const one = /\/v1\/payments\/([^/?]+)(\/postings)?$/.exec(url);
+  if (one !== null) {
+    const found = feedPayments.find((item) => (item as { id: string }).id === decodeURIComponent(one[1] ?? ""));
+    if (found === undefined)
+      return jsonResponse({ type: "about:blank", title: "Not Found", status: 404, code: "not_found", detail: "Payment not found." }, 404);
+    return jsonResponse(one[2] === undefined ? found : feedPostings);
   }
   if (url.includes("/v1/payments")) {
     const customerId = new URL(url).searchParams.get("customerId");
@@ -118,6 +126,7 @@ beforeEach(() => {
   healthBody = { status: "ok", checks: {}, indexer: { health: "ok", lagLedgers: 3, lastLedger: 1200, latestLedger: 1203, reasons: [] } };
   feedCustomers = [];
   feedBalances = [];
+  feedPostings = { paymentId: "", journals: [] };
 });
 
 describe("dashboard scaffold", () => {
@@ -273,6 +282,8 @@ describe("dashboard scaffold", () => {
     expect(screen.queryByText("This key can change data.")).toBeNull();
     expect(screen.queryByText("Key can write")).toBeNull();
     expect(screen.getAllByText("Read-only")).toHaveLength(2); // the header badge and the overview's session card
+    expect(screen.getByText("Read-only session")).toBeTruthy();
+    expect(screen.getByText("Read-only access through the MuxPay SDK")).toBeTruthy();
   });
 
   it.each([
@@ -286,10 +297,14 @@ describe("dashboard scaffold", () => {
     expect(screen.getByRole("alert").textContent).toContain("This key can change data.");
     expect(screen.getAllByText("Key can write")).toHaveLength(2); // the header badge and the overview's session card
     expect(screen.queryByText("Read-only")).toBeNull();
+    // The shell must not call a session read-only when its key can write.
+    expect(screen.queryByText("Read-only session")).toBeNull();
+    expect(screen.queryByText("Read-only access through the MuxPay SDK")).toBeNull();
+    expect(screen.getByText("Session can write")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("link", { name: "Payments" }));
     await screen.findByRole("heading", { level: 1, name: "Payments" });
-    expect(screen.getByRole("alert").textContent).toContain("Disconnect and use a read-only key.");
+    expect(screen.getByRole("alert").textContent).toContain("use a read-only key unless you need that");
 
     fireEvent.click(screen.getByRole("link", { name: "Settings" }));
     await screen.findByRole("heading", { level: 1, name: "Settings" });
@@ -530,5 +545,144 @@ describe("dashboard scaffold", () => {
     const urls = fetchMock.mock.calls.map((call) => String(call[0]));
     expect(urls.some((url) => url.endsWith("/v1/customers/a%2Fb%3Fc/balances"))).toBe(true);
     expect(urls.some((url) => url.includes("/v1/customers/a/b"))).toBe(false);
+  });
+  describe("payment detail (D-05)", () => {
+    const CUSTOMER = "01890000-0000-7000-8000-0000000000c1";
+    const PAYMENT = "01890000-0000-7000-8000-000000000101";
+    const TX = "ab".repeat(32);
+    const payment = (overrides: object = {}) => ({
+      id: PAYMENT,
+      status: "confirmed",
+      customerId: CUSTOMER,
+      destinationId: "01890000-0000-7000-8000-0000000000d1",
+      vaultId: VAULT_ID,
+      assetId: ASSET_ID,
+      amount: "123456789012345678901",
+      from: `G${"S".repeat(55)}`,
+      txHash: TX,
+      ledger: 1201,
+      eventId: "0000005157-0003",
+      occurredAt: "2026-12-24T12:00:00.000Z",
+      ...overrides,
+    });
+    const account = (type: string, ids: { vaultId?: string; customerId?: string } = {}) => ({
+      id: `acc-${type}`,
+      type,
+      vaultId: ids.vaultId ?? null,
+      customerId: ids.customerId ?? null,
+    });
+
+    it("opens from the payments list and shows the chain evidence, the explorer link and the postings exactly as the API returns them", async () => {
+      feedPayments = [payment()];
+      feedPostings = {
+        paymentId: PAYMENT,
+        journals: [
+          {
+            id: "j1",
+            kind: "payment",
+            createdAt: "2026-12-24T12:00:01.000Z",
+            postings: [
+              { id: "1", account: account("vault_holdings", { vaultId: VAULT_ID }), assetId: ASSET_ID, amount: "123456789012345678901" },
+              { id: "2", account: account("customer", { customerId: CUSTOMER }), assetId: ASSET_ID, amount: "-123456789012345678901" },
+            ],
+          },
+        ],
+      };
+      stubFetch();
+      renderApp();
+      await connect();
+
+      fireEvent.click(screen.getByRole("link", { name: "Payments" }));
+      await screen.findByRole("heading", { level: 1, name: "Payments" });
+      fireEvent.click(await screen.findByRole("link", { name: /12345678901234\.5678901 MUXUSD/ }));
+
+      const evidence = await screen.findByRole("region", { name: "Chain evidence" });
+      expect(evidence.textContent).toContain(TX);
+      expect(evidence.textContent).toContain("1201");
+      expect(evidence.textContent).toContain("0000005157-0003");
+      expect(evidence.textContent).toContain(`G${"S".repeat(55)}`);
+      const explorer = await screen.findByRole("link", { name: "Open on the explorer" });
+      expect(explorer.getAttribute("href")).toBe(`https://stellar.expert/explorer/testnet/tx/${TX}`);
+      expect(explorer.getAttribute("rel")).toContain("noopener");
+      expect(screen.getByRole("link", { name: CUSTOMER }).getAttribute("href")).toBe(`/customers/${CUSTOMER}`);
+
+      const postings = screen.getByRole("region", { name: "Ledger postings" });
+      expect(postings.textContent).toContain("Payment");
+      expect(postings.textContent).toContain("balances to zero");
+      expect(postings.textContent).toContain("Vault holdings");
+      expect(postings.textContent).toContain("+12345678901234.5678901 MUXUSD");
+      expect(postings.textContent).toContain("-12345678901234.5678901 MUXUSD");
+    });
+
+    it("shows a reversal journal after the payment's, and says when a journal does not add up to zero", async () => {
+      feedPayments = [payment({ status: "reversed" })];
+      feedPostings = {
+        paymentId: PAYMENT,
+        journals: [
+          {
+            id: "j1",
+            kind: "payment",
+            createdAt: "2026-12-24T12:00:01.000Z",
+            postings: [
+              { id: "1", account: account("vault_holdings", { vaultId: VAULT_ID }), assetId: ASSET_ID, amount: "10" },
+              { id: "2", account: account("customer", { customerId: CUSTOMER }), assetId: ASSET_ID, amount: "-10" },
+            ],
+          },
+          {
+            id: "j2",
+            kind: "reversal",
+            createdAt: "2026-12-24T13:00:00.000Z",
+            postings: [
+              { id: "3", account: account("customer", { customerId: CUSTOMER }), assetId: ASSET_ID, amount: "10" },
+              { id: "4", account: account("reversal_payable", { vaultId: VAULT_ID }), assetId: ASSET_ID, amount: "-9" },
+            ],
+          },
+        ],
+      };
+      stubFetch();
+      renderApp(`/payments/${PAYMENT}`);
+      await submitKey();
+
+      const postings = await screen.findByRole("region", { name: "Ledger postings" });
+      const journals = within(postings)
+        .getAllByRole("listitem")
+        .filter((item) => item.querySelector("time") !== null);
+      expect(journals.map((item) => item.textContent?.match(/^(Payment|Reversal)/)?.[0])).toEqual(["Payment", "Reversal"]);
+      expect(journals[0]?.textContent).toContain("balances to zero");
+      expect(journals[1]?.textContent).toContain("does not balance: 1");
+      expect(journals[1]?.textContent).toContain("Owed back (reversal)");
+    });
+
+    it("says there is no customer and no sender for an unattributed mint", async () => {
+      feedPayments = [payment({ status: "unattributed", customerId: null, destinationId: null, from: null })];
+      feedPostings = { paymentId: PAYMENT, journals: [] };
+      stubFetch();
+      renderApp(`/payments/${PAYMENT}`);
+      await submitKey();
+
+      const evidence = await screen.findByRole("region", { name: "Chain evidence" });
+      expect(evidence.textContent).toContain("No customer yet");
+      expect(evidence.textContent).toContain("No sender (a mint)");
+      expect(screen.getByRole("region", { name: "Ledger postings" }).textContent).toContain("No journal for this payment.");
+    });
+
+    it("says when the payment does not exist for this key's tenant", async () => {
+      stubFetch();
+      renderApp("/payments/01890000-0000-7000-8000-00000000dead");
+      await submitKey();
+
+      expect((await screen.findByRole("alert")).textContent).toBe("No payment with this id for this key's tenant.");
+    });
+
+    it("puts the payment id in the path encoded, so an odd id cannot reach another route", async () => {
+      const fetchMock = stubFetch();
+      renderApp("/payments/a%2Fb%3Fc");
+      await submitKey();
+
+      await screen.findByRole("alert");
+      const urls = fetchMock.mock.calls.map((call) => String(call[0]));
+      expect(urls.some((url) => url.endsWith("/v1/payments/a%2Fb%3Fc"))).toBe(true);
+      expect(urls.some((url) => url.includes("/v1/payments/a/b"))).toBe(false);
+    });
   });
 });

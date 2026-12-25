@@ -20,7 +20,7 @@ Status: rehearsed from a clean clone on Stellar testnet on 2026-12-25 (RL-03, [r
    The migrations create the `muxpay_tenant` role (row-level security, ADR-0016) and let the user that runs them switch to it. When the API connects as a different database user than the one that migrates, run `GRANT muxpay_tenant TO <that user>;` once, or every tenant request fails with `permission denied to set role`.
 4. `scripts/testnet-setup.sh`: generates the demo accounts into the Stellar CLI keystore, funds them via Friendbot, issues the demo asset `MUXUSD`, deploys its SAC and writes the public values to `.env.demo`. It has to come before the vault, whose roles are these accounts. To rehearse with accounts that do not exist yet, point the CLI at an empty keystore: `export STELLAR_CONFIG_HOME=$(mktemp -d)`.
 5. Build the vault: `scripts/vault-wasm-hash.sh` (prints its hash). Deploy it with `scripts/deploy-vault.mjs` (see below), using the addresses of `.env.demo` as owner, operator and treasury; it writes `.env.vault`, which the demo reads, and prints the ledger of the deployment.
-6. Start `api` and `indexer` (`npm run start:api -w @muxpay/api`, `npm run start:indexer -w @muxpay/api`) with `STELLAR_NETWORK=testnet` and the vault's hash from step 4 in `MUXPAY_VAULT_WASM_HASHES`; set `INDEXER_START_LEDGER` a few ledgers below the current one so the indexer does not scan old history. For webhooks to the local receiver below, also start `worker` and set `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` in `.env` (development only; refused when `NODE_ENV=production`).
+6. Start `api` and `indexer` (`npm run start:api -w @muxpay/api`, `npm run start:indexer -w @muxpay/api`) with `STELLAR_NETWORK=testnet` and the vault's hash from step 4 in `MUXPAY_VAULT_WASM_HASHES`; set `INDEXER_START_LEDGER` a few ledgers below the current one so the indexer does not scan old history. Every process serves its metrics on `127.0.0.1:9464` by default, so a second one on the same machine dies with `EADDRINUSE`: give each its own `METRICS_PORT` (for example 9464, 9465 and 9466 for `api`, `indexer` and `worker`), and choose another one if something else already holds 9464. For webhooks to the local receiver below, also start `worker` and set `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` in `.env` (development only; refused when `NODE_ENV=production`).
 7. `node scripts/demo/setup.ts`, then `node scripts/demo/run.ts` (see [Running the demo scenario](#running-the-demo-scenario-dm-01)).
 8. `node scripts/demo/resilience.ts` with your indexer's stop and start commands (see [Resilience beats](#resilience-beats-dm-03)).
 9. Capture evidence (see demo plan).
@@ -106,6 +106,16 @@ setsid nohup node dist/indexer.js \           kill "$(cat indexer.pid)"
   >> indexer.log 2>&1 < /dev/null &
 echo $! > indexer.pid
 ```
+
+### Live feed in the terminal (DM-05)
+
+```bash
+node scripts/demo/feed.ts            # the last 5 payments, then every new one within a poll or two
+node scripts/demo/feed.ts --history 0 --interval 1
+node scripts/demo/feed.ts --once     # print what is there and stop
+```
+
+It is the dashboard's feed without a browser, for a recording or a terminal-only demo: it reads `GET /v1/payments` through the SDK with the demo tenant's key (`MUXPAY_API_KEY` or `.env.demo.tenant`; the `read` scope is enough) and prints one line per payment (time, `NEW`, status, amount, customer, ledger, short transaction hash) with the explorer link under it. A payment that changes status, for example an unattributed one that is assigned, is printed again as `UPDATE`. If the API stops answering it says so once and keeps trying; a refused key stops it with the reason. Ctrl-C stops it. The API has no "since" filter, so each poll reads the last page it knows of, and a payment far behind that page that changes status is not noticed.
 
 ## Reset between rehearsals
 

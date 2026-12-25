@@ -143,7 +143,7 @@ export function CustomerDetailPage(): ReactNode {
         <p className="mb-3 text-sm text-slate-400">
           {total === payments.length ? `${total} payment${total === 1 ? "" : "s"}, newest first.` : `The newest ${payments.length} of ${total} payments.`}
         </p>
-        <PaymentFeed payments={payments} lookups={lookups} fresh={NO_FRESH} />
+        <PaymentFeed payments={payments} lookups={lookups} fresh={NO_FRESH} linkToDetail />
       </Section>
     </div>
   );
