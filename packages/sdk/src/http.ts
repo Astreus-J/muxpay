@@ -143,7 +143,10 @@ export class HttpClient {
     this.baseUrl = checkBaseUrl(options.baseUrl);
     this.timeoutMs = checkRange("timeoutMs", options.timeoutMs, DEFAULT_TIMEOUT_MS, 1, MAX_TIMEOUT_MS);
     this.maxRetries = checkRange("maxRetries", options.maxRetries, DEFAULT_MAX_RETRIES, 0, MAX_RETRIES_LIMIT);
-    this.#fetch = fetchImpl;
+    // Called as a plain function, never as a method of this client: a browser's `fetch` throws "Illegal invocation" when it
+    // is called with another object as `this`, which `this.#fetch(...)` would be. Node's fetch does not care, so only a real
+    // browser showed it.
+    this.#fetch = (input, init) => fetchImpl(input, init);
     this.#sleep = internals.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     this.#random = internals.random ?? Math.random;
     this.#uuid = internals.uuid ?? (() => globalThis.crypto.randomUUID());

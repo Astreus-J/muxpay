@@ -282,6 +282,8 @@ describe("dashboard scaffold", () => {
     expect(screen.queryByText("This key can change data.")).toBeNull();
     expect(screen.queryByText("Key can write")).toBeNull();
     expect(screen.getAllByText("Read-only")).toHaveLength(2); // the header badge and the overview's session card
+    expect(screen.getByText("Read-only session")).toBeTruthy();
+    expect(screen.getByText("Read-only access through the MuxPay SDK")).toBeTruthy();
   });
 
   it.each([
@@ -295,6 +297,10 @@ describe("dashboard scaffold", () => {
     expect(screen.getByRole("alert").textContent).toContain("This key can change data.");
     expect(screen.getAllByText("Key can write")).toHaveLength(2); // the header badge and the overview's session card
     expect(screen.queryByText("Read-only")).toBeNull();
+    // The shell must not call a session read-only when its key can write.
+    expect(screen.queryByText("Read-only session")).toBeNull();
+    expect(screen.queryByText("Read-only access through the MuxPay SDK")).toBeNull();
+    expect(screen.getByText("Session can write")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("link", { name: "Payments" }));
     await screen.findByRole("heading", { level: 1, name: "Payments" });

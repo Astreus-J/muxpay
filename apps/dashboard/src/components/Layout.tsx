@@ -136,8 +136,8 @@ export function Layout(): ReactNode {
 
         <div className="mt-auto hidden border-t border-slate-800/80 p-4 md:block">
           <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-400" />
-            Read-only session
+            <span aria-hidden="true" className={`size-1.5 rounded-full ${session?.canWrite === true ? "bg-amber-400" : "bg-emerald-400"}`} />
+            {session?.canWrite === true ? "Session can write" : "Read-only session"}
           </div>
           <p className="mt-2 truncate font-mono text-[11px] text-slate-500" title={session?.apiBaseUrl}>
             {session?.apiBaseUrl}
@@ -150,7 +150,9 @@ export function Layout(): ReactNode {
         <header className="flex items-center justify-between gap-4 border-b border-slate-800/80 bg-slate-950/40 px-5 py-3 backdrop-blur md:px-8">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Tenant view</p>
-            <p className="mt-0.5 text-sm text-slate-300">Read-only access through the MuxPay SDK</p>
+            <p className="mt-0.5 text-sm text-slate-300">
+              {session?.canWrite === true ? "Access through the MuxPay SDK. Only Settings can change data" : "Read-only access through the MuxPay SDK"}
+            </p>
           </div>
           <div className="flex items-center gap-3">
             {session?.canWrite === true ? (
