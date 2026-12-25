@@ -155,6 +155,27 @@ describe("HttpClient options", () => {
     expect(() => new HttpClient({ apiKey: API_KEY, baseUrl: BASE })).not.toThrow();
   });
 
+  it("calls fetch as a plain function, because a browser's fetch refuses another object as `this`", async () => {
+    // What a browser does: `fetch` only works with the window (or nothing) as `this`.
+    const seen: unknown[] = [];
+    function browserLikeFetch(this: unknown): Promise<Response> {
+      seen.push(this);
+      if (this !== undefined && this !== globalThis) throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+      return Promise.resolve(new Response("{}", { status: 200, headers: { "content-type": "application/json" } }));
+    }
+    const http = new HttpClient({ apiKey: API_KEY, baseUrl: BASE, fetch: browserLikeFetch });
+    await expect(http.request({ method: "GET", path: "/payments" })).resolves.toEqual({});
+    expect(seen).toHaveLength(1);
+
+    const original = globalThis.fetch;
+    try {
+      vi.stubGlobal("fetch", browserLikeFetch);
+      await expect(new HttpClient({ apiKey: API_KEY, baseUrl: BASE }).request({ method: "GET", path: "/payments" })).resolves.toEqual({});
+    } finally {
+      vi.stubGlobal("fetch", original);
+    }
+  });
+
   it("keeps the API key out of every way of printing the client", () => {
     const http = new HttpClient({ apiKey: API_KEY, baseUrl: BASE, fetch: vi.fn() });
     expect(JSON.stringify(http)).not.toContain(API_KEY);
