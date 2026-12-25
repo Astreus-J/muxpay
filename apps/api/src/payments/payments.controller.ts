@@ -11,7 +11,9 @@ import {
   PaymentDto,
   PaymentIdParams,
   PaymentPageDto,
+  PaymentPostingsDto,
   type BalancesView,
+  type PaymentPostingsView,
   type PaymentView,
   type VaultBalancesView,
   VaultBalancesDto,
@@ -47,6 +49,19 @@ export class PaymentsController {
   @ApiNotFoundProblem("Payment not found (`not_found`).")
   get(@Tenant() context: TenantContext, @Param() params: PaymentIdParams): Promise<PaymentView> {
     return this.payments.get(context, params.id);
+  }
+
+  @Get(":id/postings")
+  @ApiOperation({
+    operationId: "getPaymentPostings",
+    summary: "Read the ledger postings that book a payment",
+    description:
+      "The journals of the payment, oldest first: the payment's own journal, and the reversal or adjustment journals that came after it. Each posting names its account and carries a signed amount (positive debits the account, negative credits it); the postings of a journal add up to zero. An unknown id or another tenant's id answers 404 not_found.",
+  })
+  @ApiOkResponse({ description: "The payment's journals and their postings.", type: PaymentPostingsDto, headers: responseHeaders() })
+  @ApiNotFoundProblem("Payment not found (`not_found`).")
+  postings(@Tenant() context: TenantContext, @Param() params: PaymentIdParams): Promise<PaymentPostingsView> {
+    return this.payments.postings(context, params.id);
   }
 }
 

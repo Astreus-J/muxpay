@@ -119,6 +119,7 @@ describe("OpenAPI contract", () => {
       "/v1/payments": ["get"],
       "/v1/payments/{id}": ["get"],
       "/v1/payments/{id}/assignment": ["post"],
+      "/v1/payments/{id}/postings": ["get"],
       "/v1/payments/{id}/reversal": ["post"],
       "/v1/reconciliations": ["post"],
       "/v1/vaults": ["get", "post"],
@@ -188,7 +189,7 @@ describe("OpenAPI contract", () => {
         }
       }
     }
-    expect(operationIds.size).toBe(30);
+    expect(operationIds.size).toBe(31);
   });
 
   it("reflects Zod validation and response shapes in the component schemas", () => {

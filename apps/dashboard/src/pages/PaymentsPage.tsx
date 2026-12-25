@@ -22,7 +22,7 @@ export function PaymentsPage(): ReactNode {
       <div className="mb-4">
         <FeedStatus updatedAt={feed.updatedAt} error={feed.error} />
       </div>
-      {feed.data === null ? null : <PaymentFeed payments={feed.data.payments} lookups={lookups} fresh={fresh} />}
+      {feed.data === null ? null : <PaymentFeed payments={feed.data.payments} lookups={lookups} fresh={fresh} linkToDetail />}
     </div>
   );
 }

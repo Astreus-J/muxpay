@@ -37,7 +37,7 @@ External links were not added to CI (a network check makes a flaky gate). They w
 | `W…` destination generation | `POST /v1/destinations` is in the OpenAPI document; the SDK contract test (K-05) creates a destination and reads back a `W…` address | agrees |
 | Event indexer | Tests for the retention gap, replay and recovery exist in the indexer, and for RPC failover in the RPC client; the RL-03 rehearsal ran restart and replay on testnet | agrees |
 | Payment identification and subledger | Matcher, journals, reversal, assignment, adjustments and reconciliation each have tests (`apps/api/src/ledger`, `payments`, `corrections`, `reconciliation`); the demo run attributed three payments | agrees |
-| REST API and OpenAPI | Operations counted in the document: 30, 28 under `/v1` | **corrected** (see above) |
+| REST API and OpenAPI | Operations counted in the document: 30, 28 under `/v1` at the time of the review (31 and 29 once D-05 added the postings read) | **corrected** (see above) |
 | TypeScript SDK | The resources listed exist in `packages/sdk/src/resources`; the contract test and the examples run against the build | agrees |
 | Signed webhooks | Rotation, redelivery, URL guard and signature tests exist; the demo receiver accepted two signed deliveries in RL-03 | agrees |
 | Read-only dashboard | Pages in `apps/dashboard/src/pages`: overview, payments, customers, customer detail, settings (a placeholder until D-06) | agrees: partial |

@@ -155,6 +155,7 @@ const ATTACKS: Attack[] = [
   { operation: "GET /v1/customers/{id}/balances", request: (a) => ({ path: `/v1/customers/${a.customerId}/balances` }), answer: 404 },
   { operation: "GET /v1/destinations/{id}", request: (a) => ({ path: `/v1/destinations/${a.destinationId}` }), answer: 404 },
   { operation: "GET /v1/payments/{id}", request: (a) => ({ path: `/v1/payments/${a.paymentId}` }), answer: 404 },
+  { operation: "GET /v1/payments/{id}/postings", request: (a) => ({ path: `/v1/payments/${a.paymentId}/postings` }), answer: 404 },
   {
     operation: "POST /v1/payments/{id}/assignment",
     request: (a, b) => ({ path: `/v1/payments/${a.paymentId}/assignment`, body: { customerId: b.customerId, reason: "attack" } }),

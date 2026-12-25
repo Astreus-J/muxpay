@@ -1,6 +1,7 @@
 export { API_ERROR_CODES, isApiErrorCode } from "./errors.js";
 export type { ApiErrorCode, ProblemDetails, ProblemFieldError } from "./errors.js";
 export {
+  accountTypeSchema,
   apiKeyScopeSchema,
   assetSchema,
   balancesSchema,
@@ -10,6 +11,7 @@ export {
   createWebhookEndpointSchema,
   currentApiKeySchema,
   customerSchema,
+  journalKindSchema,
   DEFAULT_PAGE_LIMIT,
   destinationFiltersSchema,
   destinationSchema,
@@ -22,6 +24,7 @@ export {
   pageOf,
   pageQuerySchema,
   paymentFiltersSchema,
+  paymentPostingsSchema,
   paymentSchema,
   paymentStatusSchema,
   registerAssetSchema,
@@ -56,6 +59,7 @@ export type {
   PageRequest,
   Payment,
   PaymentFilters,
+  PaymentPostings,
   PaymentStatus,
   RegisterAssetInput,
   RegisterVaultInput,

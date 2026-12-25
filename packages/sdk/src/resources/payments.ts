@@ -1,4 +1,4 @@
-import type { Page, Payment, PaymentFilters } from "@muxpay/shared";
+import type { Page, Payment, PaymentFilters, PaymentPostings } from "@muxpay/shared";
 import type { HttpClient, Query } from "../http.js";
 import { paginated, type PageRequest, type Paginated } from "./pagination.js";
 
@@ -44,5 +44,13 @@ export class PaymentsResource {
   /** Reads one payment of the caller's tenant, with its chain evidence. */
   get(id: string): Promise<Payment> {
     return this.http.request<Payment>({ method: "GET", path: `/payments/${encodeURIComponent(id)}` });
+  }
+
+  /**
+   * Reads the ledger postings that book a payment: its own journal, then the journals of a reversal or an adjustment.
+   * Amounts are signed decimal strings (positive debits the account, negative credits it); each journal adds up to zero.
+   */
+  postings(id: string): Promise<PaymentPostings> {
+    return this.http.request<PaymentPostings>({ method: "GET", path: `/payments/${encodeURIComponent(id)}/postings` });
   }
 }

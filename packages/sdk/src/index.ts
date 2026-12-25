@@ -47,6 +47,7 @@ export type {
   PaymentConfirmedData,
   PaymentConfirmedEvent,
   PaymentFilters,
+  PaymentPostings,
   PaymentStatus,
   PaymentUnattributedData,
   PaymentUnattributedEvent,

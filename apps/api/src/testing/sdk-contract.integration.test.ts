@@ -14,7 +14,16 @@ import {
   type Payment,
   type Vault,
 } from "@muxpay/sdk";
-import { assetSchema, balancesSchema, createdWebhookEndpointSchema, customerSchema, destinationSchema, paymentSchema, vaultSchema } from "@muxpay/shared";
+import {
+  assetSchema,
+  balancesSchema,
+  createdWebhookEndpointSchema,
+  customerSchema,
+  destinationSchema,
+  paymentPostingsSchema,
+  paymentSchema,
+  vaultSchema,
+} from "@muxpay/shared";
 import { postPayment } from "../ledger/payment-posting.js";
 import { createTestDatabase, fakeWasmHash, shouldRunDatabaseTests, type TestDatabase } from "../database/test-database.js";
 import { differences, loadSpec, responseSchema } from "./openapi-conformance.js";
@@ -137,6 +146,10 @@ describe.skipIf(!shouldRunDatabaseTests)("SDK against the API", { tags: ["integr
       parsesStrictly(paymentSchema, payment);
       expect(payment).toMatchObject({ id: paymentId, status: "confirmed", customerId: customer.id, destinationId: destination.id, amount: "250000000" });
       expect(conforms("/v1/payments", "get", 200, await mux.payments.list().page())).toEqual([]);
+      const postings = await mux.payments.postings(paymentId);
+      expect(conforms("/v1/payments/{id}/postings", "get", 200, postings)).toEqual([]);
+      parsesStrictly(paymentPostingsSchema, postings);
+      expect(postings.journals.map((journal) => journal.kind)).toEqual(["payment"]);
     });
 
     it("vaults and assets: read, list and enable an asset", async () => {

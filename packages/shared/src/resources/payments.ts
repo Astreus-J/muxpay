@@ -82,3 +82,42 @@ export type Balances = z.infer<typeof balancesSchema>;
 export type CustomerBalance = Balances["balances"][number];
 export type VaultBalances = z.infer<typeof vaultBalancesSchema>;
 export type VaultAssetBalance = VaultBalances["assets"][number];
+
+/** The journals that book a payment: the payment itself, and a reversal or an adjustment that came after it. */
+export const journalKindSchema = z.enum(["payment", "reversal", "adjustment"]);
+export const accountTypeSchema = z.enum(["vault_holdings", "customer", "unattributed", "vault_outflows", "reversal_payable"]);
+
+export const paymentPostingsSchema = z.object({
+  paymentId: z.uuid(),
+  journals: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        kind: journalKindSchema,
+        createdAt: z.iso.datetime(),
+        postings: z
+          .array(
+            z.object({
+              id: z
+                .string()
+                .regex(/^[0-9]+$/)
+                .describe("The posting's sequence number, as a decimal string."),
+              account: z.object({
+                id: z.uuid(),
+                type: accountTypeSchema,
+                vaultId: z.uuid().nullable(),
+                customerId: z.uuid().nullable(),
+              }),
+              assetId: z.uuid(),
+              amount: z
+                .string()
+                .regex(/^-?[0-9]+$/)
+                .describe("Base units, as a decimal string. Positive debits the account, negative credits it; the postings of a journal add up to zero."),
+            }),
+          )
+          .describe("In the order they were written."),
+      }),
+    )
+    .describe("Oldest first. Every journal balances."),
+});
+export type PaymentPostings = z.infer<typeof paymentPostingsSchema>;

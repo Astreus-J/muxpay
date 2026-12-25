@@ -1,6 +1,6 @@
 # apps/dashboard
 
-Status: **In progress** — scaffold (D-01), pasted-key authentication (D-02), the live overview and payment feed (D-03) and the customer views (D-04); payment detail and settings arrive with D-05 and D-06.
+Status: **In progress** — scaffold (D-01), pasted-key authentication (D-02), the live overview and payment feed (D-03) and the customer views (D-04) and the payment detail (D-05); settings arrive with D-06.
 
 Optional read-only React dashboard (P1). See [MVP scope](../../docs/product/mvp-scope.md).
 
@@ -12,6 +12,7 @@ Optional read-only React dashboard (P1). See [MVP scope](../../docs/product/mvp-
 - **Pasted-key authentication (D-02)**: the operator pastes a read-scoped key on the first screen. It is verified with `GET /v1/api-keys/current` before the shell appears, is kept in React memory for the tab only (never localStorage, sessionStorage or cookies), and is never rendered back. Refreshing the page or **Disconnect** drops it, so the key has to be pasted again. A key with the `write` or `admin` scope is accepted but marked "Key can write" and warned about on every page until it is disconnected; an answer without scopes is refused rather than assumed read-only.
 
 - **Live overview and payment feed (D-03)**: the overview shows three cards — payments, unattributed payments and the indexer's lag from the public `GET /health/ready` probe — and the ten newest payments; `/payments` lists them all, newest first. The API lists payments oldest first, so the first poll reads every page and later polls ask only from the newest `occurredAt` already held (`PaymentHistory`), skipping ids they hold; a status that changes after a payment was read (a manual reversal) shows on the next page load. Each row has a status badge (`confirmed`, `unattributed`, `reversed`), the amount in the asset's code and decimals (exact, with `BigInt`), the customer and a link to the transaction on stellar.expert for the vault's network; payments that arrived since the last poll are marked **New**. Polling (`src/payments/usePolling.ts`) runs every 3 seconds, never two requests at once, backs off to 30 seconds while the tab is hidden and polls at once when it is shown again; a failed poll keeps the last answer on screen and says it is retrying. One keyed request a poll (more only when a page fills) stays well under the default 120 per minute per key.
+- **Payment detail (D-05)**: every amount in the feed, the payments page and a customer's history opens `/payments/:id`. The page shows the chain evidence (transaction hash with an **Open on the explorer** link when the vault's network is known, ledger, contract event id, time, sender, credited customer, destination, vault) and the ledger postings from `GET /v1/payments/{id}/postings`: one block per journal (the payment's own, then a reversal's or an adjustment's), each posting with its account, a signed amount (positive debits, negative credits) and a line that says whether the journal adds up to zero. The sum is checked in the browser with `BigInt` only to tell you; amounts are not recomputed. An unknown id, or another tenant's, shows "No payment with this id for this key's tenant." The id goes into the path encoded.
 - **Customers (D-04)**: `/customers` lists the tenant's customers, 50 at a time with **Load more customers**, each opening `/customers/:id`. The detail page shows the customer's balances exactly as `GET /v1/customers/{id}/balances` returns them (from the ledger; the figure in base units next to the one in the asset's code and decimals, converted with `BigInt`, never summed or recomputed in the browser), its destinations with the full `W...` address, label, mux id and vault, and its payment history newest first with the same rows as the feed (every page read, the newest 200 kept, with the total). Reads go through the SDK's `customers.get` and `destinations.list` iterator; balances and payments use its HTTP client until the payment resources (K-04) are released. An unknown id, or another tenant's, says so.
 
 ### Demo-grade authentication
@@ -43,7 +44,7 @@ For a deployed build on a different origin, set `VITE_MUXPAY_API_URL` to the API
 src/
   api/          DashboardApi over @muxpay/sdk, response types, error messages
   components/   BrandMark, PageHeader, base Layout (nav + shell)
-  pages/        Overview (cards + latest payments), Payments (live feed), Customers (list), CustomerDetail (balances, destinations, history), Settings, NotFound
+  pages/        Overview (cards + latest payments), Payments (live feed), PaymentDetail (evidence, postings), Customers (list), CustomerDetail (balances, destinations, history), Settings, NotFound
   payments/     polling hook, feed data hooks, PaymentFeed, amount and explorer-link formatting
   session/      SessionProvider (memory-only session), ConnectScreen
   testing/      Vitest setup (RTL cleanup, storage reset)
