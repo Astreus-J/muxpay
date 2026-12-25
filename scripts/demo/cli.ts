@@ -11,6 +11,7 @@ import { ALL_BEATS, isolationBeat, replayBeat, restartBeat, unattributedBeat } f
 import type { BeatName, BeatResult, Database, Indexer } from "./beats.ts";
 import { postgresDatabase } from "./database.ts";
 import { prepare, renderEvidence, runScenario } from "./scenario.ts";
+import { tailPayments } from "./tail.ts";
 import type { Log } from "./scenario.ts";
 
 export const TENANT_FILE = ".env.demo.tenant";
@@ -38,6 +39,8 @@ export interface CliContext {
   readonly makeIndexer?: (commands: { stop: string; start: string }) => Indexer;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly now?: () => number;
+  /** Stops the live feed (Ctrl-C). */
+  readonly signal?: AbortSignal;
 }
 
 const SETUP_USAGE = `Usage: node scripts/demo/setup.ts [--api-url <url>]
@@ -182,6 +185,16 @@ export async function runDemo(ctx: CliContext): Promise<number> {
   }
 }
 
+const FEED_USAGE = `Usage: node scripts/demo/feed.ts [--api-url <url>] [--interval <seconds>] [--history <n>] [--once]
+
+A live feed of the demo tenant's payments in the terminal (the fallback of the dashboard, issue DM-05): it reads GET /v1/payments
+through the SDK and prints each payment as the indexer records it, with the customer, the amount, the ledger and the explorer link,
+and again when a payment changes status. Needs only the read scope and the key of the demo tenant (MUXPAY_API_KEY or ${TENANT_FILE}).
+  --interval <seconds>  how often to ask the API (default 2)
+  --history <n>         how many existing payments to show first (default 5; 0 for none)
+  --once                print what is there and stop
+Ctrl-C stops it.`;
+
 const RESILIENCE_USAGE = `Usage: node scripts/demo/resilience.ts [--only <beats>] [--again] [--api-url <url>] [--wait-seconds <n>]
          [--indexer-stop <command> --indexer-start <command>] [--replay-from-ledger <n>]
 
@@ -229,6 +242,42 @@ function otherTenantKey(ctx: CliContext, apiUrl: string): string {
   );
   chmodSync(path, 0o600);
   return key;
+}
+
+export async function runFeed(ctx: CliContext): Promise<number> {
+  try {
+    const { values } = parseArgs({
+      args: [...ctx.argv],
+      options: {
+        "api-url": { type: "string" },
+        interval: { type: "string" },
+        history: { type: "string" },
+        once: { type: "boolean" },
+        help: { type: "boolean", short: "h" },
+      },
+    });
+    if (values.help === true) {
+      ctx.io.out(FEED_USAGE);
+      return 0;
+    }
+    const seconds = values.interval === undefined ? 2 : Number(values.interval);
+    if (!Number.isFinite(seconds) || seconds <= 0) throw new DemoError("--interval must be a positive number of seconds.");
+    const history = values.history === undefined ? 5 : Number(values.history);
+    if (!Number.isInteger(history) || history < 0) throw new DemoError("--history must be a whole number, 0 or more.");
+    const settings = apiSettings(ctx, values["api-url"]);
+    if (settings.apiKey === undefined)
+      throw new DemoError(`No API key: run scripts/demo/setup.ts first (it keeps the key in ${TENANT_FILE}), or set MUXPAY_API_KEY.`);
+    const mux = (ctx.makeMux ?? ((url, key) => new MuxPay({ baseUrl: url, apiKey: key })))(settings.apiUrl, settings.apiKey);
+    const sleep = ctx.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    ctx.io.out(`Payments of the tenant at ${settings.apiUrl}`);
+    await tailPayments(
+      { mux, out: ctx.io.out, err: ctx.io.err, sleep, now: ctx.now ?? Date.now },
+      { intervalMs: seconds * 1000, history, once: values.once === true, ...(ctx.signal === undefined ? {} : { signal: ctx.signal }) },
+    );
+    return 0;
+  } catch (error) {
+    return explain(error, ctx.io);
+  }
 }
 
 export async function runResilience(ctx: CliContext): Promise<number> {

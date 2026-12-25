@@ -6,6 +6,10 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ### Added
 
+- Terminal live feed (DM-05): `node scripts/demo/feed.ts` tails the tenant's payments through the SDK (`payments.list`), printing each new payment with the customer, the amount, the ledger and the explorer link, and again when its status changes; `--history`, `--interval` and `--once`; it says once when the API stops answering and stops on a refused key. 19 tests, 6 of 6 hand-made mutants caught.
+
+### Added
+
 - Sender matrix (R-04, experiment E-04): `@stellar/stellar-sdk` 17.3.0 and later and the `stellar` CLI 30.1.0 pay a `W...` on testnet (CLI transaction `68a90d6b…0754`, ledger 6438288, the vault gained 0.1 `MUXUSD` and the event carries `to_muxed_id`); 17.2.1 and 16.4.1 do not (`scripts/spikes/r04-sdk-versions.mjs`, read-only). Freighter 5.55.0's source handles a `W...` but was not run; no wallet was run and other languages were not tested, and the docs say so: `docs/research/technical-validation.md` section 12, the ecosystem analysis and the positioning text.
 
 ### Fixed
