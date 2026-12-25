@@ -136,7 +136,7 @@ describe("OpenAPI contract", () => {
   it("gives every operation a stable identity, auth, success schema and declared responses", () => {
     expect(document.openapi).toBe("3.0.0");
     expect(document.servers).toEqual([{ url: "/", description: "Current host" }]);
-    expect(document.info).toMatchObject({ title: "MuxPay API", version: "0.0.0", license: { name: "Apache-2.0" } });
+    expect(document.info).toMatchObject({ title: "MuxPay API", version: "0.1.0", license: { name: "Apache-2.0" } });
     expect(document.info.description).toBeTruthy();
     expect(document.security).toEqual([{ bearer: [] }]);
     expect(document.components?.securitySchemes?.bearer).toMatchObject({ type: "http", scheme: "bearer", bearerFormat: "MuxPay API key" });

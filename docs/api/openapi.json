@@ -5835,7 +5835,7 @@
   "info": {
     "title": "MuxPay API",
     "description": "MuxPay identifies Stellar payments by mux id and exposes customers, balances, payment reads and webhook endpoints under `/v1`. Authenticate every request with `Authorization: Bearer mpk_<prefix>_<secret>`. Amounts are decimal strings of base units. Errors are RFC 9457 `application/problem+json` with a stable `code`. The unversioned `/health` probes are public.",
-    "version": "0.0.0",
+    "version": "0.1.0",
     "contact": {},
     "license": {
       "name": "Apache-2.0",

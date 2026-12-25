@@ -1,8 +1,12 @@
 # Changelog
 
-All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/) once the first release exists.
+All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/); `0.y.z` until the `/v1` API is declared stable, with releases cut as in [ADR-0014](docs/architecture/decisions/0014-git-workflow.md).
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-25
+
+First reference release, for the Stellar Hacks: Full Orbit submission. **Testnet only.** What works, checked on `develop` (`npm test`: 1669 passed; `npm run test:integration` against a real Postgres; the vault's 28 tests and 17-mutant check; the demo scenario and the opt-in CAP-84 flow test on Stellar testnet): a Soroban vault that holds funds for many customers behind muxed `W...` addresses, an indexer that reads the Stellar Asset Contract events, identifies the customer by mux id and books an append-only subledger, a tenant-scoped REST API (`/v1`) with an SDK, and signed webhooks. What does not work yet is listed under **Limitations** below, so this release is not read as more than it is.
 
 ### Added
 - Property tests of the vault (C-08, `contracts/vault/src/properties.rs`): random sequences of inflows, withdrawals, sweeps, role changes and refused calls by a random actor, compared after every call with a plain model. Invariants: conservation, outflows never exceed inflows, the sweep destination is the stored treasury and changes only by the owner, only the right role acts, a refused call changes nothing, a call that works publishes one event. 400 sequences (10 000 calls) run in `cargo test` under a 120 s cap; 5 000 sequences (125 000 calls) held in one run. No new dependency: the generator is a seeded SplitMix64 and a failure prints the seed that replays it. `scripts/vault-mutation-check.py` gained six cross-effect mutants and `--properties-only`.
@@ -71,5 +75,15 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - The `Bearer` scheme is matched case-insensitively.
 - `npm audit` reports 0 vulnerabilities: `effect` pinned to 3.22.6 (ReDoS in a transitive Prisma CLI dependency).
 
-### Not yet implemented
-- Everything functional: contract, indexer, API, SDK, webhooks, dashboard. See the status table in the README.
+### Limitations
+
+Measured against the code and the issues on 2026-12-25, not copied from a plan.
+
+- **Testnet only.** Nothing was run on Mainnet and there is no external security audit. The only security review is our own (`docs/security/review-qa-09.md`, `docs/security/threat-model.md`: 11 threats implemented, 4 partial, 2 accepted). 15 of the 16 ADRs are still *Proposed*, awaiting the owner's approval (only ADR-0014, the Git workflow, is *Accepted*).
+- **The vault.** It accepts deposits only through a Stellar Asset Contract `transfer`; a deposit entry point for non-SAC tokens (C-07) is not built. It has no upgrade function. A transfer to a `W...` whose contract is not deployed is accepted by the SAC and the funds are stuck (measured in R-02). An `AUTH_REQUIRED` asset is refused until its issuer authorizes the vault.
+- **The indexer.** It stops at a retention gap and skips nothing, but there is no backfill beyond the RPC retention window (I-10) and no replay command (the demo rewinds the cursor). The minimum amount per asset (T-16) and the cross-endpoint `latestLedger` comparison (T-04) of the threat model are not built. One test hook in `indexer-gap.integration.test.ts` timed out at 10 s in 3 of 6 full local runs under heavy load (CI is green).
+- **Payments.** Payment requests with an expected amount (P-06) are specified, not built. Classic `M` address and memo deposits (P-08) are captured on testnet and designed, not built. Which wallets and SDKs can pay a `W...` today (R-04, E-04) was not measured.
+- **The SDK.** Payments and balances with pagination are in; contract tests against a running API (K-05) and the quickstart and examples (K-06) are not.
+- **The dashboard.** Read-only: sign-in with a pasted key, overview with the live payment feed, customers and their balances. Payment detail with chain evidence (D-05) and webhook and API key settings (D-06) are not built; the settings page only shows the session.
+- **The demo.** The scenario scripts run on testnet; the recording, screenshots and evidence report (DM-04), the terminal live feed (DM-05) and the end-to-end automation of the scenario (QA-04) are not done.
+- **GitHub.** The manual testnet workflow has never run there: the repository owner has to create the `testnet` environment, its secret and its variables first.

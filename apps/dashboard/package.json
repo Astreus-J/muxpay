@@ -1,6 +1,6 @@
 {
   "name": "@muxpay/dashboard",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Read-only MuxPay dashboard built with React, TypeScript, Tailwind CSS and Vite.",
