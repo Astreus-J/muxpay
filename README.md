@@ -119,6 +119,10 @@ scripts/            demo scenario, testnet setup, vault deploy, planning tool, d
 
 Hackathon MVP (2026-12-18 → 2026-12-29) → hardening → product breadth → ecosystem. See [roadmap](docs/product/roadmap.md), [MVP scope](docs/product/mvp-scope.md) and the [execution plan](docs/planning/execution-plan.md), which states plainly that the full P0 list exceeds one or two builders' capacity and defines a cut ladder.
 
+## Project board
+
+Execution is tracked on the public [MuxPay board](https://github.com/users/wallace-mht/projects/1) (a personal project of `wallace-mht`, because GitHub refused to create it under the organization): Backlog → Ready → In progress → In review → Done, with Priority, Milestone and Estimate fields, and views by priority and by milestone. The board is generated and verified from the manifests by `python3 scripts/planning/github_planning.py board --repo Astreus-J/muxpay --owner wallace-mht`; see [GitHub setup](docs/planning/github-setup.md#project-board).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). English only, conventional commits, no secrets, honest status. Security reports: [SECURITY.md](SECURITY.md).
