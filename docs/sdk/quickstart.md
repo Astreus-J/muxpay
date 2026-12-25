@@ -93,7 +93,7 @@ Nothing here uses a real key: the values below are the placeholders of `.env.exa
    console.log(endpoint.secret); // whsec_..., shown only now
    ```
 
-   The API refuses a URL that points at a private address (SSRF guard). For a receiver on your own machine set `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` in the API's environment, in development only.
+   The API refuses a URL that is not `https` or that points at a private or local address (SSRF guard). For a receiver on your own machine, such as the one in step 6, set `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` in the API's environment, in development only.
 
 When you are done: stop the API and the receiver with Ctrl-C, and `docker compose down -v` deletes the database.
 
@@ -111,4 +111,4 @@ Resources: `customers`, `destinations`, `payments` (with async-iterator paginati
 
 ## Checked
 
-`packages/sdk/src/package.test.ts` runs every example in this page against the built package and a stand-in API (the three programs, accepted and refused deliveries, a missing key or secret), and `npm run test:contract` runs the SDK against the real API. The steps of part 1 were run once from a clean clone by their author on 2026-12-25; the acceptance criterion of K-06 asks for a run by someone who did not write them, and that has not happened yet.
+`packages/sdk/src/package.test.ts` runs every example in this page against the built package and a stand-in API (the three programs, accepted and refused deliveries, a missing key or secret), and `npm run test:contract` runs the SDK against the real API. Steps 1 to 6 of part 1, and the registration of an `https` endpoint in step 7, were run once from a clean clone by their author on 2026-12-25 (dependencies from the offline npm cache, other host ports for Postgres, Redis and the API so they would not clash with other projects on that machine); the registration of a local `http` endpoint and part 2 were not run from this page. the acceptance criterion of K-06 asks for a run by someone who did not write them, and that has not happened yet.
