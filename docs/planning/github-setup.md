@@ -7,7 +7,7 @@ Status: **published.** The repository is `Astreus-J/muxpay`; labels, milestones 
 | Check | Result |
 |---|---|
 | `gh` authentication | Logged in as a **user account** (the login differs from the local git identity), with scopes `repo`, `workflow`, `read:org`, `gist` |
-| `project` scope | **Present** since 2026-12-19 (`gh auth refresh -s project`); required by `board` (F-11) |
+| `project` scope | Refreshed by `wallace-mht` on 2026-12-19 (`gh auth refresh -s project`) for the board run; **absent from the `Santozz-x` token** used for the work reviewed on 2026-12-25, which therefore cannot read or write the board. Required by `board` (F-11) |
 | Organizations (admin role) | Several, including one used by a sibling project in the same working tree |
 | Repository named `muxpay` under the user account | Does not exist |
 | Repository named `muxpay` under the sibling project's organization | Does not exist |
@@ -53,7 +53,7 @@ Nine, from `planning/milestones.toml`, with due dates inside the hackathon windo
 
 - Fields: `Status` (Backlog, Ready, In progress, In review, Done), `Priority` (P0–P3), the built-in `Milestone`, and `Estimate` (ideal days).
 - Views: `Board` (board layout, grouped by Status), `By priority`, `By milestone`.
-- All **101 manifest issues** are on the board with Priority, Milestone and Estimate set; closed issues get `Done`. The command reads the items back and fails unless the count, fields and views match the manifest.
+- The command puts every manifest issue on the board with Priority, Milestone and Estimate set (closed issues get `Done`), then reads the items back and fails unless the count, fields and views match the manifest. `wallace-mht` reported 101 of 101 when they ran it on 2026-12-19. **Not re-read since**: the page answers (HTTP 200, title "MuxPay"), but counting its items needs the `project` scope, so run `board --yes` from an account that has it to confirm, and again after new issues are created.
 
 Generate or update it (idempotent; reuses the project by title or `--project-number`):
 

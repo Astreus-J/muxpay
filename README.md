@@ -121,7 +121,7 @@ Hackathon MVP (2026-12-18 → 2026-12-29) → hardening → product breadth → 
 
 ## Project board
 
-Execution is tracked on the public [MuxPay board](https://github.com/users/wallace-mht/projects/1): Backlog → Ready → In progress → In review → Done, with Priority, Milestone and Estimate fields, and views by priority and by milestone. The board is generated and verified from the manifests by `python3 scripts/planning/github_planning.py board --repo Astreus-J/muxpay --owner wallace-mht`; see [GitHub setup](docs/planning/github-setup.md#project-board).
+Execution is tracked on the public [MuxPay board](https://github.com/users/wallace-mht/projects/1) (a personal project of `wallace-mht`, because GitHub refused to create it under the organization): Backlog → Ready → In progress → In review → Done, with Priority, Milestone and Estimate fields, and views by priority and by milestone. The board is generated and verified from the manifests by `python3 scripts/planning/github_planning.py board --repo Astreus-J/muxpay --owner wallace-mht`; see [GitHub setup](docs/planning/github-setup.md#project-board).
 
 ## Contributing
 
