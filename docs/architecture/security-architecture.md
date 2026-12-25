@@ -1,6 +1,6 @@
 # Security Architecture
 
-Status: design; no controls are implemented yet. Threats and mitigations are enumerated in [`docs/security/threat-model.md`](../security/threat-model.md). Testnet and mocks only until an external review.
+Status: design; the controls of the MVP slice are implemented and were reviewed against the code on 2026-12-24 ([review QA-09](../security/review-qa-09.md), [threat model](../security/threat-model.md)): API keys with scopes, row-level security, rate limits, the audit log, signed webhooks with an SSRF guard, idempotency. Not built: a minimum amount per asset (T-16), an external audit. Threats and mitigations are enumerated in [`docs/security/threat-model.md`](../security/threat-model.md). Testnet and mocks only until an external review.
 
 ## Principles
 

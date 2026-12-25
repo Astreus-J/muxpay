@@ -1,6 +1,6 @@
 # Backend Architecture
 
-Status: design. Stack versions verified 2026-12-17 (VF-20); compatibility is spike R-05.
+Status: design, built as the API, indexer and worker of the MVP. Stack versions verified 2026-12-17 (VF-20); compatibility checked in spike R-05 and by the build.
 
 ## Process model
 

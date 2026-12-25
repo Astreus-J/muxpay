@@ -1,6 +1,6 @@
 # Execution Plan
 
-Status: proposal awaiting owner approval. Planning date 2026-12-17 (Thursday). Deadline **2026-12-29 20:00 UTC** (stated by the owner, A-05); target submission **before 12:00 UTC** on the 29th; feature freeze **2026-12-28 12:00 UTC**.
+Status: the plan the work has followed since development began on 2026-12-18 (the owner told us to start; it was not signed off as a separate document). Progress is on the GitHub issues, not in this file. Planning date 2026-12-17 (Thursday). Deadline **2026-12-29 20:00 UTC** (stated by the owner, A-05); target submission **before 12:00 UTC** on the 29th; feature freeze **2026-12-28 12:00 UTC**.
 
 Source of truth for tasks: `planning/issues/*.toml` (101 issues). Generated table with dependencies and parallel levels: [issue-index.md](issue-index.md). Dependency and priority validation is automated (`scripts/planning/github_planning.py validate`).
 

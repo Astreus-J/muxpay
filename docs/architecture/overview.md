@@ -1,6 +1,6 @@
 # Architecture Overview
 
-Status: design, nothing implemented. Decisions are recorded as ADRs in [`decisions/`](decisions/README.md).
+Status: design, and the hackathon MVP slice is built on it: see the status table of the [README](../../README.md) for what exists and how it was checked. Parts of this page that the table does not list (for example the production topology) are still design. Decisions are recorded as ADRs in [`decisions/`](decisions/README.md).
 
 ## Shape
 
