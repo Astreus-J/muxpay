@@ -1,7 +1,10 @@
 export { API_ERROR_CODES, isApiErrorCode } from "./errors.js";
 export type { ApiErrorCode, ProblemDetails, ProblemFieldError } from "./errors.js";
 export {
+  MAX_API_KEY_LIFETIME_DAYS,
   accountTypeSchema,
+  apiKeyListSchema,
+  apiKeySchema,
   apiKeyScopeSchema,
   assetSchema,
   balancesSchema,
@@ -9,6 +12,8 @@ export {
   createDestinationSchema,
   createdWebhookEndpointSchema,
   createWebhookEndpointSchema,
+  createApiKeySchema,
+  createdApiKeySchema,
   currentApiKeySchema,
   customerSchema,
   journalKindSchema,
@@ -45,7 +50,11 @@ export type {
   CreateDestinationInput,
   CreatedWebhookEndpoint,
   CreateWebhookEndpointInput,
+  CreateApiKeyInput,
+  CreatedApiKey,
   CurrentApiKey,
+  ApiKey,
+  ApiKeyList,
   Customer,
   CustomerBalance,
   Destination,

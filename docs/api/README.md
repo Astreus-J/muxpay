@@ -34,7 +34,9 @@ Base path `/v1`. Auth: `Authorization: Bearer <api key>`. JSON. Amounts and ids 
 | POST | `/v1/webhook-deliveries/{id}/redeliver` | Queue a manual redelivery of a failed or delivered event (same event id; strict rate limit) | P2 (done) |
 | POST | `/v1/reconciliations` | Run reconciliation `{ vaultId, assetId }` → `{ status, onChainBalance, subledgerBalance, difference, indexedLedger, chainLedger, lagLedgers, causes, … }` (Idempotency-Key, strict rate limit). See *Reconciliation* below | P1 (done) |
 | GET | `/v1/api-keys/current` | The calling key's `{ id, scopes }` (never the secret, prefix or tenant); any key with `read`. The dashboard uses it to warn about a key that can write | P1 (done) |
-| GET | `/v1/api-keys`, POST, DELETE | Key management | P1 |
+| GET | `/v1/api-keys` | The tenant's keys, oldest first, revoked and expired included: `id`, public `prefix`, `scopes`, `status` (`active`, `revoked`, `expired`), dates. Never the key or its hash. Admin, strict rate limit | P2 (done, D-06) |
+| POST | `/v1/api-keys` | `{ scopes, expiresInDays? }` (1 to 365 days; omit for no end) → `201` the key **once** (`key`), `Cache-Control: no-store`. Admin, strict rate limit, audited. Refuses `Idempotency-Key` (a stored response would keep the key) | P2 (done, D-06) |
+| DELETE | `/v1/api-keys/{id}` | Revoke at once; idempotent (a second call writes nothing). `409` for the key making the request (it cannot cut off its own session); `404` for an unknown or another tenant's key. Admin, strict rate limit, audited | P2 (done, D-06) |
 | GET | `/health/live`, `/health/ready` | Probes (unversioned); readiness also reports the indexer's lag, informationally | P0 |
 
 The four `/v1/webhook-endpoints` routes also need the `admin` scope (and `write`, so a `read`+`admin` key can only list) and share the strict rate limit (10 per minute per key). Rotating a secret answers `200` with the new `secret` and `previousSecretExpiresAt` (null when the overlap is 0), or `409 conflict` when the endpoint is disabled; the old secret stays valid during the overlap window (`WEBHOOK_SECRET_ROTATION_OVERLAP_SECONDS`, default 24 h).

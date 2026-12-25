@@ -1,4 +1,4 @@
-import type { CreatedWebhookEndpoint, CreateWebhookEndpointInput, WebhookEndpoint, WebhookEndpointList } from "@muxpay/shared";
+import type { CreatedWebhookEndpoint, CreateWebhookEndpointInput, RotatedWebhookEndpoint, WebhookEndpoint, WebhookEndpointList } from "@muxpay/shared";
 import type { HttpClient } from "../http.js";
 import { mutationOptions, type MutationOptions } from "./options.js";
 
@@ -20,6 +20,18 @@ export class WebhookEndpointsResource {
 
   list(): Promise<WebhookEndpointList> {
     return this.http.request<WebhookEndpointList>({ method: "GET", path: "/webhook-endpoints" });
+  }
+
+  /**
+   * Issues a new signing secret, returned once; the old one is signed alongside until `previousSecretExpiresAt`.
+   * Like `create`, this route refuses Idempotency-Key, so none is sent.
+   */
+  rotateSecret(id: string): Promise<RotatedWebhookEndpoint> {
+    return this.http.request<RotatedWebhookEndpoint>({
+      method: "POST",
+      path: `/webhook-endpoints/${encodeURIComponent(id)}/rotate-secret`,
+      idempotencyKey: false,
+    });
   }
 
   /** Disables an endpoint; disabling a disabled one is idempotent. */

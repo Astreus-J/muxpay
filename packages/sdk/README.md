@@ -87,6 +87,7 @@ const balances = await muxpay.customers.balances(customerId);
 - Mutating methods accept an optional `{ idempotencyKey }` except `webhookEndpoints.create`.
 - `payments.list(filters?)` returns an async iterable. Filters `customerId`, `status`, `assetId`, `vaultId`, `from`, `to`, `limit` and `cursor` map to the same query parameters as `GET /v1/payments`; filters are sent on every page. `.page(options?)` reads a single page (`{ data, nextCursor }`) and accepts `limit` or `cursor` overrides.
 - `payments.get(id)` reads one payment with its chain evidence (`txHash`, `ledger`, `eventId`).
+- `apiKeys`: `current()`, and with an `admin` key `list()`, `create({ scopes, expiresInDays? })` (the key comes once; no idempotency key is sent) and `revoke(id)`. `webhookEndpoints.rotateSecret(id)` returns the new signing secret once.
 - `payments.postings(id)` reads the ledger journals that book the payment (its own, then a reversal's or an adjustment's), each posting with its account and a signed amount (positive debits, negative credits; every journal adds up to zero).
 - `customers.balances(customerId)` reads attributed balances per asset from the ledger; amounts are decimal strings.
 
