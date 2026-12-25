@@ -3,9 +3,13 @@ import type {
   ApiKeyScope,
   AssetPage,
   CurrentApiKey,
+  Customer,
+  CustomerBalances,
   CustomerPage,
+  Destination,
   ListCustomersQuery,
   ListPaymentsQuery,
+  Payment,
   PaymentPage,
   ReadyHealth,
   VaultPage,
@@ -52,6 +56,39 @@ export class DashboardApi {
 
   listCustomers(query: ListCustomersQuery = {}): Promise<CustomerPage> {
     return this.#client.http.request<CustomerPage>({ method: "GET", path: "/customers", query: { ...query } });
+  }
+
+  getCustomer(id: string): Promise<Customer> {
+    return this.#client.customers.get(id);
+  }
+
+  /** What the customer holds per asset, as the API reads it from the ledger: shown as it comes, never recomputed. */
+  getCustomerBalances(id: string): Promise<CustomerBalances> {
+    return this.#client.http.request<CustomerBalances>({ method: "GET", path: `/customers/${encodeURIComponent(id)}/balances` });
+  }
+
+  /** Every destination of the customer, through the SDK's paginated list. */
+  async listCustomerDestinations(customerId: string): Promise<Destination[]> {
+    const destinations: Destination[] = [];
+    for await (const destination of this.#client.destinations.list({ customerId, limit: 100 })) destinations.push(destination);
+    return destinations;
+  }
+
+  /**
+   * The customer's newest payments, newest first, and how many there are. The API lists them oldest first, so every page
+   * is read and only the newest `keep` are held.
+   */
+  async listCustomerPayments(customerId: string, keep = 200): Promise<{ payments: Payment[]; total: number }> {
+    let newest: Payment[] = [];
+    let total = 0;
+    let cursor: string | undefined;
+    for (;;) {
+      const page = await this.listPayments({ customerId, limit: 100, ...(cursor === undefined ? {} : { cursor }) });
+      total += page.data.length;
+      newest = [...newest, ...page.data].slice(-keep);
+      if (page.nextCursor === null) return { payments: newest.reverse(), total };
+      cursor = page.nextCursor;
+    }
   }
 
   listPayments(query: ListPaymentsQuery = {}): Promise<PaymentPage> {

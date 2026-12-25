@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout.js";
+import { CustomerDetailPage } from "./pages/CustomerDetailPage.js";
 import { CustomersPage } from "./pages/CustomersPage.js";
 import { NotFoundPage } from "./pages/NotFoundPage.js";
 import { OverviewPage } from "./pages/OverviewPage.js";
@@ -20,6 +21,7 @@ export function AppRoutes(): ReactNode {
         <Route index element={<OverviewPage />} />
         <Route path="payments" element={<PaymentsPage />} />
         <Route path="customers" element={<CustomersPage />} />
+        <Route path="customers/:id" element={<CustomerDetailPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

@@ -13,7 +13,7 @@ export const OVERVIEW_FEED_SIZE = 10;
 const UPCOMING = [
   {
     title: "Customer balances",
-    description: "Customers with their destinations, balances and payment history. Added in D-04.",
+    description: "Customers with their destinations, balances as the ledger reads them and payment history.",
     to: "/customers",
     linkLabel: "Open customers",
   },
@@ -122,7 +122,7 @@ export function OverviewPage(): ReactNode {
 
       <section aria-labelledby="next-pages-title" className="mt-8">
         <h2 id="next-pages-title" className="mb-4 text-base font-semibold text-white">
-          Coming next
+          More views
         </h2>
         <div className="grid gap-4 md:grid-cols-2">
           {UPCOMING.map((item) => (
