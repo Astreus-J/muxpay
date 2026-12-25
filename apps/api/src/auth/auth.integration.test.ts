@@ -246,6 +246,33 @@ describe.skipIf(!shouldRunDatabaseTests)("scopes", { tags: ["integration"] }, ()
   });
 });
 
+describe.skipIf(!shouldRunDatabaseTests)("GET /v1/api-keys/current", { tags: ["integration"] }, () => {
+  it("returns the id and scopes of the key that made the request, for each key", async () => {
+    for (const [name, scopes] of [
+      ["aRead", ["read"]],
+      ["a", ["read", "write"]],
+      ["aAdmin", ["read", "write", "admin"]],
+    ] as const) {
+      const res = await call("/v1/api-keys/current", { key: key(name) });
+      expect(res.status, name).toBe(200);
+      expect(await res.json(), name).toEqual({ id: keys[name]?.keyId, scopes });
+    }
+  });
+
+  it("never returns the secret, the prefix or the tenant", async () => {
+    const res = await call("/v1/api-keys/current", { key: key("a") });
+    const text = await res.text();
+    expect(text).not.toContain(key("a"));
+    expect(text).not.toContain(keys["a"]?.prefix ?? "missing");
+    expect(text).not.toContain(keys["a"]?.tenantId ?? "missing");
+  });
+
+  it("answers 401 without a valid key, like every other route", async () => {
+    expect((await call("/v1/api-keys/current")).status).toBe(401);
+    expect((await call("/v1/api-keys/current", { key: key("aRevoked") })).status).toBe(401);
+  });
+});
+
 describe.skipIf(!shouldRunDatabaseTests)("every /v1 route requires a key", { tags: ["integration"] }, () => {
   it("answers 401 without a key for every documented route that is not explicitly public", async () => {
     const doc = (await (await call("/v1/openapi.json")).json()) as { paths: Record<string, Record<string, unknown>> };

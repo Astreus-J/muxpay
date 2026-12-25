@@ -1,6 +1,6 @@
 # apps/dashboard
 
-Status: **In progress** — scaffold (D-01) on `develop`; the live feed, customer views and settings arrive with D-03, D-04 and D-06.
+Status: **In progress** — scaffold (D-01) and pasted-key authentication (D-02) on `develop`; the live feed, customer views and settings arrive with D-03, D-04 and D-06.
 
 Optional read-only React dashboard (P1). See [MVP scope](../../docs/product/mvp-scope.md).
 
@@ -8,8 +8,12 @@ Optional read-only React dashboard (P1). See [MVP scope](../../docs/product/mvp-
 
 - **Vite + React 19 + TypeScript (strict) + Tailwind CSS 4**, built as a static bundle in `dist/`.
 - **Routing** with React Router: `/` (Overview), `/payments`, `/customers`, `/settings` and a not-found route, all inside one base layout with a skip link, primary navigation, read-only status and a disconnect action. The route pages are deliberate placeholders until D-03, D-04 and D-06.
-- **SDK-backed API client** (`src/api/client.ts`): a `DashboardApi` built on `@muxpay/sdk`'s `MuxPay` client, so bearer auth, timeouts, retries and typed errors (`AuthenticationError`, `PermissionError`, `RateLimitError`, ...) match every other SDK consumer. It exposes `verifyReadAccess()`, `listCustomers()` and `listPayments()`; response types live in `src/api/types.ts` and mirror the published API contract until the SDK resource helpers (K-03/K-04) replace them with shared types.
-- **Minimal pasted-key connect flow**: the operator pastes a read-scoped key on the first screen. It is verified with a read request before the shell appears, is kept in React memory for the tab only (never localStorage, sessionStorage or cookies), and is never rendered back. D-02 owns the full authentication UX.
+- **SDK-backed API client** (`src/api/client.ts`): a `DashboardApi` built on `@muxpay/sdk`'s `MuxPay` client, so bearer auth, timeouts, retries and typed errors (`AuthenticationError`, `PermissionError`, `RateLimitError`, ...) match every other SDK consumer. It exposes `verifyReadAccess()` (reads `GET /v1/api-keys/current` and returns the key's scopes), `listCustomers()` and `listPayments()`; response types live in `src/api/types.ts` and mirror the published API contract until the SDK resource helpers (K-03/K-04) replace them with shared types.
+- **Pasted-key authentication (D-02)**: the operator pastes a read-scoped key on the first screen. It is verified with `GET /v1/api-keys/current` before the shell appears, is kept in React memory for the tab only (never localStorage, sessionStorage or cookies), and is never rendered back. Refreshing the page or **Disconnect** drops it, so the key has to be pasted again. A key with the `write` or `admin` scope is accepted but marked "Key can write" and warned about on every page until it is disconnected; an answer without scopes is refused rather than assumed read-only.
+
+### Demo-grade authentication
+
+This is enough for a hackathon demo and not more: there is no user login, no server-side session and no way to revoke a browser's copy of a key other than revoking the key itself. The key sits in the page's JavaScript memory, so any script running on the page (an extension, an injected dependency) can read it, and nothing stops an operator from pasting a key that can write: the dashboard only warns. Use a dedicated `read`-only key with an expiry, serve the dashboard over TLS, and revoke the key after the demo. A production dashboard needs real user authentication and short-lived, server-issued credentials.
 - **No bundled secrets**: only `VITE_MUXPAY_API_URL` is read from the public build environment (`src/config.ts`); the API key always comes from the operator at runtime. Never put keys or secrets in `VITE_*` variables, because Vite inlines them into the public JavaScript.
 
 ## Running locally
@@ -43,6 +47,6 @@ src/
   main.tsx      React entry with BrowserRouter
 ```
 
-Tests fail if the key is rendered or stored, if connect does not use the SDK with a bearer header, if routing/layout disappears, or if an authentication error echoes the key. `src/api/client.test.ts` checks the SDK request shape; `src/App.test.tsx` covers the connect gate, navigation, disconnect and not-found route.
+Tests fail if the key is rendered or stored, if connect does not use the SDK with a bearer header, if routing/layout disappears, or if an authentication error echoes the key. `src/api/client.test.ts` checks the SDK request shape; `src/App.test.tsx` covers the connect gate, navigation, disconnect, not-found route and the write-key warning.
 
 Related issues: D-01..D-06
