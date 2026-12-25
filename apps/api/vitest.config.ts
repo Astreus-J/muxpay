@@ -5,7 +5,7 @@ import { defineProject } from "vitest/config";
 const source = (name: string): string => fileURLToPath(new URL(`../../packages/${name}/src/index.ts`, import.meta.url));
 
 export default defineProject({
-  resolve: { alias: { "@muxpay/shared": source("shared"), "@muxpay/stellar": source("stellar") } },
+  resolve: { alias: { "@muxpay/shared": source("shared"), "@muxpay/stellar": source("stellar"), "@muxpay/sdk": source("sdk") } },
   test: {
     name: "@muxpay/api",
     include: ["src/**/*.test.ts"],

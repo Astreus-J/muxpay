@@ -27,6 +27,8 @@ export interface RequestOptions {
 
 export interface TestApp {
   app: INestApplication;
+  /** Where the application listens (`http://127.0.0.1:<port>`), for a client that makes its own requests, such as the SDK. */
+  baseUrl: string;
   prisma: PrismaClient;
   /** Sends a request to the running application, authenticated when a key is given. */
   call(path: string, options?: RequestOptions): Promise<Response>;
@@ -71,6 +73,7 @@ export async function createTestApp(
 
   return {
     app,
+    baseUrl: base,
     prisma,
     rateLimitBuckets,
     call: (path, { method = "GET", key, body, headers = {} } = {}) =>

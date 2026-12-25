@@ -6,6 +6,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ### Added
 
+- SDK contract tests (K-05): `npm run test:contract` and the CI job `sdk-contract` run `@muxpay/sdk` against the real API on a test database and check every response against `docs/api/openapi.json` and the shared schemas (14 tests; renaming, retyping or dropping a response field, or renaming the page cursor, each fail it). `createTestApp` now exposes `baseUrl`.
 - Terminal live feed (DM-05): `node scripts/demo/feed.ts` tails the tenant's payments through the SDK (`payments.list`), printing each new payment with the customer, the amount, the ledger and the explorer link, and again when its status changes; `--history`, `--interval` and `--once`; it says once when the API stops answering and stops on a refused key. 19 tests, 6 of 6 hand-made mutants caught.
 
 ### Added
