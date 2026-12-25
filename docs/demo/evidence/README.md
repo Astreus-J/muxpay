@@ -72,6 +72,10 @@ Headless Chromium against the Vite dev server (proxying the API), with a read ke
 
 Looking at the dashboard this way found a real bug that no test had caught: the SDK called the browser's `fetch` as a method of its own client, which a browser refuses (`Illegal invocation`), so the dashboard said "Could not reach the API" in a real browser. It is fixed in [PR 206](https://github.com/Astreus-J/muxpay/pull/206) and the shell no longer calls a write session read-only.
 
+## End-to-end automation (QA-04)
+
+[`qa-04-e2e-two-rounds.txt`](qa-04-e2e-two-rounds.txt) is the output of `npm run demo:e2e -- --rounds 2`, run on 2026-12-25 after the package above was captured: two rounds in a row, each on a new empty database, each paying its own seven transfers (the payers' balances moved by exactly 2 x 27, 2 x 43 and 2 x 11.5 MUXUSD), both passed. A first run of the same command also passed, but its second round was not clean (the indexer started five ledgers back and read the first round's payments, so the unattributed beat skipped its sends). That is why the command now starts the indexer at the current ledger and fails when the database holds more or fewer payments than the round paid. The transcript kept here is of the corrected run.
+
 ## Tests ([`tests/`](tests))
 
 - `integration-idempotency-replay-matcher.txt`: the API's idempotency, the indexer's replay and recovery (I-05), the payment matcher and the page sink, against a real Postgres: 139 passed, 1 skipped.
