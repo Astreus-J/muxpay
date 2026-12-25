@@ -155,7 +155,8 @@ describe("dashboard scaffold", () => {
     expect(screen.getByRole("link", { name: "Payments" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Customers" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
-    expect(screen.getByText("API connection verified")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeTruthy();
+    expect(screen.getByText("Read-only session")).toBeTruthy();
     expect(document.body.textContent ?? "").not.toContain(KEY);
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);

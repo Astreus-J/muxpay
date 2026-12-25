@@ -10,22 +10,13 @@ interface ConfirmButtonProps {
   readonly danger?: boolean;
 }
 
-const BASE =
-  "cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 disabled:cursor-not-allowed disabled:opacity-40";
-
 /** A button that needs a second click to act: what it does cannot be undone from this page. */
 export function ConfirmButton({ label, confirmLabel, onConfirm, disabled = false, title, danger = false }: ConfirmButtonProps): ReactNode {
   const [asking, setAsking] = useState(false);
 
   if (!asking) {
     return (
-      <button
-        type="button"
-        disabled={disabled}
-        title={title}
-        onClick={() => setAsking(true)}
-        className={`${BASE} border-slate-700 text-slate-200 hover:border-slate-500 hover:bg-slate-800`}
-      >
+      <button type="button" disabled={disabled} title={title} onClick={() => setAsking(true)} className="btn-line btn-small">
         {label}
       </button>
     );
@@ -38,11 +29,11 @@ export function ConfirmButton({ label, confirmLabel, onConfirm, disabled = false
           setAsking(false);
           onConfirm();
         }}
-        className={`${BASE} ${danger ? "border-rose-400/50 bg-rose-400/10 text-rose-100 hover:bg-rose-400/20" : "border-amber-400/50 bg-amber-400/10 text-amber-100 hover:bg-amber-400/20"}`}
+        className={`btn btn-small text-sheet ${danger ? "border-oxblood bg-oxblood hover:bg-ink" : "border-ochre bg-ochre hover:bg-ink"}`}
       >
         {confirmLabel}
       </button>
-      <button type="button" onClick={() => setAsking(false)} className={`${BASE} border-slate-700 text-slate-300 hover:bg-slate-800`}>
+      <button type="button" onClick={() => setAsking(false)} className="btn-line btn-small">
         Cancel
       </button>
     </span>

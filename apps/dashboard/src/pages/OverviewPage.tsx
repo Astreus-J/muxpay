@@ -10,30 +10,15 @@ import { useApi, useSession } from "../session/SessionContext.js";
 /** How many of the newest payments the overview lists; the Payments page lists the whole page. */
 export const OVERVIEW_FEED_SIZE = 10;
 
-const UPCOMING = [
-  {
-    title: "Customer balances",
-    description: "Customers with their destinations, balances as the ledger reads them and payment history.",
-    to: "/customers",
-    linkLabel: "Open customers",
-  },
-  {
-    title: "Integration settings",
-    description: "Webhook endpoints and API key management, read-only first. Added in D-06.",
-    to: "/settings",
-    linkLabel: "Open settings",
-  },
-] as const;
-
 function count(value: number | undefined): string {
   return value === undefined ? "—" : String(value);
 }
 
 const LAG_TONE: Record<IndexerHealth["health"], string> = {
-  ok: "text-emerald-300",
-  degraded: "text-amber-300",
-  down: "text-rose-300",
-  unknown: "text-slate-400",
+  ok: "text-verdigris",
+  degraded: "text-ochre",
+  down: "text-oxblood",
+  unknown: "text-ink-faint",
 };
 
 function lagText(indexer: IndexerHealth | undefined): string {
@@ -41,12 +26,23 @@ function lagText(indexer: IndexerHealth | undefined): string {
   return `${indexer.lagLedgers} ${indexer.lagLedgers === 1 ? "ledger" : "ledgers"}`;
 }
 
-function Card({ label, value, detail, tone }: { readonly label: string; readonly value: string; readonly detail: string; readonly tone?: string }): ReactNode {
+/** One column of the summary strip: a label, a figure in the serif and a line of detail. Columns are divided by hairlines, not boxed. */
+function Figure({
+  label,
+  value,
+  detail,
+  tone,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly detail: string;
+  readonly tone?: string;
+}): ReactNode {
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</p>
-      <p className={`mt-2 text-2xl font-semibold ${tone ?? "text-white"}`}>{value}</p>
-      <p className="mt-1 text-xs leading-5 text-slate-500">{detail}</p>
+    <div className="px-1 py-5 sm:px-6 sm:first:pl-0 sm:last:pr-0">
+      <p className="folio">{label}</p>
+      <p className={`figures mt-2 font-serif text-4xl font-semibold leading-none ${tone ?? "text-ink"}`}>{value}</p>
+      <p className="mt-2 text-xs leading-5 text-ink-faint">{detail}</p>
     </div>
   );
 }
@@ -68,15 +64,15 @@ export function OverviewPage(): ReactNode {
         description="Payments as the indexer books them, the ones no customer could be matched to, and how far the indexer is behind the network."
       />
 
-      <section aria-label="Summary" className="grid gap-4 sm:grid-cols-3">
-        <Card label="Payments" value={count(feed.data?.payments.length)} detail="Every payment this key can see." />
-        <Card
+      <section aria-label="Summary" className="grid divide-y divide-rule border-y border-ink sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        <Figure label="Payments" value={count(feed.data?.payments.length)} detail="Every payment this key can see." />
+        <Figure
           label="Unattributed"
           value={count(feed.data?.unattributedCount)}
           detail="Reached a vault without a known destination."
-          tone={feed.data !== null && feed.data.unattributedCount > 0 ? "text-amber-300" : "text-white"}
+          tone={feed.data !== null && feed.data.unattributedCount > 0 ? "text-ochre" : "text-ink"}
         />
-        <Card
+        <Figure
           label="Indexer lag"
           value={lagText(indexer)}
           detail={
@@ -86,59 +82,25 @@ export function OverviewPage(): ReactNode {
           }
           tone={LAG_TONE[indexer?.health ?? "unknown"]}
         />
+        <Figure
+          label="Session"
+          value={session?.canWrite === true ? "Key can write" : "Read-only"}
+          detail="Key held in memory only. Refresh or disconnect to clear it."
+          tone={session?.canWrite === true ? "text-ochre" : "text-ink"}
+        />
       </section>
 
-      <section aria-labelledby="latest-payments-title" className="mt-8">
+      <section aria-labelledby="latest-payments-title" className="mt-12">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-          <h2 id="latest-payments-title" className="text-base font-semibold text-white">
+          <h2 id="latest-payments-title" className="font-serif text-2xl font-semibold text-ink">
             Latest payments
           </h2>
           <FeedStatus updatedAt={feed.updatedAt} error={feed.error} />
         </div>
         {feed.data === null ? null : <PaymentFeed payments={feed.data.payments.slice(0, OVERVIEW_FEED_SIZE)} lookups={lookups} fresh={fresh} linkToDetail />}
-        <Link
-          to="/payments"
-          className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-300 transition hover:text-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
-        >
+        <Link to="/payments" className="link mt-4 inline-flex items-center gap-1.5 text-sm">
           All payments <span aria-hidden="true">→</span>
         </Link>
-      </section>
-
-      <section aria-labelledby="session-status-title" className="mt-8 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.06] p-5 sm:col-span-2">
-          <h2 id="session-status-title" className="text-sm font-semibold text-emerald-100">
-            API connection verified
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-slate-400">
-            The SDK reached <code className="break-all font-mono text-xs text-slate-300">{session?.apiBaseUrl}</code> and read what the pasted key may do.
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Session</p>
-          <p className="mt-2 text-lg font-semibold text-white">{session?.canWrite === true ? "Key can write" : "Read-only"}</p>
-          <p className="mt-1 text-xs leading-5 text-slate-500">Key held in memory only. Refresh or disconnect to clear it.</p>
-        </div>
-      </section>
-
-      <section aria-labelledby="next-pages-title" className="mt-8">
-        <h2 id="next-pages-title" className="mb-4 text-base font-semibold text-white">
-          More views
-        </h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          {UPCOMING.map((item) => (
-            <article key={item.to} className="flex flex-col rounded-2xl border border-slate-800 bg-slate-900/50 p-5">
-              <h3 className="text-sm font-semibold text-slate-100">{item.title}</h3>
-              <p className="mt-2 flex-1 text-sm leading-6 text-slate-500">{item.description}</p>
-              <Link
-                to={item.to}
-                className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-300 transition hover:text-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
-              >
-                {item.linkLabel}
-                <span aria-hidden="true">→</span>
-              </Link>
-            </article>
-          ))}
-        </div>
       </section>
     </div>
   );

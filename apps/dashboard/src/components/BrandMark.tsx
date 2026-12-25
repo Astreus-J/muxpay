@@ -1,28 +1,29 @@
 import type { ReactNode } from "react";
 
-/** The dashboard's brand lockup. */
+/**
+ * Our mark: three addresses that end in one vault. The strokes come from the top (the muxed addresses), meet, and
+ * continue as one line down (the contract). The middle stroke is the one in colour: the payment that was just read.
+ */
+export function BrandGlyph({ className = "size-9" }: { readonly className?: string }): ReactNode {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 32 32" className={`${className} shrink-0`}>
+      <rect width="32" height="32" className="fill-ink" />
+      <g fill="none" strokeWidth="2.4" strokeLinecap="square" className="stroke-paper">
+        <path d="M7 6l9 11M25 6l-9 11M16 17v9" />
+      </g>
+      <path d="M16 6v11" fill="none" strokeWidth="2.4" strokeLinecap="square" className="stroke-[#d9532f]" />
+    </svg>
+  );
+}
+
+/** The dashboard's brand lockup: the mark and the name in the serif, with the product's plain-language line under it. */
 export function BrandMark(): ReactNode {
   return (
     <span className="inline-flex items-center gap-3">
-      <span
-        aria-hidden="true"
-        className="grid size-9 shrink-0 place-items-center rounded-xl border border-emerald-400/30 bg-gradient-to-br from-emerald-400/20 to-sky-400/10 shadow-inner shadow-emerald-300/10"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          className="size-5 text-emerald-300"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M4 18V6l8 7 8-7v12" />
-        </svg>
-      </span>
+      <BrandGlyph />
       <span className="flex flex-col leading-none">
-        <span className="text-base font-semibold tracking-tight text-white">MuxPay</span>
-        <span className="mt-1 text-[11px] font-medium uppercase tracking-[0.18em] text-slate-400">Dashboard</span>
+        <span className="font-serif text-xl font-semibold tracking-tight text-ink">MuxPay</span>
+        <span className="folio mt-1.5 !text-[10px]">Dashboard</span>
       </span>
     </span>
   );

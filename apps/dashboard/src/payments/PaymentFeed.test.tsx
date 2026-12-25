@@ -54,9 +54,17 @@ describe("PaymentFeed", () => {
     );
 
     const [unattributed, reversed] = screen.getAllByRole("listitem");
-    expect(within(unattributed as HTMLElement).getByText("unattributed").className).toContain("amber");
+    expect(
+      within(unattributed as HTMLElement)
+        .getByText("unattributed")
+        .getAttribute("data-status"),
+    ).toBe("unattributed");
     expect(within(unattributed as HTMLElement).getByText("No customer")).toBeTruthy();
-    expect(within(reversed as HTMLElement).getByText("reversed").className).toContain("rose");
+    expect(
+      within(reversed as HTMLElement)
+        .getByText("reversed")
+        .getAttribute("data-status"),
+    ).toBe("reversed");
   });
 
   it("marks only the payments that arrived since the last poll", () => {
