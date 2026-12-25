@@ -24,12 +24,12 @@ for await (const p of muxpay.payments.list({ customerId: customer.id })) {
   console.log(p.id, p.amount, p.txHash);
 }
 
-const event = muxpay.webhooks.verify(rawBody, headers['muxpay-signature'], endpointSecret);
+const event = verifyWebhook(rawBody, headers['muxpay-signature'], endpointSecret); // import { verifyWebhook } from '@muxpay/sdk/webhooks'
 ```
 
 ## Resources (MVP)
 
-`customers`, `vaults`, `assets`, `destinations`, `payments`, `webhookEndpoints`, `webhooks.verify` (static helper, no network), `reconciliation` (P1).
+`customers`, `vaults`, `assets`, `destinations`, `payments`, `webhookEndpoints`, `verifyWebhook` (a pure function on the `@muxpay/sdk/webhooks` subpath, no network; a subpath because it needs `node:crypto` and the root stays browser-safe), `reconciliation` (P1).
 
 Each method: typed input and output from `@muxpay/shared` Zod types; `list` returns an async iterable with a `.page()` escape hatch.
 

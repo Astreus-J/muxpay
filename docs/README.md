@@ -19,7 +19,7 @@ Status labels: **Planned** (designed, not built), **Validated** (confirmed by ex
 | Architecture | [overview](architecture/overview.md), [system-design](architecture/system-design.md), [backend](architecture/backend-architecture.md), [smart-contract](architecture/smart-contract-architecture.md), [indexer](architecture/indexer-architecture.md), [database](architecture/database-design.md), [sdk](architecture/sdk-architecture.md), [security](architecture/security-architecture.md), [integration](architecture/integration-architecture.md), [deployment](architecture/deployment-architecture.md), [payment-requests](architecture/payment-requests.md), [ADRs](architecture/decisions/README.md) |
 | Security | [threat-model](security/threat-model.md), [key-management](security/key-management.md), [api-security](security/api-security.md), [webhook-security](security/webhook-security.md), [audit 2026-12-18](security/audit-2026-12-18.md) |
 | Operations | [deployment](operations/deployment.md), [monitoring](operations/monitoring.md), [backup-and-recovery](operations/backup-and-recovery.md), [incident-response](operations/incident-response.md) |
-| API | [api draft](api/README.md) |
+| API | [api draft](api/README.md), [SDK quickstart](sdk/quickstart.md) |
 | Demo | [demo plan](demo/demo-plan.md) |
 | Development | [conventions](development/conventions.md), [invariant checklist](development/invariant-checklist.md), [planning workflow](development/planning-workflow.md) |
 | Planning | [execution plan](planning/execution-plan.md), [issue index](planning/issue-index.md), [GitHub setup](planning/github-setup.md), [open questions](planning/open-questions.md), [ownership and merge rule](planning/ownership.md) |

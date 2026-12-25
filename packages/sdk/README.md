@@ -1,6 +1,6 @@
 # @muxpay/sdk
 
-Status: **In progress** (K-01 package scaffold and typed errors, K-02 client core, K-03 typed resources, K-04 payments and balances, K-07 sender helper).
+Status: **Implemented** for the MVP (K-01 package scaffold and typed errors, K-02 client core, K-03 typed resources, K-04 payments and balances, K-05 contract tests, K-06 quickstart and webhook verification, K-07 sender helper). Start with the [quickstart](../../docs/sdk/quickstart.md).
 
 TypeScript client SDK with typed errors, retries, idempotency keys and webhook verification. See [SDK architecture](../../docs/architecture/sdk-architecture.md).
 
@@ -9,7 +9,7 @@ TypeScript client SDK with typed errors, retries, idempotency keys and webhook v
 - Dual build: `npm run build -w @muxpay/sdk` writes ES modules to `dist/esm` and CommonJS to `dist/cjs` (marked `"type": "commonjs"`), each with `.d.ts`. The `exports` map serves `import` and `require` from the right one.
 - **No runtime dependencies** at the root (ADR-0009): only the platform's `fetch` and `crypto`. The API and webhook types are re-exported from `@muxpay/shared` as types only and erased at build time. `@muxpay/shared` is a dev dependency: the package is consumed from the workspace until it is published (Q-02), when the declarations will be bundled.
 - The optional `@muxpay/sdk/stellar` subpath is the only part that imports `@stellar/stellar-sdk`. It is an optional peer dependency (`>=17.3.0`), so consumers that only use the API client need neither install nor load it.
-- Samples: `examples/esm.mjs`, `examples/cjs.cjs`, `examples/stellar.mjs` and `examples/stellar.cjs` import the built package by name; `src/package.test.ts` runs them.
+- Samples: `examples/esm.mjs`, `examples/cjs.cjs`, `examples/stellar.mjs` and `examples/stellar.cjs` import the built package by name; `examples/quickstart.mjs`, `examples/webhook-receiver.mjs` and `examples/webhook-test-delivery.mjs` are the programs of the [quickstart](../../docs/sdk/quickstart.md). `src/package.test.ts` runs all of them.
 
 ## Client
 
@@ -83,11 +83,25 @@ const balances = await muxpay.customers.balances(customerId);
 - `vaults`: `register`, `list` (cursor-paginated), `get`, `enableAsset` (input object or asset id).
 - `destinations`: `create` returning `wAddress`, `list` (cursor-paginated; `customerId` and `vaultId` filters), `get`.
 - `webhookEndpoints`: `create` (returns the signing secret once and sends no `Idempotency-Key`, because the route refuses it), `list`, `disable`.
-- Paginated `list` methods return an async iterable; `.page()` reads one `{ data, nextCursor }` page. Amounts, mux ids and ledgers are strings.
+- Paginated `list` methods return an async iterable; `.page()` reads one `{ data, nextCursor }` page. Amounts and mux ids are strings; a ledger is a number.
 - Mutating methods accept an optional `{ idempotencyKey }` except `webhookEndpoints.create`.
 - `payments.list(filters?)` returns an async iterable. Filters `customerId`, `status`, `assetId`, `vaultId`, `from`, `to`, `limit` and `cursor` map to the same query parameters as `GET /v1/payments`; filters are sent on every page. `.page(options?)` reads a single page (`{ data, nextCursor }`) and accepts `limit` or `cursor` overrides.
 - `payments.get(id)` reads one payment with its chain evidence (`txHash`, `ledger`, `eventId`).
 - `customers.balances(customerId)` reads attributed balances per asset from the ledger; amounts are decimal strings.
+
+## Webhook verification (`@muxpay/sdk/webhooks`)
+
+```ts
+import { verifyWebhook, MuxPaySignatureError } from "@muxpay/sdk/webhooks";
+
+const event = verifyWebhook(rawBody, request.headers["muxpay-signature"], endpointSecret); // throws on a bad signature
+if (event.type === "payment.confirmed") event.data.amount; // typed by `type`
+```
+
+- `rawBody` is the request body exactly as received, a string or bytes. A parsed object cannot be verified (`raw_body_required`).
+- The header is `MuxPay-Signature: t=<unix>,v1=<hmac>`, with one `v1` per secret while the endpoint rotates one: pass either secret and it verifies. The timestamp must be within 300 seconds of now (`toleranceSeconds`, `now` for tests); signatures are compared in constant time.
+- Errors: `MuxPaySignatureError` with `code` `raw_body_required`, `invalid_secret`, `malformed_header`, `timestamp_out_of_tolerance` or `no_matching_signature`; `MuxPayWebhookEventError` when the signature is good but the body is not an event of the catalog (`payment.confirmed`, `payment.unattributed`, `payment.reversed`, `reconciliation.mismatch`). Neither message holds the body, the secret or a signature.
+- It is a separate subpath because it needs `node:crypto`, so the root stays loadable in a browser; it has no dependency. It checks the event's envelope (`id`, `type`, `data`), not every field of `data`. The tests sign with `@muxpay/shared`'s signer, which the API uses, to prove both sides agree.
 
 ## Contract with the API
 
