@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f4efe4" />
+    <title>MuxPay: every payment, read back to the customer it was for</title>
+    <meta
+      name="description"
+      content="MuxPay identifies, indexes and reconciles payments on Stellar with CAP-84 muxed contract addresses: one vault, one W address per customer, a ledger, signed webhooks and a TypeScript SDK. A testnet MVP for Stellar Hacks: Full Orbit."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="MuxPay: every payment, read back to the customer it was for" />
+    <meta
+      property="og:description"
+      content="Payment identification, indexing and reconciliation on Stellar, built on CAP-84 muxed contract addresses. Testnet MVP, not audited."
+    />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+
+    <header class="masthead">
+      <div class="wrap masthead-row">
+        <a class="brand" href="#top" aria-label="MuxPay, back to the top">
+          <svg class="glyph" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+            <rect width="32" height="32" fill="#181510" />
+            <path d="M8 7l8 9M24 7l-8 9" stroke="#fbf8f0" stroke-width="2.4" fill="none" />
+            <path d="M16 6v20" stroke="#fbf8f0" stroke-width="2.4" />
+            <path d="M16 6v10" stroke="#b8391a" stroke-width="2.4" />
+          </svg>
+          <span class="brand-name">MuxPay</span>
+        </a>
+        <nav aria-label="Sections">
+          <ul class="nav">
+            <li><a href="#reading">One transfer</a></li>
+            <li><a href="#how">How it works</a></li>
+            <li><a href="#code">The SDK</a></li>
+            <li><a href="#proof">The run</a></li>
+            <li><a href="#limits">Limits</a></li>
+            <li>
+              <a class="nav-source" href="https://github.com/Astreus-J/muxpay">Source</a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="top">
+        <div class="wrap hero-grid">
+          <div>
+            <p class="folio">Payment identification on Stellar</p>
+            <h1>Every payment, read back to the customer it was for.</h1>
+            <p class="lede">
+              A business that takes stablecoin on Stellar holds the money in one place and still has to know who paid. MuxPay gives each customer their own
+              <code>W…</code> address on one vault, reads the payments from the chain, books them in a ledger, and tells your systems with a signed webhook.
+            </p>
+            <p class="actions">
+              <a class="btn btn-ink" href="#proof">See the run on testnet</a>
+              <a class="btn btn-line" href="https://github.com/Astreus-J/muxpay">Read the code</a>
+            </p>
+            <p class="status">
+              <span class="dot" aria-hidden="true"></span>
+              v0.1.0 release candidate. Testnet only. Not audited. A hackathon MVP for Stellar Hacks: Full Orbit.
+            </p>
+          </div>
+
+          <figure class="mark">
+            <svg viewBox="0 0 440 300" role="img" aria-labelledby="mark-title mark-desc">
+              <title id="mark-title">Three customer addresses ending in one vault</title>
+              <desc id="mark-desc">
+                Three lines labelled with W addresses, one per customer, join into a single red line labelled with the vault's contract address.
+              </desc>
+              <g fill="none" stroke="#181510" stroke-width="2">
+                <path d="M10 48H170L250 150" />
+                <path d="M10 150H250" />
+                <path d="M10 252H170L250 150" />
+              </g>
+              <path d="M250 150H430" fill="none" stroke="#b8391a" stroke-width="5" />
+              <g font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="15" fill="#181510">
+                <text x="10" y="36">W…EHPK alice</text>
+                <text x="10" y="138">W…JW4K bob</text>
+                <text x="10" y="240">W…NGNK carol</text>
+                <text x="268" y="136">C…L7DG vault</text>
+              </g>
+            </svg>
+            <figcaption>Three customers, three addresses, one vault. The id inside each <code>W…</code> is what tells them apart.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="gap">
+        <div class="wrap two">
+          <div>
+            <p class="folio">The gap</p>
+            <h2 id="gap">Money lands in one address. Attribution does not come with it.</h2>
+          </div>
+          <div class="prose">
+            <p>
+              A team that receives payments on Stellar usually holds the funds in one address. It still needs to know which customer paid, how much, whether the
+              payment is final, whether it was already processed, and to tell its own systems, even if its own service was down for hours.
+            </p>
+            <p>
+              Memos tag classic transactions, but a transaction that invokes a contract carries no memo, and every team ends up rebuilding the same indexer,
+              ledger and webhook plumbing. Protocol 30 added muxed contract addresses (<a
+                href="https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md"
+                >CAP-84</a
+              >): a contract address plus a 64-bit id. That is an addressing primitive. It gives no customer accounts, no balances and no notifications. MuxPay
+              builds those.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="reading" aria-labelledby="reading-h">
+        <div class="wrap">
+          <p class="folio">One transfer, read twice</p>
+          <h2 id="reading-h">What the chain says, and what the books say about it.</h2>
+          <p class="section-lede">
+            Alice paid 25 MUXUSD to her address during the testnet run below. On the left is what is on the network; on the right is what MuxPay recorded from
+            it.
+          </p>
+
+          <div class="reading">
+            <div class="reading-col">
+              <h3>On the chain</h3>
+              <dl>
+                <div>
+                  <dt>Asset</dt>
+                  <dd>MUXUSD, through its Stellar Asset Contract</dd>
+                </div>
+                <div>
+                  <dt>Sent to</dt>
+                  <dd class="mono wrapany">WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK</dd>
+                </div>
+                <div>
+                  <dt>Event field</dt>
+                  <dd class="mono">to_muxed_id = 1</dd>
+                </div>
+                <div>
+                  <dt>Amount</dt>
+                  <dd class="mono figures">250000000 <span class="faint">base units, 7 decimals</span></dd>
+                </div>
+                <div>
+                  <dt>Ledger</dt>
+                  <dd class="mono figures">6453628</dd>
+                </div>
+                <div>
+                  <dt>Transaction</dt>
+                  <dd>
+                    <a class="mono" href="https://stellar.expert/explorer/testnet/tx/1d338655601d5f52ac12bce7ad6d3fbbb0ca002ce112eac05502d252726f4f44"
+                      >1d3386…4f44</a
+                    >
+                    on the explorer
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div class="reading-arrow" aria-hidden="true">
+              <span>the indexer reads it</span>
+            </div>
+
+            <div class="reading-col reading-books">
+              <h3>In the books</h3>
+              <dl>
+                <div>
+                  <dt>Customer</dt>
+                  <dd>Alice <span class="faint ext">external id alice</span></dd>
+                </div>
+                <div>
+                  <dt>Payment</dt>
+                  <dd>
+                    <span class="state"><i aria-hidden="true"></i>Confirmed</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Amount</dt>
+                  <dd class="mono figures">25 MUXUSD</dd>
+                </div>
+                <div>
+                  <dt>Journal</dt>
+                  <dd>
+                    <span class="posting"><span>Vault holdings</span><b class="mono figures">+25</b></span>
+                    <span class="posting credit"><span>to Customer</span><b class="mono figures">−25</b></span>
+                    <span class="faint">Adds up to zero, and is never edited, only reversed.</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Balance</dt>
+                  <dd>Alice holds <b class="figures">25 MUXUSD</b></dd>
+                </div>
+                <div>
+                  <dt>Told to you</dt>
+                  <dd>A signed <code>payment.confirmed</code> webhook, retried until you answer.</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="how" aria-labelledby="how-h">
+        <div class="wrap">
+          <p class="folio">How it works</p>
+          <h2 id="how-h">From a vault to a webhook in five steps.</h2>
+          <ol class="steps">
+            <li>
+              <span class="n figures">1</span>
+              <div>
+                <h3>Register a vault and create customers</h3>
+                <p>The vault is a small Soroban contract the tenant owns. MuxPay holds no key that can move its funds.</p>
+              </div>
+            </li>
+            <li>
+              <span class="n figures">2</span>
+              <div>
+                <h3>Get one <code>W…</code> per customer</h3>
+                <p>The API derives the address from the vault and a 64-bit id, one destination for each customer.</p>
+              </div>
+            </li>
+            <li>
+              <span class="n figures">3</span>
+              <div>
+                <h3>The payer sends to that address</h3>
+                <p>
+                  A normal Stellar Asset Contract transfer. In our tests, <code>@stellar/stellar-sdk</code> 17.3.0 or later and <code>stellar-cli</code> 30.1.0
+                  could pay a <code>W…</code>; older versions could not.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span class="n figures">4</span>
+              <div>
+                <h3>MuxPay reads, matches and books it</h3>
+                <p>
+                  The indexer takes the event from Stellar RPC, finds the customer, writes an append-only journal, and records the webhook event in the same
+                  database transaction. A worker then delivers it, signed.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span class="n figures">5</span>
+              <div>
+                <h3>You query it, or let it call you</h3>
+                <p>A REST API with an OpenAPI description, a TypeScript SDK, and a dashboard that reads the same data.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="built" aria-labelledby="built-h">
+        <div class="wrap two">
+          <div>
+            <p class="folio">What is built</p>
+            <h2 id="built-h">One codebase, one vault, no extra services.</h2>
+            <p class="small">
+              A modular monolith in TypeScript, run as API, indexer and webhook worker. PostgreSQL is the system of record and Redis schedules the queue.
+            </p>
+          </div>
+          <ul class="ruled">
+            <li>
+              <b>Vault contract</b>
+              <span>Soroban, soroban-sdk 30. Roles, withdraw, sweep, role rotation. Deployed to testnet with its Wasm hash checked.</span>
+            </li>
+            <li>
+              <b>Indexer</b>
+              <span>Resumable and replay-safe. A crash, a restart or a rewind of the cursor does not double a payment.</span>
+            </li>
+            <li>
+              <b>Ledger</b>
+              <span>Append-only, balanced journals. Unattributed transfers are kept and reported, not dropped.</span>
+            </li>
+            <li>
+              <b>API</b>
+              <span>34 documented operations. Scoped API keys, idempotency keys, rate limits, an audit log, row-level security.</span>
+            </li>
+            <li>
+              <b>Webhooks</b>
+              <span>HMAC-signed, retried on a schedule, with a delivery log, redelivery and secret rotation.</span>
+            </li>
+            <li>
+              <b>SDK</b>
+              <span>TypeScript, no runtime dependencies, typed errors, retries, webhook verification.</span>
+            </li>
+            <li>
+              <b>Dashboard</b>
+              <span>Payments, customers, balances, the evidence for each payment. Read-only unless you give it an admin key.</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="band" id="code" aria-labelledby="code-h">
+        <div class="wrap two">
+          <div>
+            <p class="folio">The SDK</p>
+            <h2 id="code-h">Ask for a customer, check a webhook.</h2>
+            <p class="small">
+              The two snippets are adapted from the
+              <a href="https://github.com/Astreus-J/muxpay/blob/develop/docs/sdk/quickstart.md">quickstart</a>, which runs against a local API in about fifteen
+              minutes. The package is not on npm yet: you use it from the repository.
+            </p>
+          </div>
+          <div class="code-stack">
+            <pre><code><span class="c">// read what a customer has paid</span>
+import { MuxPay } from "@muxpay/sdk";
+
+const muxpay = new MuxPay({ baseUrl, apiKey });
+
+const customer = await muxpay.customers.create({
+  externalId: "alice",
+  name: "Alice",
+});
+const { balances } = await muxpay.customers.balances(customer.id);
+
+const list = muxpay.payments.list({ customerId: customer.id });
+for await (const p of list) {
+  console.log(p.status, p.amount, p.txHash);
+}</code></pre>
+            <pre><code><span class="c">// accept a webhook only if it is signed and fresh</span>
+import { verifyWebhook } from "@muxpay/sdk/webhooks";
+
+const sig = headers["muxpay-signature"];
+const event = verifyWebhook(body, sig, secret);
+if (event.type === "payment.confirmed") {
+  credit(event.data.customerId, event.data.amount);
+}</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="proof" aria-labelledby="proof-h">
+        <div class="wrap">
+          <p class="folio">The run</p>
+          <h2 id="proof-h">The scenario ran on Stellar testnet, on an empty database.</h2>
+          <p class="section-lede">
+            On 2026-12-26 we ran it end to end: seven transfers from three demo payers to one vault. Every transaction can be checked on an explorer; the hashes
+            and the command output are in the repository.
+          </p>
+
+          <ul class="facts">
+            <li>
+              <b class="figures">3</b>
+              <span>customers paid 25, 40 and 7.5 MUXUSD, each attributed to the one who paid</span>
+            </li>
+            <li>
+              <b class="figures">2</b>
+              <span>transfers nobody could attribute, kept and reported rather than lost</span>
+            </li>
+            <li>
+              <b class="figures">0</b>
+              <span>duplicates when the indexer was stopped and restarted around a payment</span>
+            </li>
+            <li>
+              <b class="figures">=</b>
+              <span>the same rows and the same content after rewinding the cursor ten ledgers and reading again</span>
+            </li>
+            <li>
+              <b class="figures">404</b>
+              <span>what a second tenant gets when it asks for the first one's customers, payments and balances</span>
+            </li>
+          </ul>
+
+          <figure class="shot">
+            <a href="assets/overview.png">
+              <img
+                src="assets/overview.png"
+                width="1440"
+                height="1163"
+                loading="lazy"
+                alt="The dashboard overview after the run: seven payments, two unattributed, the indexer zero ledgers behind, and the list of payments with their status, amount, customer and transaction."
+              />
+            </a>
+            <figcaption>The dashboard reading the run: seven payments, two of them unattributed. Select the image for the full size.</figcaption>
+          </figure>
+
+          <p class="after">
+            More in the
+            <a href="https://github.com/Astreus-J/muxpay/blob/develop/docs/demo/dashboard-live/README.md">run of 2026-12-26</a>
+            and in the
+            <a href="https://github.com/Astreus-J/muxpay/blob/develop/docs/demo/evidence/README.md">evidence package of 2026-12-25</a>, which includes a webhook
+            with a tampered body that was refused, and the time from ledger to feed.
+          </p>
+        </div>
+      </section>
+
+      <section class="band" id="limits" aria-labelledby="limits-h">
+        <div class="wrap two">
+          <div>
+            <p class="folio">Honest limits</p>
+            <h2 id="limits-h">What this is not yet.</h2>
+            <p class="small">We would rather you read this here than find it later. The README keeps the full list.</p>
+          </div>
+          <ul class="ruled plain">
+            <li>
+              <b>Testnet.</b>
+              <span>No mainnet deployment, no external audit, no production hosting.</span>
+            </li>
+            <li>
+              <b>Programmatic payers first.</b>
+              <span>
+                Payments were made with the <code>stellar</code> CLI and the JavaScript SDK. We read Freighter's source but did not run it, and tested no other
+                wallet, so we do not claim wallet support.
+              </span>
+            </li>
+            <li>
+              <b>One asset in the demo.</b>
+              <span>A deposit entry point for tokens that are not Stellar Asset Contracts is not built.</span>
+            </li>
+            <li>
+              <b>History.</b>
+              <span>The indexer reads what the RPC still retains. Backfill beyond that is not built.</span>
+            </li>
+            <li>
+              <b>SDK.</b>
+              <span>Not published to npm. No methods yet for reversal, assignment, adjustments or reconciliations.</span>
+            </li>
+            <li>
+              <b>Not the first.</b>
+              <span>
+                We do not claim to be the first project to use CAP-84 deposit addresses. How we compare is in the
+                <a href="https://github.com/Astreus-J/muxpay/blob/develop/docs/product/competitive-positioning.md">positioning note</a>.
+              </span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="close" aria-labelledby="close-h">
+        <div class="wrap close-row">
+          <div>
+            <h2 id="close-h">Read it, run it, break it.</h2>
+            <p class="small">The code is Apache-2.0. The quickstart needs Node 24 and Docker, and no blockchain account for its first part.</p>
+          </div>
+          <p class="actions">
+            <a class="btn btn-ink" href="https://github.com/Astreus-J/muxpay">Source on GitHub</a>
+            <a class="btn btn-line" href="https://github.com/Astreus-J/muxpay/blob/develop/docs/sdk/quickstart.md">SDK quickstart</a>
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-row">
+        <p>MuxPay. A hackathon MVP for Stellar Hacks: Full Orbit. Not an official Stellar product.</p>
+        <p>
+          <a href="https://github.com/Astreus-J/muxpay/blob/develop/LICENSE">Apache-2.0</a> ·
+          <a href="https://github.com/Astreus-J/muxpay/blob/develop/SECURITY.md">Security</a> ·
+          <a href="https://github.com/Astreus-J/muxpay/blob/develop/CHANGELOG.md">Changelog</a>
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
