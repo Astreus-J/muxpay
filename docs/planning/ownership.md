@@ -29,7 +29,8 @@ Only `@Santozz-x` merges (see [CONTRIBUTING.md](../../CONTRIBUTING.md), the PR t
 - Pushes restricted to `Santozz-x`. A PR merge counts as a push, so nobody else can merge, including collaborators with `write` access.
 - Applies to administrators too (`enforce_admins`). Admins can still change the protection itself, so keep the number of admins small.
 - A pull request is required (0 approvals, because the sole merger would otherwise be unable to approve their own PR); the `docs-and-structure` check must pass.
-- Linear history (squash merge), no force pushes, no branch deletion, conversations must be resolved.
+- `develop`: linear history (squash merge). `main`: merge commits from `release/*` and `hotfix/*` (gitflow, ADR-0014).
+- Same restrictions on both branches: no force pushes, no branch deletion, conversations must be resolved. Required checks: `docs-and-structure` and `typecheck`.
 
 Not tested with the other accounts: only the configuration read-back and the owner's own PR flow are verified. Ask a collaborator to try merging a throwaway PR if you want proof.
 

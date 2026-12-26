@@ -1,0 +1,122 @@
+# MuxPay local stack. Copy .env.example to .env first (placeholders only, never commit .env).
+#
+#   docker compose up -d postgres redis      # dependencies only: what you need for `npm test`
+#   docker compose --profile app up -d       # + migrate, api, indexer, worker from the local image
+#
+# Data lives in the named volumes below; `docker compose down -v` deletes it.
+
+name: muxpay
+
+x-app-env: &app-env
+  NODE_ENV: ${NODE_ENV:-development}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DATABASE_URL: postgresql://${POSTGRES_USER:-muxpay}:${POSTGRES_PASSWORD:?copy .env.example to .env and set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-muxpay}
+  REDIS_URL: redis://redis:6379
+  API_KEY_PEPPER: ${API_KEY_PEPPER:?copy .env.example to .env and set API_KEY_PEPPER}
+  APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?copy .env.example to .env and set APP_ENCRYPTION_KEY}
+  # Empty means unset: the app applies its defaults (apps/api/src/common/config.ts).
+  STELLAR_NETWORK: ${STELLAR_NETWORK:-}
+  STELLAR_RPC_URLS: ${STELLAR_RPC_URLS:-}
+  STELLAR_NETWORK_PASSPHRASE: ${STELLAR_NETWORK_PASSPHRASE:-}
+  INDEXER_START_LEDGER: ${INDEXER_START_LEDGER:-}
+  INDEXER_POLL_INTERVAL_MS: ${INDEXER_POLL_INTERVAL_MS:-}
+  INDEXER_PAGE_LIMIT: ${INDEXER_PAGE_LIMIT:-}
+  MUXPAY_VAULT_WASM_HASHES: ${MUXPAY_VAULT_WASM_HASHES:-}
+  ALLOW_UNVERIFIED_VAULTS: ${ALLOW_UNVERIFIED_VAULTS:-}
+  WEBHOOK_ALLOW_PRIVATE_TARGETS: ${WEBHOOK_ALLOW_PRIVATE_TARGETS:-}
+  WEBHOOK_DELIVERY_CONCURRENCY: ${WEBHOOK_DELIVERY_CONCURRENCY:-}
+  WEBHOOK_RECONCILE_INTERVAL_MS: ${WEBHOOK_RECONCILE_INTERVAL_MS:-}
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: infrastructure/docker/Dockerfile
+    target: runtime
+  image: muxpay-api:local
+  profiles: [app]
+  restart: unless-stopped
+  environment: *app-env
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    migrate: { condition: service_completed_successfully }
+
+services:
+  postgres:
+    # The digest decides what runs. The tag is a label: on 2026-12-18 it already resolved to a newer
+    # build (sha256:84962f84...) than the one pinned here, which is the build CI and the tests ran on.
+    image: postgres:17.12-alpine3.25@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-muxpay}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env and set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-muxpay}
+    ports:
+      # Loopback only: the database is not reachable from the network.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  redis:
+    image: redis:7.4.12-alpine3.22@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    restart: unless-stopped
+    # BullMQ needs noeviction (a queue must never lose jobs to memory pressure); AOF keeps jobs across restarts.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  migrate:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile
+      target: migrate
+    image: muxpay-migrate:local
+    profiles: [app]
+    restart: "no"
+    environment: *app-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *app
+    command: ["node", "dist/main.js"]
+    environment:
+      <<: *app-env
+      PORT: "3000"
+    ports:
+      - "127.0.0.1:${API_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  indexer:
+    <<: *app
+    command: ["node", "dist/indexer.js"]
+    healthcheck:
+      disable: true
+
+  worker:
+    <<: *app
+    command: ["node", "dist/worker.js"]
+    healthcheck:
+      disable: true
+
+volumes:
+  pgdata:
+  redisdata:

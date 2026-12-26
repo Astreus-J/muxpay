@@ -20,6 +20,9 @@ Closes #
 ## Risks and rollout
 <!-- Anything reviewers should check twice. -->
 
-## Merge
+## Branch and merge
+
+- [ ] Targets `develop` (only `release/*` and `hotfix/*` target `main`).
+- [ ] Title is a Conventional Commit in English.
 
 - [ ] I am not merging this myself. Only the project owner merges.

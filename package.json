@@ -1,28 +1,69 @@
 {
   "name": "muxpay",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Developer-first payment identification, indexing, and reconciliation infrastructure for Stellar.",
   "license": "Apache-2.0",
   "engines": {
     "node": ">=24.11.0"
   },
   "workspaces": [
-    "apps/*",
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "build:packages": "npm run build --if-present -w packages/shared -w packages/stellar -w packages/sdk",
+    "prelint": "npm run build:packages && npm run prisma:generate -w @muxpay/api",
+    "lint": "eslint .",
+    "prelint:fix": "npm run build:packages && npm run prisma:generate -w @muxpay/api",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "pretypecheck": "npm run build:packages",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p scripts/demo/tsconfig.json",
+    "pretest": "npm run prisma:generate -w @muxpay/api",
+    "test": "vitest run --tags-filter=\"!integration && !testnet\"",
+    "pretest:integration": "npm run prisma:generate -w @muxpay/api",
+    "test:integration": "vitest run --tags-filter=integration",
+    "pretest:contract": "npm run prisma:generate -w @muxpay/api",
+    "test:contract": "vitest run --tags-filter=\"!testnet\" apps/api/src/testing/sdk-contract.integration.test.ts apps/api/src/testing/openapi-conformance.test.ts apps/api/src/openapi.test.ts",
+    "pretest:testnet": "npm run prisma:generate -w @muxpay/api",
+    "demo:e2e": "node scripts/demo/e2e-run.ts",
+    "test:testnet": "vitest run --mode testnet --tags-filter=testnet",
+    "pretest:volume": "npm run prisma:generate -w @muxpay/api",
+    "test:volume": "vitest run --mode volume --tags-filter=volume",
+    "pretest:coverage": "npm run prisma:generate -w @muxpay/api",
+    "test:coverage": "vitest run --coverage --tags-filter=\"!testnet\"",
+    "openapi:snapshot": "node scripts/openapi-snapshot.mjs",
+    "openapi:lint": "redocly lint docs/api/openapi.json",
     "check:docs": "python3 -I scripts/check_docs.py",
     "plan:validate": "python3 -I scripts/planning/github_planning.py validate",
     "plan:stats": "python3 -I scripts/planning/github_planning.py stats",
     "plan:index": "python3 -I scripts/planning/github_planning.py index"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@redocly/cli": "2.97.0",
     "@types/node": "^24.19.5",
-    "typescript": "^7.1.2"
+    "@typescript/native": "npm:typescript@7.1.2",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
+    "eslint-plugin-import-x": "4.20.3",
+    "globals": "17.15.0",
+    "prettier": "3.10.3",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript-eslint": "8.76.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "nestjs-zod": {
+      "@nestjs/common": "^12.0.0",
+      "@nestjs/swagger": "^12.0.0"
+    },
+    "typescript": "$typescript",
+    "effect": "3.22.6"
   }
 }

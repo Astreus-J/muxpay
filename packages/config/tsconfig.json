@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.node-lib.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "noEmit": true
+  },
+  "include": ["src"]
+}

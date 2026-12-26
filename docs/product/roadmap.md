@@ -34,7 +34,7 @@ Exit: mainnet-safe fundamentals.
 ## Phase 3: Product breadth
 
 Exit: first external tenant in production.
-- Payment requests with expected amounts (paid / partial / overpaid / expired).
+- Payment requests with expected amounts (paid / partial / overpaid / expired); spec in [payment-requests](../architecture/payment-requests.md).
 - `M…` and memo deposits via the same pipeline (CAP-67 events).
 - Unsigned sweep and withdrawal builders.
 - Multi-asset, multi-network tenants; dashboard with login and roles.

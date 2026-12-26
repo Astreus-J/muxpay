@@ -72,7 +72,7 @@ We do **not** promise exactly-once delivery. We promise exactly-once *accounting
 
 ## Scaling notes (not MVP work)
 
-- `getEvents` allows 5 filters × 5 contract ids. More registered assets are split across several calls per poll (see indexer architecture). Event volume per asset is unmeasured (H-02).
+- `getEvents` allows 5 filters × 5 contract ids. More registered assets are split across several calls per poll (see indexer architecture). Event volume per asset was measured in E-05 (VF-31) and what the matcher can take in QA-07 ([indexer-volume](../research/indexer-volume.md)).
 - Indexer is single-writer per stream by design. Throughput scaling is by stream (per network), not by replica.
 - API and worker scale horizontally; they share only Postgres and Redis.
 

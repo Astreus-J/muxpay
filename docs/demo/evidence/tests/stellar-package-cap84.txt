@@ -1,0 +1,409 @@
+
+ RUN  v5.1.2 /home/kazemiya/Astreus/develop/hackaton/stella/MuxPay
+
+ ✓ |@muxpay/stellar| src/network.test.ts > NETWORKS > has the passphrases the SDK signs with 5ms
+ ✓ |@muxpay/stellar| src/network.test.ts > NETWORKS > gives testnet the public RPC and mainnet none: a deployment chooses its provider 1ms
+ ✓ |@muxpay/stellar| src/network.test.ts > networkOfPassphrase > names the two networks and nothing else 3ms
+ ✓ |@muxpay/stellar| src/network.test.ts > isStellarNetwork > accepts the two names only 2ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > the fixture of classic deposits > is from testnet, and says which class it could not capture 7ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > the fixture of classic deposits > holds one real event of every class that the experiment looked for, each for a classic account 5ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > CAP-67: where `to_muxed_id` comes from, in the transactions of the captured events > is the id of an `M...` destination, with the account behind it as `to` 6ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > CAP-67: where `to_muxed_id` comes from, in the transactions of the captured events > is the memo of the transaction when the destination is a plain `G...`: an id memo as u64 1ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > CAP-67: where `to_muxed_id` comes from, in the transactions of the captured events > is the memo text as a string, and the memo hash as bytes 1ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > CAP-67: where `to_muxed_id` comes from, in the transactions of the captured events > is the id of the `M...` and not the memo when both are set 4ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > CAP-67: where `to_muxed_id` comes from, in the transactions of the captured events > has an id that equals the `M...` id for a memo id too, which is why that sample cannot tell the two apart 4ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > CAP-67: where `to_muxed_id` comes from, in the transactions of the captured events > is also there when a contract call paid an `M...`, with no memo and no classic payment operation 1ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > CAP-67: where `to_muxed_id` comes from, in the transactions of the captured events > is absent for a plain classic payment with no memo: the value is the amount alone 1ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > what the parser does with each class today > reads u64 | memo none | destination M | payment as a transfer to the classic account with that id 7ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > what the parser does with each class today > reads u64 | memo id | destination G | payment as a transfer to the classic account with that id 2ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > what the parser does with each class today > reads u64 | memo text | destination M | payment as a transfer to the classic account with that id 2ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > what the parser does with each class today > reads u64 | memo none | destination G | invokeHostFunction as a transfer to the classic account with that id 2ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > what the parser does with each class today > reads a plain classic payment as a transfer with no id 1ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > what the parser does with each class today > refuses string | memo text | destination G | payment as unrecognized, because MuxPay's ids are u64 3ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > what the parser does with each class today > refuses bytes | memo hash | destination G | payment as unrecognized, because MuxPay's ids are u64 2ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > what the parser does with each class today > refuses bytes | memo hash | destination G | createAccount as unrecognized, because MuxPay's ids are u64 2ms
+ ✓ |@muxpay/stellar| src/classic-deposit-events.test.ts > what the parser does with each class today > never gives a classic account as `to` the shape of a vault: the destination is a G address, which no vault is 1ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > tokenBalanceKey > is the persistent data of the token contract under Vec[Symbol(Balance), Address(holder)] 18ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > tokenBalanceKey > differs per holder and per token 11ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > tokenBalanceKey > refuses "" as either id 3ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > tokenBalanceKey > refuses "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" as either id 1ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > tokenBalanceKey > refuses "not an id" as either id 1ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > reads the amount and both flags 12ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > keeps the amount 0n exactly 3ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > keeps the amount 1n exactly 3ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > keeps the amount 18446744073709551616n exactly 4ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > keeps the amount 170141183460469231731687303715884105727n exactly 4ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > does not repair a negative amount 2ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > refuses XDR that is not an entry as unreadable 2ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > refuses an entry that is not contract data as unreadable 2ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > refuses temporary data as unreadable 2ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > refuses another token's entry as unreadable 3ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > refuses another holder's entry as unreadable 2ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > refuses a key that is not a Balance vector as unreadable 2ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > refuses a key that is a symbol as unreadable 1ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > refuses a value that is not a map as unreadable 2ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > refuses a map without an amount as unreadable 2ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > refuses an amount that is not i128 as unreadable 5ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > parseTokenBalance > refuses a map without the flags as unreadable 2ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > readTokenBalance > asks for the one key and returns the balance with the ledger it is as of 6ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > readTokenBalance > answers null, not zero, when the token has no entry for the holder, and still says which ledger it looked at 2ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > readTokenBalance > ignores an entry the node returned for another key 3ms
+ ✓ |@muxpay/stellar| src/token-balance.test.ts > readTokenBalance > refuses an invalid id before asking the node 3ms
+ ✓ |@muxpay/stellar| src/vault-verification.test.ts > the vault deployed on the testnet (real entry) > is what the fixture says: a Wasm contract running the hash of the C-03 build 30ms
+ ✓ |@muxpay/stellar| src/vault-verification.test.ts > the vault deployed on the testnet (real entry) > holds the three roles as values in its instance storage, under the keys the contract declares 5ms
+ ✓ |@muxpay/stellar| src/vault-verification.test.ts > the vault deployed on the testnet (real entry) > was kept alive for 90 days by init, which is the rent policy of C-03 2ms
+ ✓ |@muxpay/stellar| src/vault-verification.test.ts > verifyVaultCode > trusts the vault whose code hash is on the allow-list 5ms
+ ✓ |@muxpay/stellar| src/vault-verification.test.ts > verifyVaultCode > trusts it among other hashes, and refuses it when only others are listed 6ms
+ ✓ |@muxpay/stellar| src/vault-verification.test.ts > verifyVaultCode > refuses everything when the allow-list is empty 2ms
+ ✓ |@muxpay/stellar| src/vault-verification.test.ts > verifyVaultCode > refuses code that is not listed, and says which hash it saw 1ms
+ ✓ |@muxpay/stellar| src/vault-verification.test.ts > verifyVaultCode > matches the whole hash, and exactly: one character off, a prefix, or another case is another code 2ms
+ ✓ |@muxpay/stellar| src/vault-verification.test.ts > verifyVaultCode > lets unknown code through as unverified only when the development override is on 3ms
+ ✓ |@muxpay/stellar| src/vault-verification.test.ts > verifyVaultCode > does not call a listed vault unverified just because the override is on 2ms
+ ✓ |@muxpay/stellar| src/vault-verification.test.ts > verifyVaultCode > never lets the override make a missing contract or a non-Wasm contract a vault 4ms
+ ✓ |@muxpay/stellar| src/index.test.ts > @muxpay/stellar > loads its entry point 4ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > prints the help and sends nothing 13ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > deploys, writes the public result and says what to put on the allow-list 72ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > contractInstanceKey > is the key the node knows the native SAC by (real capture) 8ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > contractInstanceKey > refuses what is not a contract id 2ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, real captures > reads the native SAC 7ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, real captures > reads the USDC SAC: its code, its issuer and its decimals come from the chain 3ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, real captures > agrees with the contract id the asset derives (an oracle that does not use the parser) 6ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, real captures > reads the AlphaNum12 SAC of the demo asset, whose code the chain stores padded with NUL bytes 2ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, real captures > does not take one contract's entry for another's 4ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > reads the hash of a Wasm contract as 64 lowercase hex characters 4ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > reads a Wasm contract that has no storage 3ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > reads an AlphaNum12 SAC 4ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > strips the NUL padding the SAC stores after the code: 4 bytes for AlphaNum4, 12 for AlphaNum12 13ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses a code with a NUL inside it or nothing but padding, and a code that does not fit its variant once unpadded 9ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > reports the decimals the contract says, whatever they are 2ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > names an executable it does not know, instead of calling it a SAC or a Wasm contract 2ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses a SAC with no storage 1ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses a SAC with no AssetInfo 1ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses a SAC with no METADATA 1ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses a SAC with METADATA without decimals 1ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses a SAC with METADATA that is not a map 2ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses a SAC with an unknown AssetInfo variant 2ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses a SAC with Native with a body 2ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses a SAC with AlphaNum4 with a 5-letter code 3ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses a SAC with AlphaNum12 with a 4-letter code 2ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses a SAC with an empty code 2ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses a SAC with a code with a symbol in it 2ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses a SAC with an issuer of 31 bytes 2ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses a SAC with AssetInfo that is not a vector 1ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > refuses an entry that is not valid XDR, or not contract data, or not an instance 5ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > buildSacEventFilters > makes one filter for up to five contracts, with a pattern for each of transfer, mint, burn and clawback 13ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > buildSacEventFilters > splits six contracts into two filters of five and one 2ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > buildSacEventFilters > covers exactly 25 contracts with 5 filters, the most one call accepts, and refuses the 26th 7ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > buildSacEventFilters > returns the same request for the same set in any order and with duplicates 2ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > buildSacEventFilters > counts distinct contracts, so duplicates never push a registry over the limit 4ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > buildSacEventFilters > returns nothing for an empty registry 1ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > buildSacEventFilters > refuses a value that is not a contract address, without echoing it 67ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > buildSacEventFilters > hands out fresh arrays, so a caller that edits a filter cannot change the next request 2ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > against real testnet responses > reads health, latest ledger, version and ledger entries 134ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > against real testnet responses > returns real events untouched, and the S-03 parser reads them 27ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > against real testnet responses > maps a startLedger below the window and above the tip to the typed gap error, with the node's own range 22ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > parseContractInstance, synthetic > never lets a bad entry through as an asset 21ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > readContractInstance > asks for the instance key and answers what the node said, with the ledger it answered at 2ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > readContractInstance > answers null for a contract with no live entry, which is what the node does for a contract that does not exist 1ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > readContractInstance > ignores an entry the node sent for another key 1ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > readContractInstance > does not call the node for an id that is not a contract 3ms
+ ✓ |@muxpay/stellar| src/contract-instance.test.ts > readContractInstance > lets the RPC client's own errors through 2ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > buildSacEventFilters > fits the real events: the filter keeps registered SAC transfers, mints, burns and clawbacks and nothing else 9ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > ledgerOfEventId > reads the ledger of every real event id from the TOID, matching the ledger the node reports 3ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > ledgerOfEventId > reads the ledger of the cursor of a short page (VF-28) 1ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > ledgerOfEventId > does not guess when the text is not an event id 1ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > ledgerOfEventId > stays exact for the largest id 1ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > compareEventIds > orders by TOID, then by index 1ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > compareEventIds > agrees with the order of the real events as the node returned them (VF-27) 4ms
+ ✓ |@muxpay/stellar| src/sac-filters.test.ts > compareEventIds > refuses to order what is not an event id 1ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > real testnet events > has captured genuine SACs and a spread of shapes to test against 10ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > real testnet events > parses a plain native transfer to exact values 5ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > real testnet events > parses a transfer with a u64 mux id (map value) to exact values 6ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > real testnet events > parses a mint, with no sender, with and without a mux id 3ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > real testnet events > parses the E-01 transfer to the vault: destination is the vault C... and the id is 1001 3ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > real testnet events > agrees with the SDK's own decoding on every event from a genuine SAC (independent oracle) 28ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > real testnet events > reports real SAC events with a text or bytes mux id as unrecognized, not as a plain transfer 3ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > real testnet events > skips real transfer and mint events of other contracts instead of failing on them 2ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > real testnet events > reads the real burn and clawback events of a registered SAC as removals, with the exact amount and the address they took it from 8ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > real testnet events > never throws and never mis-parses when every contract is treated as registered 10ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > real testnet events > is deterministic: the same event gives the same result 26ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > sha256Hex > is the SHA-256 of the bytes as 64 lowercase hex characters 5ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > uploads the wasm, creates the contract from its hash, initializes it, and reads it back 116ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > deriveSacContractId > gives the id the testnet gave to the demo asset and to USDC (real captures) 13ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > deriveSacContractId > gives the id of the native asset on each network, the same ones the networks publish 3ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > deriveSacContractId > gives another id on each network for the same asset 6ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > deriveSacContractId > depends on the code and on the issuer 73ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > deriveSacContractId > refuses a code or an issuer that is not valid, with SacAssetError 3ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > never prints or writes the deployer's seed 36ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > hides the seed even from an error that quotes it 8ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > reads the seed from an untracked env file when the environment has none 32ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > takes the seed from a file given with --env-file, and the environment wins over a file 43ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > stops before sending anything when there is no deployer key 5ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > stops when the key is not a secret seed, without repeating what was given 6ms
+ ✓ |@muxpay/stellar| src/r02-edge-cases.test.ts > E-02 edge cases, as the network answered them > mux id 0: the network accepts it, the event carries to_muxed_id 0, and the parser keeps it apart from no id 14ms
+ ✓ |@muxpay/stellar| src/r02-edge-cases.test.ts > E-02 edge cases, as the network answered them > mux id 2^64-1: the network accepts it and the parser returns it exactly, as a bigint 3ms
+ ✓ |@muxpay/stellar| src/r02-edge-cases.test.ts > E-02 edge cases, as the network answered them > a W over a contract that has no instance: the network accepts the transfer, the event names that contract 3ms
+ ✓ |@muxpay/stellar| src/r02-edge-cases.test.ts > E-02 edge cases, as the network answered them > the issuer as sender is a mint: two topics after the name, no sender, and the mux id is kept 2ms
+ ✓ |@muxpay/stellar| src/r02-edge-cases.test.ts > E-02 edge cases, as the network answered them > an AUTH_REQUIRED asset after the issuer authorized the vault parses like any other mint 2ms
+ ✓ |@muxpay/stellar| src/r02-edge-cases.test.ts > E-02 edge cases, as the network answered them > none of the five is accepted from a contract that is not registered 2ms
+ ↓ |@muxpay/stellar| src/sac-asset.testnet.test.ts > SAC asset helpers against the public testnet > derives the id of a deployed SAC and the node confirms it wraps that asset
+ ↓ |@muxpay/stellar| src/sac-asset.testnet.test.ts > SAC asset helpers against the public testnet > derives the native asset's id and the node confirms it
+ ↓ |@muxpay/stellar| src/sac-asset.testnet.test.ts > SAC asset helpers against the public testnet > refuses the deployed vault: a contract that is not a SAC
+ ↓ |@muxpay/stellar| src/sac-asset.testnet.test.ts > SAC asset helpers against the public testnet > refuses the derived id of an asset nobody issued, as not found
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > against real testnet responses > maps the node's own refusals to a request error that is not retried 48ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > sends getEvents with a ledger range as the node expects 16ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > sends getEvents from a cursor with no ledger range 12ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > sends configured headers and a JSON content type 6ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > refuses a cursor together with startLedger before any network call 2ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > refuses a cursor together with endLedger before any network call 2ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > refuses neither startLedger nor cursor before any network call 2ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > refuses an empty cursor before any network call 2ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > refuses an endLedger below startLedger before any network call 2ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > refuses a negative startLedger before any network call 2ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > refuses a fractional startLedger before any network call 1ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > refuses limit 0 before any network call 1ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > refuses limit above 10000 before any network call 1ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > refuses a fractional limit before any network call 1ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > refuses 6 filters before any network call 1ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > refuses 6 contract ids in a filter before any network call 2ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > accepts the limits themselves 12ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > requests > refuses bad ledger key lists before any network call 2ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > retries a 500 and succeeds on the next attempt 12ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on HTTP 500 after the attempts, as unavailable ({ status: 500, body: 'boom' }) 12ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > checkSacContract against what the testnet answered > accepts the demo asset's SAC, and says what it wraps and the ledger it read 9ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > checkSacContract against what the testnet answered > accepts it when the claimed asset is exactly the one it wraps 2ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > checkSacContract against what the testnet answered > accepts the native SAC with the native asset claimed 2ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > checkSacContract against what the testnet answered > refuses a SAC of another asset than the one claimed 4ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > checkSacContract against what the testnet answered > refuses the same code from another issuer, and a credit asset when native is claimed 6ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > checkSacContract against what the testnet answered > refuses another code from the same issuer 3ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > checkSacContract against what the testnet answered > passes the call options (the abort signal) on to the node 3ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > checkSacContract against what the testnet answered > refuses a contract that runs Wasm: the vault is not an asset 2ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > checkSacContract against what the testnet answered > refuses a contract nobody deployed, or whose entry expired 1ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > checkSacContract against what the testnet answered > refuses a testnet SAC when the deployment follows mainnet: the id is not the one the asset has there 3ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > checkSacContract against what the testnet answered > asks the node once, for the contract's instance key 3ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > checkSacContract against what the testnet answered > lets the node's and the id's errors through instead of turning them into verdicts 3ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > judgeSacInstance > keeps the decimals the contract reports 1ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > judgeSacInstance > treats an executable it does not know as not a SAC 1ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > judgeSacInstance > checks the claimed asset before the network, so a wrong claim is named as such 0ms
+ ✓ |@muxpay/stellar| src/sac-asset.test.ts > judgeSacInstance > refuses a SAC reported at an id that is not its asset's id 1ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > uses a different salt, and so a different contract address, each time by default 69ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > sends nothing when the wasm does not hash to the expected value 2ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > goes ahead when the wasm hashes to the expected value 14ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > refuses an expected hash that is not 64 lowercase hex characters (AbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAbAb) 2ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > refuses an expected hash that is not 64 lowercase hex characters (abc) 2ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > refuses an expected hash that is not 64 lowercase hex characters () 1ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > refuses an expected hash that is not 64 lowercase hex characters (gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg) 2ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > refuses any network but testnet before anything is sent 2ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > refuses a role that is not a G or C address, a muxed account included 16ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > needs the three roles 4ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > reports an option it does not know instead of ignoring it 3ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > stops when the wasm has not been built, and says how to build it 3ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > checks the wasm given with --wasm, not the default one 4ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > refuses to deploy a wasm that is not the expected one, and sends nothing 4ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > deploys when the wasm is the expected one 17ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > does not touch the record of an earlier deployment, and sends nothing, unless told to 17ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > writes to the path given with --out 12ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > writes nothing and exits 1 when the vault was initialized by someone else 11ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > writes nothing when the ledger shows other code than the build 12ms
+ ✓ |@muxpay/stellar| src/vault-deploy-cli.test.ts > runDeployCli > shows an unexpected failure as a line, not as a stack 3ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > the reference implementation > reproduces every SEP-23 vector, so it can be used as an oracle 25ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > matches the vector: Mux id 0 (SEP-23 1.4.0) 15ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > matches the vector: Unsigned id above the maximum signed 64… (SEP-23 1.4.0) 6ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > matches the vector: Vault CD2ZKRSC... with mux id 1001, acc… (testnet E-01) 3ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > round-trips 2000 random contracts and ids, and agrees with the independent implementation 453ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on HTTP 502 after the attempts, as unavailable ({ status: 502, …(1) }) 14ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on HTTP 503 after the attempts, as unavailable ({ status: 503 }) 9ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on HTTP 429 after the attempts, as unavailable ({ status: 429, body: 'slow down' }) 9ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on HTTP 408 after the attempts, as unavailable ({ status: 408 }) 9ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on JSON-RPC internal error after the attempts, as unavailable ({ …(1) }) 9ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on a connection dropped mid-request after the attempts, as unavailable (drop) 11ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on an HTML page with status 200 after the attempts, as unavailable ({ status: 200, …(1) }) 9ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on a truncated JSON body after the attempts, as unavailable ({ …(1) }) 8ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on an empty body after the attempts, as unavailable ({ body: '' }) 8ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on a JSON array after the attempts, as unavailable ({ body: '[]' }) 7ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on a JSON string after the attempts, as unavailable ({ body: '"ok"' }) 8ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > accepts a contract address as a role 2ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > refuses an empty wasm 1ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > stops after the upload when the node stored it under another hash 4ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > reports a upload transaction the node rejects, and sends nothing after it 3ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > reports a create transaction the node rejects, and sends nothing after it 4ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > reports a init transaction the node rejects, and sends nothing after it 11ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > fails when the instance on the ledger runs other code than the build 11ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > fails when the contract the ledger shows is not a Wasm contract at all 11ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > fails when the create transaction does not answer with a contract address 6ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > records the ledger `init` was included in, and waits up to 30 polls for each transaction 10ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > fails when the ledger has no instance entry for the contract 9ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > says someone else was first when `init` fails because the vault already has other roles 10ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > reports the plain failure when `init` fails and the roles cannot be read to explain why 7ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > does not hide an `init` failure when the roles are the ones that were asked for 11ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > keeps the id 0n exactly 1ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > keeps the id 1n exactly 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > keeps the id 1001n exactly 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > keeps the id 2147483648n exactly 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > keeps the id 4294967295n exactly 1ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > keeps the id 4294967296n exactly 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > keeps the id 9007199254740991n exactly 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > keeps the id 9007199254740992n exactly 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > keeps the id 9007199254740993n exactly 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > keeps the id 9223372036854775807n exactly 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > keeps the id 9223372036854775808n exactly 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > keeps the id 18446744073709551615n exactly 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > is the address the testnet accepted in E-01 (vault, mux id 1001) 1ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > encodeWAddress and decodeWAddress > gives distinct addresses for distinct ids and for distinct contracts 8ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > invalid input > rejects the vector: The unused trailing bit must be zero in… 1ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > invalid input > rejects the vector: Invalid length (congruent to 6 mod 8) 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > invalid input > rejects the vector: Invalid length (base-32 decoding should… 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > invalid input > rejects the vector: Invalid algorithm (low 3 bits of the ve… 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > invalid input > rejects the vector: Invalid checksum 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > invalid input > rejects every single-character change of a valid address, including the unused trailing bit 31ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > invalid input > rejects wrong lengths, case, padding and whitespace 1ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > invalid input > rejects other strkey types in place of a W address 1ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > invalid input > never throws from isValidWAddress, whatever it is given 0ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > invalid input > refuses ids outside 0 to 2^64 - 1, and ids that are not bigint 2ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > invalid input > refuses anything that is not a valid C... contract id 1ms
+ ✓ |@muxpay/stellar| src/w-address.test.ts > invalid input > does not put the rejected input in the error 7ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > fails when the operator the vault reports is not the one that was asked for 8ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > fails when the treasury the vault reports is not the one that was asked for 9ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > fails when a role cannot be read back 8ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > never lets the deployer's seed into a message, a log line or the result 21ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > deployVault > logs only public values: transactions, the contract id and the verification 6ms
+ ✓ |@muxpay/stellar| src/vault-deploy.test.ts > renderDeploymentEnv > writes the deployment as env lines, public values only 7ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on an answer with neither result nor error after the attempts, as unavailable ({ body: '{"jsonrpc":"2.0","id":1}' }) 9ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on a null result after the attempts, as unavailable ({ …(1) }) 11ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on an error with no code after the attempts, as unavailable ({ …(1) }) 8ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on an error that is a string after the attempts, as unavailable ({ …(1) }) 11ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on a health result that is a list after the attempts, as unavailable ({ …(1) }) 9ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on a health result without a ledger after the attempts, as unavailable ({ …(1) }) 7ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on a health result with a text ledger after the attempts, as unavailable ({ …(1) }) 11ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > gives up on a health result with a negative ledger after the attempts, as unavailable ({ …(1) }) 8ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > burn and clawback > reads a synthetic burn 6ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > burn and clawback > reads a synthetic clawback 3ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > burn and clawback > keeps the whole i128 of a burn 2ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > burn and clawback > keeps the whole i128 of a clawback 1ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > burn and clawback > reports a burn that is not the known shape instead of guessing 5ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > burn and clawback > reports a clawback that is not the known shape instead of guessing 2ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > burn and clawback > ignores a burn of a contract that is not registered 1ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > amounts > parses zero exactly 2ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > amounts > parses one stroop exactly 2ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > amounts > parses i64::MAX exactly 2ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > amounts > parses i64::MAX + 1 exactly 3ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > amounts > parses u64::MAX exactly 2ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > amounts > parses 2^64 exactly 2ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > amounts > parses 2^100 + 12345 exactly 1ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > amounts > parses i128::MAX exactly 2ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > amounts > round-trips 1000 random amounts and mux ids 278ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > treats a hung node as a timeout, per attempt 165ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > treats a refused connection as a network failure 4ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > retries a bad events envelope and a bad event entry 30ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > recovers when a later attempt gets a good answer after a bad body 9ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are retried > does not stop at 'attempts' when the retries are not needed 3ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are not retried > HTTP 400 is a request error after a single attempt 3ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are not retried > HTTP 401 is a request error after a single attempt 3ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are not retried > HTTP 403 is a request error after a single attempt 3ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are not retried > HTTP 404 is a request error after a single attempt 3ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are not retried > HTTP 405 is a request error after a single attempt 3ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are not retried > HTTP 413 is a request error after a single attempt 3ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are not retried > HTTP 422 is a request error after a single attempt 3ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are not retried > maps the node's processing limit to a limit error, once, and does not blame the endpoint 3ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are not retried > keeps an unrecognised -32600 as a request error, not as a gap 5ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are not retried > does not follow a redirect and does not send the headers to its target 4ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failures that are not retried > keeps the node's text in the error but strips control characters and truncates it 6ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > amounts > refuses a negative amount rather than reporting a payment 1ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > mux ids > keeps 0n exactly 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > mux ids > keeps 1n exactly 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > mux ids > keeps 1001n exactly 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > mux ids > keeps 9007199254740993n exactly 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > mux ids > keeps 9223372036854775808n exactly 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > mux ids > keeps 18446744073709551615n exactly 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > mux ids > tells mux id 0 apart from no mux id 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > mux ids > accepts the map entries in either order 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > mux ids > does not turn a void mux id into a number or null 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > mux ids > does not turn a string mux id into a number or null 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > mux ids > does not turn a bytes mux id into a number or null 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > mux ids > does not turn a u32 mux id into a number or null 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > mux ids > does not turn a i64 mux id into a number or null 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > mux ids > does not turn a i128 mux id into a number or null 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > transfer with 3 topics 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > transfer with 5 topics 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > mint with 2 topics 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > mint with 4 topics 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > sender is not an address 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > destination is not an address 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > asset topic is an address 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > asset topic is empty 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > value is u32 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > value is u128 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > value is void 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > value is a vec 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > map without to_muxed_id 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > map with an extra key 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > map with another key name 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > map with a duplicate key 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > map with a duplicate key next to the real two 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > map with a repeated mux id key 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > map with a non-symbol key 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > map with an empty body 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > amount in the map is not i128 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > refuses sender or destination addresses that are neither an account nor a contract 1ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > ignores other event names and non-contract events of a registered SAC 1ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > shapes that are not understood are reported, never guessed > matches the registry by exact contract id, as a set or as a predicate 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > malformed input never throws > handles a non-event: null 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > malformed input never throws > handles a non-event: undefined 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > malformed input never throws > handles a non-event: 0 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > malformed input never throws > handles a non-event: 1 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > malformed input never throws > handles a non-event: event 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > malformed input never throws > handles a non-event: true 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > malformed input never throws > handles a non-event: undefined 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > malformed input never throws > handles a non-event: { …(8) } 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > malformed input never throws > handles a non-event: () => good 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > malformed input never throws > handles a non-event: Symbol(e) 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > malformed input never throws > reports each missing or mistyped field 0ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > malformed input never throws > reports undecodable XDR in each position 1ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > malformed input never throws > survives 4000 randomly corrupted events and only ever returns a well-formed result 261ms
+ ✓ |@muxpay/stellar| src/sac-event.test.ts > malformed input never throws > does not put the raw input in a result 1ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > backoff > grows exponentially with jitter between a half and the whole ceiling, and is capped 21ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > backoff > waits at least as long as Retry-After on a 429, up to the cap 8ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > backoff > reads Retry-After given as an HTTP date 5ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > backoff > does not wait after the last attempt when the failure was a result of the wrong shape 7ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > backoff > ignores a Retry-After it cannot read 6ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > backoff > does not wait after the last attempt 6ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failover > moves to the next endpoint after exactly N consecutive failures, within one call 8ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failover > does not move after N-1 failures 8ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failover > keeps using the fallback while the preferred endpoint cools, then tries the preferred one again 12ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failover > puts a recovered-then-failing endpoint straight back out of rotation after one more failure 11ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failover > counts only consecutive failures: a success in between resets the count 8ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failover > does not fail over on answers that are the caller's problem 6ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failover > fails over on invalid responses too 5ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failover > keeps trying when every endpoint is out of rotation, and reports every endpoint it used 10ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failover > when all are out of rotation, uses the one that comes back first 5ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failover > counts an internal error against the endpoint, so repeated ones fail over 6ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failover > clears the failure count when the node gives a proper answer, even a refusal 3ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > failover > works with one endpoint 4ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > cancellation > refuses to start when the signal is already aborted 1ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > cancellation > stops a call that is waiting on a hung node, without retrying 52ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > cancellation > stops a call that is waiting between retries 82ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > cancellation > does not count an abort against the endpoint 32ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > configuration > needs at least one endpoint 1ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > configuration > refuses text that is not a URL, without repeating it 0ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > configuration > refuses plain http except to loopback or when allowed 1ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > configuration > refuses the same endpoint twice 0ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > configuration > refuses timeoutMs = 0 0ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > configuration > refuses timeoutMs = 1.5 0ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > configuration > refuses maxAttempts = 0 0ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > configuration > refuses maxAttempts = -1 0ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > configuration > refuses failoverAfter = 0 0ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > configuration > refuses cooldownMs = 0 0ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > configuration > refuses a backoff whose cap is below its base 0ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > what never leaks > keeps the endpoint path, the headers and the parameters out of errors and logs 5ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > what never leaks > works without a logger 4ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > shapes it accepts > returns no entries, not null, when the node finds none 3ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > shapes it accepts > keeps optional fields absent when the node omits them 3ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > shapes it accepts > passes odd events through to the parser instead of failing the page 2ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > shapes it accepts > handles many calls at once 43ms
+ ✓ |@muxpay/stellar| src/rpc-client.test.ts > whatever the node says, only typed errors come out > survives 600 random bodies and statuses with a bounded number of requests 912ms
+
+ Test Files  14 passed | 1 skipped (15)
+      Tests  396 passed | 4 skipped (400)
+   Start at  17:16:50
+   Duration  3.88s (import 80%, tests 17%, transform 2%, worker 1%)
+

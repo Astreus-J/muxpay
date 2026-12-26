@@ -1,0 +1,23 @@
+{
+  "note": "Testnet only. Raw RPC getEvents entry for experiment E-02, case authreq-mint-after: the issuer mints an AUTH_REQUIRED asset to a W address.",
+  "network": "testnet",
+  "txHash": "c00de3b5bef56399010ab15c10438419fcd6373fae157d31e7ef3fc9d668154e",
+  "ledger": 6419514,
+  "sacContractId": "CDSWO2GEAPVXR4EVR6ERJ27HM2FNYHPNRQRVU7EJ3XN5M5YHJGRJVXBO",
+  "destinationW": "WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAD6IQX6",
+  "amountStroops": "1000000",
+  "event": {
+    "id": "0027571602686300160-0000000000",
+    "type": "contract",
+    "ledger": 6419514,
+    "ledgerClosedAt": "2026-12-24T14:07:09Z",
+    "contractId": "CDSWO2GEAPVXR4EVR6ERJ27HM2FNYHPNRQRVU7EJ3XN5M5YHJGRJVXBO",
+    "txHash": "c00de3b5bef56399010ab15c10438419fcd6373fae157d31e7ef3fc9d668154e",
+    "topicXdr": [
+      "AAAADwAAAARtaW50",
+      "AAAAEgAAAAH1lUZCZtUa1GblohmYkncskFDP4nAjj8yTMU9d5+SG1Q==",
+      "AAAADgAAAEBBVVRIUkVROkdBVUJPU01RTklQTVVWUVdDWjNONzVMQ0s1MktQTEZZNU1HMlBZWEtFT1pTTlE2VjdJTVAyN0NK"
+    ],
+    "valueXdr": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAAD0JAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAFAAAAAAAAA/I="
+  }
+}

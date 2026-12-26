@@ -1,6 +1,6 @@
 # Security Architecture
 
-Status: design; no controls are implemented yet. Threats and mitigations are enumerated in [`docs/security/threat-model.md`](../security/threat-model.md). Testnet and mocks only until an external review.
+Status: design; the controls of the MVP slice are implemented and were reviewed against the code on 2026-12-24 ([review QA-09](../security/review-qa-09.md), [threat model](../security/threat-model.md)): API keys with scopes, row-level security, rate limits, the audit log, signed webhooks with an SSRF guard, idempotency. Not built: a minimum amount per asset (T-16), an external audit. Threats and mitigations are enumerated in [`docs/security/threat-model.md`](../security/threat-model.md). Testnet and mocks only until an external review.
 
 ## Principles
 
@@ -30,7 +30,7 @@ RPC responses are untrusted until parsed; the receiver URL is attacker-influence
 | **API authentication** | `Authorization: Bearer mpk_<prefix>_<secret>`; lookup by `prefix`, compare `HMAC-SHA256(pepper, key)` with constant-time comparison. Keys are 256-bit random, shown once. |
 | **Key rotation** | Multiple active keys per tenant; revoke by id; `last_used_at`; optional `expires_at`. Overlap window is the tenant's choice. |
 | **Authorization** | Scopes per key (`read`, `write`, `admin`). MVP enforces `read` vs `write`. |
-| **Tenant isolation** | `TenantContext` required in services; tenant-scoped queries; integration test for cross-tenant access; Postgres RLS later (FR-22). |
+| **Tenant isolation** | `TenantContext` required in services; tenant-scoped queries; integration test for cross-tenant access; Postgres row-level security as a second layer (FR-22, ADR-0016). |
 | **Input validation** | Zod at the edge; strict objects (unknown keys rejected); size limits on bodies; address and id validation via the Stellar SDK. |
 | **Rate limiting** | Per key and per IP using Redis (`@nestjs/throttler`); stricter on key-management routes. |
 | **Webhook signing** | HMAC-SHA256 with per-endpoint secret; timestamp in the signed payload; replay window; see [webhook-security](../security/webhook-security.md). |
@@ -40,7 +40,7 @@ RPC responses are untrusted until parsed; the receiver URL is attacker-influence
 | **Chain-data integrity** | Events matched by `(contract id, vault id, topic shape)`; amounts as `bigint`; unknown shapes stored raw and ignored. Vault Wasm hash allow-list at registration. |
 | **Audit logs** | P1: append-only `audit_log` for key creation/revocation, vault and endpoint changes, manual ledger actions. |
 | **Transport** | TLS terminated at the edge in any non-local deployment; HSTS; no plaintext endpoints. |
-| **Dependencies** | `npm audit` in CI; Dependabot; lockfile committed; `cargo audit` for the contract. |
+| **Dependencies** | `npm audit` in CI (reported, not a gate); weekly Dependabot pull requests for npm, Cargo, Docker, Compose and Actions with a release cooldown; lockfiles committed; action SHAs and image digests pinned; severity and response times in [CONTRIBUTING](../../CONTRIBUTING.md#vulnerabilities). `cargo audit` is a manual step before a release. |
 | **Logging hygiene** | Redaction of `authorization`, API keys, secrets; request ids; no PII beyond `externalId` and names the tenant supplies. |
 
 ## Data classification
@@ -55,4 +55,4 @@ RPC responses are untrusted until parsed; the receiver URL is attacker-influence
 
 ## Residual risks accepted for the hackathon
 
-No external audit; no RLS; single Postgres; keys in env; public testnet RPC; no WAF. Each is listed with an owner in the threat model.
+No external audit; RLS covers the tenant client only (ADR-0016); single Postgres; keys in env; public testnet RPC; no WAF. Each is listed with an owner in the threat model.

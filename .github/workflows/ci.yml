@@ -3,7 +3,7 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
 
 permissions:
   contents: read
@@ -17,12 +17,14 @@ jobs:
     name: docs-and-structure
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - name: Validate planning manifests
         run: python3 -I scripts/planning/github_planning.py validate
+      - name: Planning tool tests (no network)
+        run: python3 -I -m unittest discover -s scripts/planning -p 'test_*.py' -v
       - name: Check docs (links, issue ids, secret patterns)
         run: python3 -I scripts/check_docs.py
       - name: Index is up to date
@@ -30,14 +32,183 @@ jobs:
           python3 -I scripts/planning/github_planning.py index
           git diff --exit-code docs/planning/issue-index.md
 
+  secrets:
+    # QA-06: gitleaks over every commit of every fetched branch, with .gitleaks.toml. Findings are
+    # redacted in the log. A real key is rotated first; removing the commit does not un-leak it.
+    name: secrets
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      # SHA-256 from gitleaks_8.30.1_checksums.txt in the official release.
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks (checksum verified)
+        run: |
+          f="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$f" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$f"
+          echo "${GITLEAKS_SHA256}  $f" | sha256sum -c -
+          tar -xzf "$f" gitleaks
+      - name: Scan every commit
+        run: ./gitleaks git . --redact --no-banner --exit-code 1
+
   typecheck:
     name: typecheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run openapi:lint
+      - name: ESLint config tests
+        run: npm run test -w @muxpay/config
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    services:
+      # Same images and digests as docker-compose.yml, so CI runs against what developers run locally.
+      postgres:
+        image: postgres:17.12-alpine3.25@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7.4.12-alpine3.22@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Throwaway service containers; database tests create and drop their own databases here.
+      DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/postgres
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Migrations apply to a clean database
+        run: npm run db:migrate -w @muxpay/api
+      - name: Migrations and schema.prisma agree
+        run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+        working-directory: apps/api
+      - name: Unit tests
+        run: npm test
+      - name: Unit and integration tests with coverage (reported, not a merge gate)
+        run: npm run test:coverage
+
+  sdk-contract:
+    # The SDK against the real API on a test database, every response checked against docs/api/openapi.json (K-05).
+    # Fails when a response field is renamed, dropped or retyped, or when the spec drifts from the code.
+    name: sdk-contract
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12-alpine3.25@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: SDK contract tests
+        run: npm run test:contract
+
+  audit:
+    # Reported, not a merge gate (deployment architecture): findings are triaged per the security
+    # architecture. The job stays green; the step summary lists what npm audit found.
+    name: audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: npm audit (reported only)
+        run: |
+          set +e
+          npm audit --audit-level=low > audit.txt 2>&1
+          status=$?
+          {
+            echo "## npm audit (exit code $status, not a merge gate)"
+            echo '```'
+            tail -n 40 audit.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat audit.txt
+          exit 0
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Defaults come from .env.example (placeholders only)
+        run: cp .env.example .env
+      - name: Postgres and Redis reach healthy
+        run: docker compose up -d --wait postgres redis
+      - name: The application image builds and the stack runs
+        run: docker compose --profile app up -d --build
+      - name: api answers /health/ready
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/health/ready; then exit 0; fi
+            sleep 2
+          done
+          docker compose --profile app logs --no-color
+          exit 1
+      - name: The seed command works inside the image (key is not printed to the log)
+        run: docker compose --profile app run --rm --no-deps api node dist/cli/seed-tenant.js --name ci | grep -q '^mpk_'
+      - name: All three services run as an unprivileged user
+        run: |
+          for s in api indexer worker; do
+            test "$(docker compose --profile app exec -T "$s" id -u)" != "0"
+          done
+      - if: always()
+        run: docker compose --profile app down -v

@@ -18,3 +18,6 @@ TypeScript (strict) on Node.js 24 for backend, SDK and dashboard. Rust only for 
 + Official SDK is first-class.
 − `bigint` handling discipline needed for `i128` and `u64`.
 − Node runtime performance is adequate for the MVP; indexer throughput is unmeasured (H-02).
+
+## Amendment 2026-12-24 (QA-07)
+- Indexer throughput is now measured: [indexer-volume](../../research/indexer-volume.md). On one laptop the matcher books 46 to 101 payments per second, far above the 4.2 events a second of the mainnet USDC SAC (VF-31). The decision stands; the report names what limits it (payments are booked one at a time, 7 queries each) and the page limit that keeps a page inside the sink's 60-second transaction.
