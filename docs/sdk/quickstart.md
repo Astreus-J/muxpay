@@ -2,7 +2,7 @@
 
 Status: **Implemented** for part 1 (K-06). Part 2 needs a vault on Stellar testnet and follows the [deployment runbook](../operations/deployment.md).
 
-From a fresh checkout to a customer, its balances, its payments and a verified webhook, with `@muxpay/sdk`. Part 1 needs no blockchain account and takes about fifteen minutes, most of it `npm ci`. Every command runs from the repository root.
+From a fresh checkout to a customer, its balances, its payments and a verified webhook, with `@muxpay/sdk`. The [SDK documentation](README.md) has the full reference. Part 1 needs no blockchain account and takes about fifteen minutes, most of it `npm ci`. Every command runs from the repository root.
 
 Nothing here uses a real key: the values below are the placeholders of `.env.example`, and the API key is made on your machine in step 3. Never commit a `.env` file.
 

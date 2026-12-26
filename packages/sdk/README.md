@@ -1,6 +1,6 @@
 # @muxpay/sdk
 
-Status: **Implemented** for the MVP (K-01 package scaffold and typed errors, K-02 client core, K-03 typed resources, K-04 payments and balances, K-05 contract tests, K-06 quickstart and webhook verification, K-07 sender helper). Start with the [quickstart](../../docs/sdk/quickstart.md).
+Status: **Implemented** for the MVP (K-01 package scaffold and typed errors, K-02 client core, K-03 typed resources, K-04 payments and balances, K-05 contract tests, K-06 quickstart and webhook verification, K-07 sender helper). Start with the [quickstart](../../docs/sdk/quickstart.md); the full documentation (configuration, every method, errors, webhooks, recipes, examples, troubleshooting) is in [`docs/sdk`](../../docs/sdk/README.md).
 
 TypeScript client SDK with typed errors, retries, idempotency keys and webhook verification. See [SDK architecture](../../docs/architecture/sdk-architecture.md).
 
