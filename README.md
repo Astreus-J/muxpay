@@ -49,13 +49,13 @@ The fastest way to judge the project is the recorded run of the demo scenario: t
 
 ### The dashboard
 
-The look of the dashboard after the redesign. These screens are drawn from **sample data** served by a throwaway local server, not from a testnet run; the [captures of the real run](docs/demo/evidence/README.md) predate the new look. More screens, and how they were taken, are in [`docs/demo/dashboard-sample/`](docs/demo/dashboard-sample/README.md).
+The dashboard in its current look, reading a run of the scenario on testnet (2026-12-26, seven transfers; the [transactions and the command output](docs/demo/dashboard-live/README.md) are next to the images). The captures of the earlier run, in the [evidence package](docs/demo/evidence/README.md), predate the redesign.
 
-![The overview: four figures and the live list of payments](docs/demo/dashboard-sample/02-overview.png)
+![The overview: four figures and the live list of payments](docs/demo/dashboard-live/02-overview.png)
 
-![One payment: the chain evidence and the ledger postings that balance to zero](docs/demo/dashboard-sample/04-payment-detail.png)
+![A payment nobody could attribute: its chain evidence and the ledger postings that balance to zero](docs/demo/dashboard-live/05-payment-detail-unattributed.png)
 
-![Settings with a key that can write: webhook endpoints and API keys](docs/demo/dashboard-sample/07-settings.png)
+![Settings with a key that can write: webhook endpoints and API keys](docs/demo/dashboard-live/08-settings.png)
 
 ## Known limits
 
