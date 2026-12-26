@@ -70,7 +70,7 @@ Headless Chromium against the Vite dev server (proxying the API), with a read ke
 | `07-settings-read-only-key-gated.png` | Settings with a read-only key: management is off |
 | `08-settings-admin-lists.png`, `09-settings-after-saved-no-secret.png` | Settings with an admin key: the webhook endpoint and the API keys; a new key is shown once and gone after "I have saved it" (checked in the page text, not in a screenshot, so no key is in an image) |
 
-The screenshots show the dashboard as it looked on 2026-12-25 during the run. The dashboard was redrawn afterwards ([the ledger look](../../../CHANGELOG.md)): the data, the routes and the behaviour are the same, the colours and layout are not, so a screenshot will not match what a new checkout shows.
+The screenshots show the dashboard as it looked on 2026-12-25 during the run. The dashboard was redrawn afterwards ([the ledger look](../../../CHANGELOG.md)): the data, the routes and the behaviour are the same, the colours and layout are not, so a screenshot will not match what a new checkout shows. Screens in the current look are in [`../dashboard-sample/`](../dashboard-sample/README.md); those use invented sample data, not this run.
 
 Looking at the dashboard this way found a real bug that no test had caught: the SDK called the browser's `fetch` as a method of its own client, which a browser refuses (`Illegal invocation`), so the dashboard said "Could not reach the API" in a real browser. It is fixed in [PR 206](https://github.com/Astreus-J/muxpay/pull/206) and the shell no longer calls a write session read-only.
 
