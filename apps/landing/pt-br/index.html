@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f4efe4" />
+    <title>MuxPay: todo pagamento ligado ao cliente que pagou</title>
+    <meta
+      name="description"
+      content="O MuxPay identifica, indexa e concilia pagamentos na Stellar com endereços de contrato multiplexados (CAP-84): um vault, um endereço W por cliente, um livro-razão, webhooks assinados e um SDK em TypeScript. Um MVP em testnet para o Stellar Hacks: Full Orbit."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:title" content="MuxPay: todo pagamento ligado ao cliente que pagou" />
+    <meta
+      property="og:description"
+      content="Identificação, indexação e conciliação de pagamentos na Stellar, com base nos endereços de contrato multiplexados do CAP-84. MVP em testnet, sem auditoria."
+    />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Pular para o conteúdo</a>
+
+    <header class="masthead">
+      <div class="wrap masthead-row">
+        <a class="brand" href="#top" aria-label="MuxPay, voltar ao topo">
+          <svg class="glyph" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+            <rect width="32" height="32" fill="#181510" />
+            <path d="M8 7l8 9M24 7l-8 9" stroke="#fbf8f0" stroke-width="2.4" fill="none" />
+            <path d="M16 6v20" stroke="#fbf8f0" stroke-width="2.4" />
+            <path d="M16 6v10" stroke="#b8391a" stroke-width="2.4" />
+          </svg>
+          <span class="brand-name">MuxPay</span>
+        </a>
+        <nav aria-label="Seções">
+          <ul class="nav">
+            <li><a href="#reading">Uma transferência</a></li>
+            <li><a href="#how">Como funciona</a></li>
+            <li><a href="#code">O SDK</a></li>
+            <li><a href="#proof">A execução</a></li>
+            <li><a href="#limits">Limites</a></li>
+            <li class="nav-lang">
+              <a lang="en" hreflang="en" href="../index.html" aria-label="Read this page in English" title="Read this page in English">EN</a>
+              <span aria-current="true" aria-label="Português do Brasil">PT</span>
+            </li>
+            <li>
+              <a class="nav-source" href="https://github.com/Astreus-J/muxpay">Código</a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="top">
+        <div class="wrap hero-grid">
+          <div>
+            <p class="folio">Identificação de pagamentos na Stellar</p>
+            <h1>Todo pagamento, ligado ao cliente que pagou.</h1>
+            <p class="lede">
+              Quem recebe stablecoin na Stellar guarda o dinheiro em um lugar só e, mesmo assim, precisa saber quem pagou. O MuxPay dá a cada cliente um
+              endereço
+              <code>W…</code> próprio em um único vault, lê os pagamentos direto da rede, lança tudo em um livro-razão e avisa os seus sistemas com um webhook
+              assinado.
+            </p>
+            <p class="actions">
+              <a class="btn btn-ink" href="#proof">Ver a execução na testnet</a>
+              <a class="btn btn-line" href="https://github.com/Astreus-J/muxpay">Ler o código</a>
+            </p>
+            <p class="status">
+              <span class="dot" aria-hidden="true"></span>
+              v0.1.0, candidata a release. Só testnet. Sem auditoria. Um MVP de hackathon para o Stellar Hacks: Full Orbit.
+            </p>
+          </div>
+
+          <figure class="mark">
+            <svg viewBox="0 0 440 300" role="img" aria-labelledby="mark-title mark-desc">
+              <title id="mark-title">Três endereços de clientes terminando em um só vault</title>
+              <desc id="mark-desc">
+                Três linhas com endereços W, uma por cliente, se juntam em uma única linha vermelha, identificada com o endereço de contrato do vault.
+              </desc>
+              <g fill="none" stroke="#181510" stroke-width="2">
+                <path d="M10 48H170L250 150" />
+                <path d="M10 150H250" />
+                <path d="M10 252H170L250 150" />
+              </g>
+              <path d="M250 150H430" fill="none" stroke="#b8391a" stroke-width="5" />
+              <g font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="15" fill="#181510">
+                <text x="10" y="36">W…EHPK alice</text>
+                <text x="10" y="138">W…JW4K bob</text>
+                <text x="10" y="240">W…NGNK carol</text>
+                <text x="268" y="136">C…L7DG vault</text>
+              </g>
+            </svg>
+            <figcaption>Três clientes, três endereços, um vault. O id dentro de cada <code>W…</code> é o que separa um do outro.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="gap">
+        <div class="wrap two">
+          <div>
+            <p class="folio">A lacuna</p>
+            <h2 id="gap">O dinheiro cai em um endereço só. A atribuição não vem junto.</h2>
+          </div>
+          <div class="prose">
+            <p>
+              Um time que recebe pagamentos na Stellar costuma guardar os fundos em um único endereço. Mesmo assim, precisa saber qual cliente pagou, quanto, se
+              o pagamento é definitivo, se já foi processado e ainda avisar os próprios sistemas, mesmo que o serviço tenha ficado fora do ar por horas.
+            </p>
+            <p>
+              O memo identifica transações clássicas, mas uma transação que chama um contrato não carrega memo, e cada time acaba refazendo o mesmo indexador, o
+              mesmo livro-razão e a mesma infraestrutura de webhooks. O Protocol 30 trouxe os endereços de contrato multiplexados (<a
+                href="https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md"
+                >CAP-84</a
+              >): um endereço de contrato mais um id de 64 bits. Isso é uma primitiva de endereçamento. Não entrega contas de clientes, saldos nem notificações.
+              Essa parte é o que o MuxPay constrói.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="reading" aria-labelledby="reading-h">
+        <div class="wrap">
+          <p class="folio">Uma transferência, lida duas vezes</p>
+          <h2 id="reading-h">O que a rede diz e o que a contabilidade registra a partir disso.</h2>
+          <p class="section-lede">
+            Na execução em testnet mais abaixo, a Alice pagou 25 MUXUSD para o endereço dela. À esquerda está o que existe na rede; à direita, o que o MuxPay
+            registrou a partir disso.
+          </p>
+
+          <div class="reading">
+            <div class="reading-col">
+              <h3>Na rede</h3>
+              <dl>
+                <div>
+                  <dt>Ativo</dt>
+                  <dd>MUXUSD, por meio do Stellar Asset Contract</dd>
+                </div>
+                <div>
+                  <dt>Enviado para</dt>
+                  <dd class="mono wrapany">WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK</dd>
+                </div>
+                <div>
+                  <dt>Campo do evento</dt>
+                  <dd class="mono">to_muxed_id = 1</dd>
+                </div>
+                <div>
+                  <dt>Valor</dt>
+                  <dd class="mono figures">250000000 <span class="faint">unidades base, 7 casas decimais</span></dd>
+                </div>
+                <div>
+                  <dt>Ledger</dt>
+                  <dd class="mono figures">6453628</dd>
+                </div>
+                <div>
+                  <dt>Transação</dt>
+                  <dd>
+                    <a class="mono" href="https://stellar.expert/explorer/testnet/tx/1d338655601d5f52ac12bce7ad6d3fbbb0ca002ce112eac05502d252726f4f44"
+                      >1d3386…4f44</a
+                    >
+                    no explorer
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div class="reading-arrow" aria-hidden="true">
+              <span>o indexador lê</span>
+            </div>
+
+            <div class="reading-col reading-books">
+              <h3>Na contabilidade</h3>
+              <dl>
+                <div>
+                  <dt>Cliente</dt>
+                  <dd>Alice <span class="faint ext">id externo alice</span></dd>
+                </div>
+                <div>
+                  <dt>Pagamento</dt>
+                  <dd>
+                    <span class="state"><i aria-hidden="true"></i>Confirmado</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Valor</dt>
+                  <dd class="mono figures">25 MUXUSD</dd>
+                </div>
+                <div>
+                  <dt>Lançamentos</dt>
+                  <dd>
+                    <span class="posting"><span>Fundos no vault</span><b class="mono figures">+25</b></span>
+                    <span class="posting credit"><span>para o Cliente</span><b class="mono figures">−25</b></span>
+                    <span class="faint">A soma dá zero, e o lançamento nunca é editado: só estornado.</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Saldo</dt>
+                  <dd>A Alice tem <b class="figures">25 MUXUSD</b></dd>
+                </div>
+                <div>
+                  <dt>Aviso para você</dt>
+                  <dd>Um webhook <code>payment.confirmed</code> assinado, reenviado até você responder.</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="how" aria-labelledby="how-h">
+        <div class="wrap">
+          <p class="folio">Como funciona</p>
+          <h2 id="how-h">Do vault ao webhook em cinco passos.</h2>
+          <ol class="steps">
+            <li>
+              <span class="n figures">1</span>
+              <div>
+                <h3>Registre um vault e crie os clientes</h3>
+                <p>O vault é um contrato Soroban pequeno, que pertence ao tenant. O MuxPay não guarda nenhuma chave capaz de movimentar os fundos dele.</p>
+              </div>
+            </li>
+            <li>
+              <span class="n figures">2</span>
+              <div>
+                <h3>Receba um <code>W…</code> para cada cliente</h3>
+                <p>A API deriva o endereço a partir do vault e de um id de 64 bits, um destino para cada cliente.</p>
+              </div>
+            </li>
+            <li>
+              <span class="n figures">3</span>
+              <div>
+                <h3>O pagador envia para esse endereço</h3>
+                <p>
+                  Uma transferência comum de Stellar Asset Contract. Nos nossos testes, o <code>@stellar/stellar-sdk</code> 17.3.0 ou superior e a
+                  <code>stellar-cli</code> 30.1.0 conseguiram pagar um <code>W…</code>; as versões mais antigas, não.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span class="n figures">4</span>
+              <div>
+                <h3>O MuxPay lê, associa e lança</h3>
+                <p>
+                  O indexador pega o evento no Stellar RPC, encontra o cliente, grava um diário só de inclusão e registra o evento de webhook na mesma transação
+                  do banco. Depois, um worker entrega o webhook, já assinado.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span class="n figures">5</span>
+              <div>
+                <h3>Você consulta, ou deixa que ele avise</h3>
+                <p>Uma API REST com descrição OpenAPI, um SDK em TypeScript e um dashboard que lê os mesmos dados.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="built" aria-labelledby="built-h">
+        <div class="wrap two">
+          <div>
+            <p class="folio">O que está pronto</p>
+            <h2 id="built-h">Um código só, um vault só, sem serviços extras.</h2>
+            <p class="small">
+              Um monólito modular em TypeScript, executado como API, indexador e worker de webhooks. O PostgreSQL é a fonte da verdade e o Redis agenda a fila.
+            </p>
+          </div>
+          <ul class="ruled">
+            <li>
+              <b>Contrato do vault</b>
+              <span>Soroban, soroban-sdk 30. Papéis, saque, sweep e rotação de papéis. Publicado na testnet, com o hash do Wasm conferido.</span>
+            </li>
+            <li>
+              <b>Indexador</b>
+              <span>Retoma de onde parou e aguenta reprocessamento. Uma queda, um reinício ou um recuo do cursor não duplica pagamento.</span>
+            </li>
+            <li>
+              <b>Livro-razão</b>
+              <span>Só de inclusão, com lançamentos balanceados. Transferências sem atribuição são guardadas e reportadas, não descartadas.</span>
+            </li>
+            <li>
+              <b>API</b>
+              <span
+                >34 operações documentadas. Chaves de API com escopo, chaves de idempotência, limite de requisições, log de auditoria e row-level
+                security.</span
+              >
+            </li>
+            <li>
+              <b>Webhooks</b>
+              <span>Assinados com HMAC e reenviados em um cronograma, com log de entregas, reentrega e rotação de secret.</span>
+            </li>
+            <li>
+              <b>SDK</b>
+              <span>TypeScript, sem dependências em runtime, com erros tipados, retries e verificação de webhook.</span>
+            </li>
+            <li>
+              <b>Dashboard</b>
+              <span>Pagamentos, clientes, saldos e a evidência de cada pagamento. Só leitura, a menos que você dê a ele uma chave de admin.</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="band" id="code" aria-labelledby="code-h">
+        <div class="wrap two">
+          <div>
+            <p class="folio">O SDK</p>
+            <h2 id="code-h">Consulte um cliente, valide um webhook.</h2>
+            <p class="small">
+              Os dois trechos foram adaptados do
+              <a href="https://github.com/Astreus-J/muxpay/blob/develop/docs/sdk/quickstart.md">quickstart</a> (em inglês), que roda contra uma API local em uns
+              quinze minutos. O pacote ainda não está no npm: por enquanto você usa direto do repositório.
+            </p>
+          </div>
+          <div class="code-stack">
+            <pre><code><span class="c">// veja o que um cliente já pagou</span>
+import { MuxPay } from "@muxpay/sdk";
+
+const muxpay = new MuxPay({ baseUrl, apiKey });
+
+const customer = await muxpay.customers.create({
+  externalId: "alice",
+  name: "Alice",
+});
+const { balances } = await muxpay.customers.balances(customer.id);
+
+const list = muxpay.payments.list({ customerId: customer.id });
+for await (const p of list) {
+  console.log(p.status, p.amount, p.txHash);
+}</code></pre>
+            <pre><code><span class="c">// só aceite o webhook se estiver assinado e recente</span>
+import { verifyWebhook } from "@muxpay/sdk/webhooks";
+
+const sig = headers["muxpay-signature"];
+const event = verifyWebhook(body, sig, secret);
+if (event.type === "payment.confirmed") {
+  credit(event.data.customerId, event.data.amount);
+}</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="proof" aria-labelledby="proof-h">
+        <div class="wrap">
+          <p class="folio">A execução</p>
+          <h2 id="proof-h">O cenário rodou na testnet da Stellar, com o banco vazio.</h2>
+          <p class="section-lede">
+            Em 26/12/2026 rodamos tudo de ponta a ponta: sete transferências de três pagadores de demonstração para um único vault. Dá para conferir cada
+            transação em um explorer; os hashes e a saída dos comandos estão no repositório.
+          </p>
+
+          <ul class="facts">
+            <li>
+              <b class="figures">3</b>
+              <span>clientes pagaram 25, 40 e 7,5 MUXUSD, e cada pagamento foi atribuído a quem pagou</span>
+            </li>
+            <li>
+              <b class="figures">2</b>
+              <span>transferências que ninguém conseguiu atribuir, guardadas e reportadas em vez de perdidas</span>
+            </li>
+            <li>
+              <b class="figures">0</b>
+              <span>duplicatas quando o indexador foi parado e reiniciado no meio de um pagamento</span>
+            </li>
+            <li>
+              <b class="figures">=</b>
+              <span>as mesmas linhas e o mesmo conteúdo depois de recuar o cursor dez ledgers e ler tudo de novo</span>
+            </li>
+            <li>
+              <b class="figures">404</b>
+              <span>o que um segundo tenant recebe ao pedir os clientes, os pagamentos e os saldos do primeiro</span>
+            </li>
+          </ul>
+
+          <figure class="shot">
+            <a href="../assets/overview.png">
+              <img
+                src="../assets/overview.png"
+                width="1440"
+                height="1163"
+                loading="lazy"
+                alt="A visão geral do dashboard depois da execução: sete pagamentos, dois sem atribuição, o indexador sem nenhum ledger de atraso e a lista de pagamentos com status, valor, cliente e transação."
+              />
+            </a>
+            <figcaption>O dashboard lendo a execução: sete pagamentos, dois deles sem atribuição. Clique na imagem para vê-la em tamanho original.</figcaption>
+          </figure>
+
+          <p class="after">
+            Mais detalhes na
+            <a href="https://github.com/Astreus-J/muxpay/blob/develop/docs/demo/dashboard-live/README.md">execução de 26/12/2026</a>
+            e no
+            <a href="https://github.com/Astreus-J/muxpay/blob/develop/docs/demo/evidence/README.md">pacote de evidências de 25/12/2026</a> (os dois em inglês),
+            que inclui um webhook com corpo adulterado que foi recusado e o tempo entre o ledger e o feed.
+          </p>
+        </div>
+      </section>
+
+      <section class="band" id="limits" aria-labelledby="limits-h">
+        <div class="wrap two">
+          <div>
+            <p class="folio">Limites, sem rodeio</p>
+            <h2 id="limits-h">O que isto ainda não é.</h2>
+            <p class="small">Preferimos que você leia isso aqui a descobrir depois. A lista completa está no README.</p>
+          </div>
+          <ul class="ruled plain">
+            <li>
+              <b>Testnet.</b>
+              <span>Sem deploy na mainnet, sem auditoria externa, sem hospedagem de produção.</span>
+            </li>
+            <li>
+              <b>Primeiro, pagadores programáticos.</b>
+              <span>
+                Os pagamentos foram feitos com a CLI <code>stellar</code> e o SDK de JavaScript. Lemos o código-fonte do Freighter, mas não o executamos, e não
+                testamos nenhuma outra carteira. Por isso, não afirmamos ter suporte a carteiras.
+              </span>
+            </li>
+            <li>
+              <b>Um ativo na demo.</b>
+              <span>Ainda não existe um ponto de entrada de depósito para tokens que não sejam Stellar Asset Contracts.</span>
+            </li>
+            <li>
+              <b>Histórico.</b>
+              <span>O indexador lê o que o RPC ainda guarda. O backfill além disso não foi construído.</span>
+            </li>
+            <li>
+              <b>SDK.</b>
+              <span>Não está publicado no npm. Ainda não tem métodos para estorno, atribuição, ajustes ou conciliações.</span>
+            </li>
+            <li>
+              <b>Não somos os primeiros.</b>
+              <span>
+                Não afirmamos ser o primeiro projeto a usar endereços de depósito CAP-84. A comparação com os demais está na
+                <a href="https://github.com/Astreus-J/muxpay/blob/develop/docs/product/competitive-positioning.md">nota de posicionamento</a> (em inglês).
+              </span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="close" aria-labelledby="close-h">
+        <div class="wrap close-row">
+          <div>
+            <h2 id="close-h">Leia, rode, tente quebrar.</h2>
+            <p class="small">O código é Apache-2.0. O quickstart pede Node 24 e Docker, e nenhuma conta na blockchain na primeira parte.</p>
+          </div>
+          <p class="actions">
+            <a class="btn btn-ink" href="https://github.com/Astreus-J/muxpay">Código no GitHub</a>
+            <a class="btn btn-line" href="https://github.com/Astreus-J/muxpay/blob/develop/docs/sdk/quickstart.md">Quickstart do SDK</a>
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-row">
+        <p>MuxPay. Um MVP de hackathon para o Stellar Hacks: Full Orbit. Não é um produto oficial da Stellar.</p>
+        <p>
+          <a href="https://github.com/Astreus-J/muxpay/blob/develop/LICENSE">Apache-2.0</a> ·
+          <a href="https://github.com/Astreus-J/muxpay/blob/develop/SECURITY.md">Segurança</a> ·
+          <a href="https://github.com/Astreus-J/muxpay/blob/develop/CHANGELOG.md">Changelog</a>
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
