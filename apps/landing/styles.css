@@ -249,6 +249,25 @@ p {
   text-underline-offset: 0.5em;
 }
 
+.nav .nav-lang {
+  display: flex;
+  gap: 0.15rem;
+  align-items: center;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+}
+
+.nav .nav-lang > * {
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--rule);
+}
+
+.nav .nav-lang [aria-current] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--sheet);
+}
+
 .nav .nav-source {
   padding: 0.3rem 0.8rem;
   border: 1px solid var(--ink);
@@ -697,7 +716,7 @@ pre .c {
 }
 
 @media (max-width: 48rem) {
-  .nav li:not(:last-child) {
+  .nav li:not(:last-child):not(.nav-lang) {
     display: none;
   }
 
