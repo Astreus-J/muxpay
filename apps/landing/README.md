@@ -8,11 +8,16 @@ python3 -m http.server 8080 --directory apps/landing   # then open http://127.0.
 
 Opening `index.html` from the file system works too. Every link inside the folder is relative, so the folder can be served from the root of a host or from a sub-path (GitHub Pages, for example) without a change.
 
+## Two languages
+
+The page exists in English (`index.html`, the source of truth) and in Brazilian Portuguese (`pt-br/index.html`). The reader switches with the `EN` / `PT` control in the header, which is a plain link to the other page, so it needs no script and works from the file system too. The Portuguese is written for a Brazilian developer, not translated word for word: code, identifiers, routes, error codes and numbers stay as they are, and terms Brazilian developers use in English (webhook, vault, SDK, endpoint) stay in English.
+
 ## What is in it
 
 | File | What |
 |---|---|
-| `index.html` | the page |
+| `index.html` | the page, in English |
+| `pt-br/index.html` | the same page in Brazilian Portuguese, sharing the stylesheet, the favicon and the image |
 | `styles.css` | the look of the dashboard (paper, ink, ruled lines, serif headings), written as plain CSS |
 | `favicon.svg` | the mark |
 | `assets/overview.png` | a capture of the dashboard from the testnet run of 2026-12-26, copied from [`docs/demo/dashboard-live/`](../../docs/demo/dashboard-live/README.md) |
@@ -25,5 +30,8 @@ The page says what the repository can back up, and its README and [competitive p
 - No "first" and no "only". Payers are programmatic ones (the `stellar` CLI and `@stellar/stellar-sdk` 17.3.0 or later); no wallet support is claimed.
 - The alice figures in "One transfer, read twice" are from the run of 2026-12-26: payment `01a2b28b-41f4-752c-975f-6fca2ec2482c`, transaction `1d338655…4f44`, ledger 6453628. If the run changes, change them together.
 - The SDK snippets are adapted from the [quickstart](../../docs/sdk/quickstart.md), which a test runs against the built package; if the SDK's calls change, so do they.
+
+- Both languages change together: same sections, same `id`s, same links, same figures. A change to one page is a change to the other, in the same pull request.
+- The two links to the quickstart, the demo runs and the positioning note point at documents that are in English; the Portuguese page says so in the sentence that links them.
 
 Nothing here is published. Putting it on a host is a separate decision.
