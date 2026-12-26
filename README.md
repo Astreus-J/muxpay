@@ -128,6 +128,7 @@ Start reading at [docs/README.md](docs/README.md). The hackathon scenario is in 
 ```
 apps/api            NestJS app: HTTP API, indexer, webhook worker
 apps/dashboard      Dashboard (Vite + React: overview, payments, customers, settings)
+apps/landing        Landing page (plain HTML and CSS, no build)
 packages/stellar    Stellar integration: RPC client, W address codec, SAC event parser, vault verification
 packages/shared     Zod schemas, error codes, webhook events and signatures
 packages/sdk        TypeScript SDK, webhook verification and the sender helper
