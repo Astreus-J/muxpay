@@ -4,6 +4,10 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-27
+
+A patch release for the logo. **No code changed** (`git diff v0.1.3..release/0.1.4` under `apps/api/src`, `contracts` and `packages` shows only the version numbers). The logo reaches the landing page, the documentation site and the dashboard build; the SDK package is not touched, so there is nothing new to publish to npm unless you want its version to follow the repository's. Testnet only, as before.
+
 ### Changed
 
 - The project's logo: a lattice of glass cubes joined by bars, in light on a transparent ground. It replaces the old three-stroke mark in the landing page (both languages), the documentation site, the dashboard (the sign-in screen and the header) and the README. `docs/brand/muxpay-logo.png` is the full-size file (1024 px, pixel-identical to the picture supplied); `apps/landing/assets/logo-128.png` and `logo-256.png` are the sizes the pages use; the favicon (`favicon.ico` with 16, 32 and 48 px, `favicon.png`) and `apple-touch-icon.png` are cut from it for the landing and the dashboard, and `favicon.svg` is gone. The deploy script also checks `/assets/logo-128.png` and `/favicon.ico`. It is a raster picture: there is no vector version yet.
