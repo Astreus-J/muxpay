@@ -89,7 +89,7 @@ if [[ "$DRY" == 1 ]]; then
     log "  ${vc[*]} link --yes --project $PROJECT"
   fi
   log "  ${vc[*]} deploy --yes$([[ $PROD == 1 ]] && echo ' --prod')"
-  log "and then request /, /pt-br/, /docs/, /docs/quickstart/, /pt-br/docs/, /styles.css, /docs.css, /assets/overview.png and the security headers from the new URL."
+  log "and then request /, /pt-br/, /docs/, /docs/quickstart/, /pt-br/docs/, /styles.css, /docs.css, /assets/overview.png, /assets/logo-128.png, /favicon.ico and the security headers from the new URL."
   exit 0
 fi
 
@@ -155,6 +155,8 @@ check "/pt-br/docs/" 'Documentação do SDK do MuxPay'
 check "/styles.css" ""
 check "/docs.css" ""
 check "/assets/overview.png" ""
+check "/assets/logo-128.png" ""
+check "/favicon.ico" ""
 if [[ "$protected" == 0 ]]; then
   headers="$(curl -sS -I --max-time 20 "$url/")"
   for header in content-security-policy x-content-type-options x-frame-options referrer-policy; do

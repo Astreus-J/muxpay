@@ -212,7 +212,9 @@ function layout(page, pages, rendered, version) {
     <meta property="og:title" content="${escapeHtml(title)} · ${escapeHtml(ui.titleSuffix)}" />
     <meta property="og:description" content="${description}" />
     <link rel="alternate" hreflang="${otherLanguage.htmlLang}" href="${twin}" />
-    <link rel="icon" href="${root}favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="${root}favicon.ico" sizes="48x48 32x32 16x16" />
+    <link rel="icon" href="${root}favicon.png" type="image/png" sizes="64x64" />
+    <link rel="apple-touch-icon" href="${root}apple-touch-icon.png" />
     <link rel="stylesheet" href="${root}styles.css" />
     <link rel="stylesheet" href="${root}docs.css" />
   </head>
@@ -222,12 +224,7 @@ function layout(page, pages, rendered, version) {
     <header class="masthead">
       <div class="wrap masthead-row">
         <a class="brand" href="${root}${language.landing}" aria-label="${escapeHtml(ui.brandLabel)}">
-          <svg class="glyph" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-            <rect x="0.5" y="0.5" width="31" height="31" fill="#141b22" stroke="#2c343c" />
-            <path d="M8 7l8 9M24 7l-8 9" stroke="#f0f0f0" stroke-width="2.4" fill="none" />
-            <path d="M16 6v20" stroke="#f0f0f0" stroke-width="2.4" />
-            <path d="M16 6v10" stroke="#68b4d4" stroke-width="2.4" />
-          </svg>
+          <img class="glyph" src="${root}assets/logo-128.png" width="40" height="40" alt="" />
           <span class="brand-name">MuxPay</span>
           <span class="brand-sub">${escapeHtml(ui.brandSub)}</span>
         </a>
