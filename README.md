@@ -2,7 +2,7 @@
 
 **Developer-first payment identification, indexing, and reconciliation infrastructure for Stellar.**
 
-> **Status: v0.1.0 release candidate, a hackathon MVP for Stellar Hacks: Full Orbit (checked against `develop` on 2026-12-25).** The vault contract, the API, the indexer, the subledger, signed webhooks, the TypeScript SDK, the dashboard and the three-customer demo scenario are built and have run on Stellar **testnet**. Nothing here is audited or meant for mainnet, and no version is tagged or published yet. Each row of the [status table](#key-capabilities-and-development-status) says what it was checked against, and the [limits](#known-limits) are listed at the end of it.
+> **Status: v0.1.0, a hackathon MVP for Stellar Hacks: Full Orbit (checked against `release/0.1.0` on 2026-12-27).** The vault contract, the API, the indexer, the subledger, signed webhooks, the TypeScript SDK, the dashboard and the three-customer demo scenario are built and have run on Stellar **testnet**. Nothing here is audited or meant for mainnet, the version is tagged `v0.1.0` on GitHub, and nothing is published to npm or any other registry. Each row of the [status table](#key-capabilities-and-development-status) says what it was checked against, and the [limits](#known-limits) are listed at the end of it.
 
 ## Problem
 

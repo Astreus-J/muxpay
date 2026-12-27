@@ -4,7 +4,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-25
+## [0.1.0] - 2026-12-27
 
 First reference release, for the Stellar Hacks: Full Orbit submission. **Testnet only.** What works, checked on `develop` (`npm test`: 1806 passed; `npm run test:integration` against a real Postgres; the vault's 28 tests and 17-mutant check; the demo scenario and the opt-in CAP-84 flow test on Stellar testnet): a Soroban vault that holds funds for many customers behind muxed `W...` addresses, an indexer that reads the Stellar Asset Contract events, identifies the customer by mux id and books an append-only subledger, a tenant-scoped REST API (`/v1`) with an SDK, and signed webhooks. What does not work yet is listed under **Limitations** below, so this release is not read as more than it is.
 
