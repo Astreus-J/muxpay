@@ -52,27 +52,27 @@ export function CustomersPage(): ReactNode {
       />
 
       {error === null ? null : (
-        <p role="alert" className="mb-4 border-2 border-oxblood bg-sheet p-4 text-sm text-oxblood">
+        <p role="alert" className="mb-4 border-2 border-bad bg-panel p-4 text-sm text-bad">
           {error}
         </p>
       )}
 
       {listing === null ? (
         loading ? (
-          <p className="text-sm text-ink-faint">Loading customers…</p>
+          <p className="text-sm text-fg-faint">Loading customers…</p>
         ) : null
       ) : listing.customers.length === 0 ? (
-        <p className="border border-dashed border-ink/30 p-6 text-sm text-ink-soft">No customers yet.</p>
+        <p className="border border-dashed border-fg/30 p-6 text-sm text-fg-soft">No customers yet.</p>
       ) : (
         <>
-          <ul aria-label="Customers" className="sheet divide-y divide-rule">
+          <ul aria-label="Customers" className="sheet divide-y divide-line">
             {listing.customers.map((customer) => (
               <li key={customer.id} className="flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 py-3.5 text-sm">
-                <Link to={`/customers/${customer.id}`} className="link font-serif text-lg !text-ink">
+                <Link to={`/customers/${customer.id}`} className="link font-serif text-lg !text-fg">
                   {customer.name ?? customer.externalId ?? `Customer ${shortId(customer.id)}`}
                 </Link>
-                {customer.externalId === null ? null : <span className="font-mono text-xs text-ink-faint">{customer.externalId}</span>}
-                <span className="figures ml-auto text-xs text-ink-faint">
+                {customer.externalId === null ? null : <span className="font-mono text-xs text-fg-faint">{customer.externalId}</span>}
+                <span className="figures ml-auto text-xs text-fg-faint">
                   Since <time dateTime={customer.createdAt}>{new Date(customer.createdAt).toLocaleDateString()}</time>
                 </span>
               </li>

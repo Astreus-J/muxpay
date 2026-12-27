@@ -15,10 +15,10 @@ function count(value: number | undefined): string {
 }
 
 const LAG_TONE: Record<IndexerHealth["health"], string> = {
-  ok: "text-verdigris",
-  degraded: "text-ochre",
-  down: "text-oxblood",
-  unknown: "text-ink-faint",
+  ok: "text-ok",
+  degraded: "text-warn",
+  down: "text-bad",
+  unknown: "text-fg-faint",
 };
 
 function lagText(indexer: IndexerHealth | undefined): string {
@@ -41,8 +41,8 @@ function Figure({
   return (
     <div className="px-1 py-5 sm:px-6 sm:first:pl-0 sm:last:pr-0">
       <p className="folio">{label}</p>
-      <p className={`figures mt-2 font-serif text-4xl font-semibold leading-none ${tone ?? "text-ink"}`}>{value}</p>
-      <p className="mt-2 text-xs leading-5 text-ink-faint">{detail}</p>
+      <p className={`figures mt-2 font-serif text-4xl font-semibold leading-none ${tone ?? "text-fg"}`}>{value}</p>
+      <p className="mt-2 text-xs leading-5 text-fg-faint">{detail}</p>
     </div>
   );
 }
@@ -64,13 +64,13 @@ export function OverviewPage(): ReactNode {
         description="Payments as the indexer books them, the ones no customer could be matched to, and how far the indexer is behind the network."
       />
 
-      <section aria-label="Summary" className="grid divide-y divide-rule border-y border-ink sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+      <section aria-label="Summary" className="grid divide-y divide-line border-y border-gold/50 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
         <Figure label="Payments" value={count(feed.data?.payments.length)} detail="Every payment this key can see." />
         <Figure
           label="Unattributed"
           value={count(feed.data?.unattributedCount)}
           detail="Reached a vault without a known destination."
-          tone={feed.data !== null && feed.data.unattributedCount > 0 ? "text-ochre" : "text-ink"}
+          tone={feed.data !== null && feed.data.unattributedCount > 0 ? "text-warn" : "text-fg"}
         />
         <Figure
           label="Indexer lag"
@@ -86,13 +86,13 @@ export function OverviewPage(): ReactNode {
           label="Session"
           value={session?.canWrite === true ? "Key can write" : "Read-only"}
           detail="Key held in memory only. Refresh or disconnect to clear it."
-          tone={session?.canWrite === true ? "text-ochre" : "text-ink"}
+          tone={session?.canWrite === true ? "text-warn" : "text-fg"}
         />
       </section>
 
       <section aria-labelledby="latest-payments-title" className="mt-12">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-          <h2 id="latest-payments-title" className="font-serif text-2xl font-semibold text-ink">
+          <h2 id="latest-payments-title" className="font-serif text-2xl font-semibold text-fg">
             Latest payments
           </h2>
           <FeedStatus updatedAt={feed.updatedAt} error={feed.error} />

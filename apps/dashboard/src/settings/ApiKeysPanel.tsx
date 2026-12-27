@@ -17,7 +17,7 @@ const LIFETIMES: readonly { readonly days: number | null; readonly label: string
   { days: null, label: "No end" },
 ];
 
-const STATUS_STYLE: Record<ApiKey["status"], string> = { active: "text-verdigris", revoked: "text-oxblood", expired: "text-ochre" };
+const STATUS_STYLE: Record<ApiKey["status"], string> = { active: "text-ok", revoked: "text-bad", expired: "text-warn" };
 
 /** D-06: list, create and revoke API keys. A new key is shown once, from the answer to the call that made it. */
 export function ApiKeysPanel(): ReactNode {
@@ -73,10 +73,10 @@ export function ApiKeysPanel(): ReactNode {
 
   return (
     <section aria-labelledby="keys-title" className="sheet p-6">
-      <h2 id="keys-title" className="border-b border-ink pb-2 font-serif text-xl font-semibold text-ink">
+      <h2 id="keys-title" className="border-b border-gold/50 pb-2 font-serif text-xl font-semibold text-fg">
         API keys
       </h2>
-      <p className="mt-3 text-xs leading-5 text-ink-faint">
+      <p className="mt-3 text-xs leading-5 text-fg-faint">
         Keys of this tenant. A key is shown once, when it is created; only a hash is kept. Revoking one stops it at once.
       </p>
 
@@ -86,27 +86,27 @@ export function ApiKeysPanel(): ReactNode {
         </div>
       )}
       {error === null ? null : (
-        <p role="alert" className="mt-4 border-2 border-oxblood bg-paper p-3 text-sm text-oxblood">
+        <p role="alert" className="mt-4 border-2 border-bad bg-ground p-3 text-sm text-bad">
           {error}
         </p>
       )}
 
       {keys === null ? (
         error === null ? (
-          <p className="mt-4 text-sm text-ink-faint">Loading keys…</p>
+          <p className="mt-4 text-sm text-fg-faint">Loading keys…</p>
         ) : null
       ) : (
-        <ul aria-label="API keys" className="mt-4 divide-y divide-rule border-y border-ink/30">
+        <ul aria-label="API keys" className="mt-4 divide-y divide-line border-y border-fg/30">
           {keys.map((key) => (
             <li key={key.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5 text-sm">
               <div className="min-w-0 flex-1">
-                <p className="font-mono text-ink">
+                <p className="font-mono text-fg">
                   mpk_{key.prefix}_…{" "}
                   {key.id === currentId ? (
-                    <span className="ml-2 font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-vermilion-deep">this session</span>
+                    <span className="ml-2 font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-gold">this session</span>
                   ) : null}
                 </p>
-                <p className="mt-1 text-xs text-ink-faint">
+                <p className="mt-1 text-xs text-fg-faint">
                   {key.scopes.join(", ")} · created {new Date(key.createdAt).toLocaleDateString()} ·{" "}
                   {key.expiresAt === null ? "no end" : `ends ${new Date(key.expiresAt).toLocaleDateString()}`} ·{" "}
                   {key.lastUsedAt === null ? "never used" : `used ${new Date(key.lastUsedAt).toLocaleString()}`}
@@ -130,17 +130,17 @@ export function ApiKeysPanel(): ReactNode {
 
       <form onSubmit={submit} aria-label="Create an API key" className="mt-6 space-y-3">
         <fieldset>
-          <legend className="folio !text-ink">Scopes</legend>
+          <legend className="folio !text-fg">Scopes</legend>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
             {SCOPES.map(({ scope, help }) => (
-              <label key={scope} className="flex items-center gap-2 text-xs text-ink-soft">
-                <input type="checkbox" checked={scopes.includes(scope)} onChange={() => toggle(scope)} className="size-4 accent-vermilion" />
-                {scope} <span className="text-ink-faint">({help})</span>
+              <label key={scope} className="flex items-center gap-2 text-xs text-fg-soft">
+                <input type="checkbox" checked={scopes.includes(scope)} onChange={() => toggle(scope)} className="size-4 accent-gold" />
+                {scope} <span className="text-fg-faint">({help})</span>
               </label>
             ))}
           </div>
         </fieldset>
-        <label className="folio block !text-ink">
+        <label className="folio block !text-fg">
           Lasts
           <select
             value={days === null ? "none" : String(days)}
@@ -154,7 +154,7 @@ export function ApiKeysPanel(): ReactNode {
             ))}
           </select>
         </label>
-        <button type="submit" disabled={busy || scopes.length === 0} className="btn-ink">
+        <button type="submit" disabled={busy || scopes.length === 0} className="btn-primary">
           Create key
         </button>
       </form>

@@ -26,21 +26,21 @@ export function SecretOnce({ label, value, note, onDone }: SecretOnceProps): Rea
   }
 
   return (
-    <div role="alert" className="border-2 border-vermilion bg-paper p-4 text-sm">
-      <p className="font-serif text-lg font-semibold text-vermilion-deep">{label}: shown once</p>
-      <p className="mt-1 text-ink-soft">Copy it now. The API keeps no copy you can read, and this page cannot show it again.</p>
-      <code aria-label={label} className="mt-3 block break-all border border-ink bg-ink px-3 py-2.5 font-mono text-xs text-sheet select-all">
+    <div role="alert" className="border-2 border-gold bg-ground p-4 text-sm">
+      <p className="font-serif text-lg font-semibold text-gold">{label}: shown once</p>
+      <p className="mt-1 text-fg-soft">Copy it now. The API keeps no copy you can read, and this page cannot show it again.</p>
+      <code aria-label={label} className="mt-3 block break-all border border-fg bg-fg px-3 py-2.5 font-mono text-xs text-panel select-all">
         {value}
       </code>
-      {note === undefined ? null : <p className="mt-2 text-xs text-ink-soft">{note}</p>}
+      {note === undefined ? null : <p className="mt-2 text-xs text-fg-soft">{note}</p>}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => void copy()} className="btn-line btn-small">
           Copy
         </button>
-        <button type="button" onClick={onDone} className="btn-ink btn-small">
+        <button type="button" onClick={onDone} className="btn-primary btn-small">
           I have saved it
         </button>
-        <span role="status" className="text-xs text-ink-soft">
+        <span role="status" className="text-xs text-fg-soft">
           {copied === "yes" ? "Copied." : copied === "unavailable" ? "Could not copy here. Select the text and copy it." : ""}
         </span>
       </div>

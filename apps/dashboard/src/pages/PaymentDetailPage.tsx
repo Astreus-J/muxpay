@@ -28,7 +28,7 @@ const KIND_LABEL = { payment: "Payment", reversal: "Reversal", adjustment: "Adju
 function Section({ id, title, children }: { readonly id: string; readonly title: string; readonly children: ReactNode }): ReactNode {
   return (
     <section aria-labelledby={id} className="mt-12">
-      <h2 id={id} className="mb-4 border-b border-ink pb-2 font-serif text-2xl font-semibold text-ink">
+      <h2 id={id} className="mb-4 border-b border-gold/50 pb-2 font-serif text-2xl font-semibold text-fg">
         {title}
       </h2>
       {children}
@@ -40,7 +40,7 @@ function Field({ label, children }: { readonly label: string; readonly children:
   return (
     <div className="grid gap-x-6 gap-y-1 px-5 py-3.5 sm:grid-cols-[9rem_minmax(0,1fr)]">
       <dt className="folio pt-0.5">{label}</dt>
-      <dd className="figures break-all text-sm text-ink">{children}</dd>
+      <dd className="figures break-all text-sm text-fg">{children}</dd>
     </div>
   );
 }
@@ -90,7 +90,7 @@ export function PaymentDetailPage(): ReactNode {
     return (
       <div>
         {back}
-        <p className="mt-6 text-sm text-ink-faint">Loading the payment…</p>
+        <p className="mt-6 text-sm text-fg-faint">Loading the payment…</p>
       </div>
     );
   }
@@ -98,7 +98,7 @@ export function PaymentDetailPage(): ReactNode {
     return (
       <div>
         {back}
-        <p role="alert" className="mt-6 border-2 border-oxblood bg-sheet p-4 text-sm text-oxblood">
+        <p role="alert" className="mt-6 border-2 border-bad bg-panel p-4 text-sm text-bad">
           {loaded.state === "missing" ? "No payment with this id for this key's tenant." : loaded.message}
         </p>
       </div>
@@ -116,13 +116,13 @@ export function PaymentDetailPage(): ReactNode {
       <PageHeader eyebrow="Payment" title={amountText} description={`Payment ${payment.id}, closed in ledger ${payment.ledger}.`} />
 
       <Section id="evidence" title="Chain evidence">
-        <dl className="sheet divide-y divide-rule">
+        <dl className="sheet divide-y divide-line">
           <Field label="Status">
             <StatusBadge status={payment.status} />
           </Field>
           <Field label="Amount">
             <span className={MONO}>{amountText}</span>
-            {asset === undefined ? null : <span className={`${MONO} ml-2 text-xs text-ink-faint`}>{payment.amount} base units</span>}
+            {asset === undefined ? null : <span className={`${MONO} ml-2 text-xs text-fg-faint`}>{payment.amount} base units</span>}
           </Field>
           <Field label="Transaction">
             <span className={MONO}>{payment.txHash}</span>
@@ -140,7 +140,7 @@ export function PaymentDetailPage(): ReactNode {
           </Field>
           <Field label="Occurred">
             <time dateTime={payment.occurredAt}>{new Date(payment.occurredAt).toLocaleString()}</time>
-            <span className={`${MONO} ml-2 text-xs text-ink-faint`}>{payment.occurredAt}</span>
+            <span className={`${MONO} ml-2 text-xs text-fg-faint`}>{payment.occurredAt}</span>
           </Field>
           <Field label="Paid by">{payment.from === null ? "No sender (a mint)" : <span className={MONO}>{payment.from}</span>}</Field>
           <Field label="Credited to">
@@ -162,46 +162,46 @@ export function PaymentDetailPage(): ReactNode {
       </Section>
 
       <Section id="postings" title="Ledger postings">
-        <p className="mb-4 max-w-2xl text-sm leading-6 text-ink-soft">
+        <p className="mb-4 max-w-2xl text-sm leading-6 text-fg-soft">
           How the books recorded this payment. A positive amount debits the account, a negative one credits it, and every journal adds up to zero.
         </p>
         {postings.journals.length === 0 ? (
-          <p className="text-sm text-ink-soft">No journal for this payment.</p>
+          <p className="text-sm text-fg-soft">No journal for this payment.</p>
         ) : (
           <ol aria-labelledby="postings" className="space-y-4">
             {postings.journals.map((journal) => {
               const total = journal.postings.reduce((sum, posting) => sum + BigInt(posting.amount), 0n);
               return (
                 <li key={journal.id} className="sheet">
-                  <p className="flex flex-wrap items-baseline gap-x-4 border-b border-ink px-5 py-2.5 text-sm">
-                    <span className="font-serif text-base font-semibold text-ink">{KIND_LABEL[journal.kind]}</span>
-                    <time dateTime={journal.createdAt} className="figures text-xs text-ink-faint">
+                  <p className="flex flex-wrap items-baseline gap-x-4 border-b border-gold/50 px-5 py-2.5 text-sm">
+                    <span className="font-serif text-base font-semibold text-fg">{KIND_LABEL[journal.kind]}</span>
+                    <time dateTime={journal.createdAt} className="figures text-xs text-fg-faint">
                       {new Date(journal.createdAt).toLocaleString()}
                     </time>
-                    <span className={`ml-auto text-xs font-semibold uppercase tracking-[0.1em] ${total === 0n ? "text-verdigris" : "text-oxblood"}`}>
+                    <span className={`ml-auto text-xs font-semibold uppercase tracking-[0.1em] ${total === 0n ? "text-ok" : "text-bad"}`}>
                       {total === 0n ? "balances to zero" : `does not balance: ${total.toString()}`}
                     </span>
                   </p>
-                  <ul className="divide-y divide-rule">
+                  <ul className="divide-y divide-line">
                     {journal.postings.map((posting) => {
                       const credit = posting.amount.startsWith("-");
                       return (
                         <li key={posting.id} className={`figures flex flex-wrap items-baseline gap-x-4 py-2.5 pr-5 text-sm ${credit ? "pl-12" : "pl-5"}`}>
-                          <span className="text-ink">
-                            {credit ? <span className="mr-2 text-ink-faint">to</span> : null}
+                          <span className="text-fg">
+                            {credit ? <span className="mr-2 text-fg-faint">to</span> : null}
                             {ACCOUNT_LABEL[posting.account.type]}
                           </span>
                           {posting.account.customerId === null ? null : (
-                            <span className={`${MONO} text-xs text-ink-faint`} title={posting.account.customerId}>
+                            <span className={`${MONO} text-xs text-fg-faint`} title={posting.account.customerId}>
                               customer {shortId(posting.account.customerId)}
                             </span>
                           )}
                           {posting.account.vaultId === null ? null : (
-                            <span className={`${MONO} text-xs text-ink-faint`} title={posting.account.vaultId}>
+                            <span className={`${MONO} text-xs text-fg-faint`} title={posting.account.vaultId}>
                               vault {shortId(posting.account.vaultId)}
                             </span>
                           )}
-                          <span className={`${MONO} ml-auto font-semibold ${credit ? "text-ochre" : "text-ink"}`}>
+                          <span className={`${MONO} ml-auto font-semibold ${credit ? "text-warn" : "text-fg"}`}>
                             {postingAmount(posting.amount, lookups.assets.get(posting.assetId))}
                           </span>
                         </li>

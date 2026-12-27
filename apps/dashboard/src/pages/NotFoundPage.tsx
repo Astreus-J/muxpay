@@ -6,7 +6,7 @@ export function NotFoundPage(): ReactNode {
   return (
     <div>
       <PageHeader eyebrow="404" title="Page not found" description="That route does not exist in the dashboard." />
-      <Link to="/" className="btn-ink">
+      <Link to="/" className="btn-primary">
         <span aria-hidden="true">←</span>
         Back to overview
       </Link>
