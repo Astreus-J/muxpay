@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Deploys the landing page (apps/landing) to Vercel and checks that what went up answers.
+# Deploys the site (apps/landing: the landing page in two languages and the SDK documentation) to Vercel and checks that
+# what went up answers.
 #
 # Usage:
 #   scripts/deploy-landing.sh --dry-run    run every local check and print what would be done; touches nothing
@@ -20,8 +21,8 @@
 #   VERCEL_BIN           path of a Vercel CLI you already installed; then npx is not used
 #
 # What it does, in order: it checks the Node version and the tools, runs scripts/check-landing.mjs and prettier on the
-# page, checks that you are signed in, links the folder to the project, deploys, and then asks the new URL for both pages,
-# the stylesheet, the image and the security headers. It stops at the first thing that is wrong and says what to do.
+# page, checks that you are signed in, links the folder to the project, deploys, and then asks the new URL for the landing in both
+# languages, three documentation pages, the stylesheets, the image and the security headers. It stops at the first thing that is wrong and says what to do.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -70,6 +71,7 @@ log "node $(node -v), Vercel CLI: ${VERCEL_BIN:-vercel@$VERCEL_CLI_VERSION}, pro
 step "The page"
 [[ -f "$LANDING/index.html" && -f "$LANDING/pt-br/index.html" && -f "$LANDING/vercel.json" ]] \
   || die "apps/landing is incomplete (index.html, pt-br/index.html and vercel.json are required)"
+node "$ROOT/scripts/site/build.mjs" --check >&2 || die "the documentation pages are out of date with docs/sdk (run: node scripts/site/build.mjs)"
 node "$ROOT/scripts/check-landing.mjs" >&2 || die "the landing check failed; fix what it lists and run again"
 if [[ -x "$ROOT/node_modules/.bin/prettier" ]]; then
   "$ROOT/node_modules/.bin/prettier" --check "$LANDING" >&2 || die "prettier found formatting problems in apps/landing (run: npx prettier --write apps/landing)"
@@ -87,7 +89,7 @@ if [[ "$DRY" == 1 ]]; then
     log "  ${vc[*]} link --yes --project $PROJECT"
   fi
   log "  ${vc[*]} deploy --yes$([[ $PROD == 1 ]] && echo ' --prod')"
-  log "and then request /, /pt-br/, /styles.css, /assets/overview.png and the security headers from the new URL."
+  log "and then request /, /pt-br/, /docs/, /docs/quickstart/, /pt-br/docs/, /styles.css, /docs.css, /assets/overview.png and the security headers from the new URL."
   exit 0
 fi
 
@@ -147,7 +149,11 @@ check() { # check <path> <text the body must contain, or empty>
 
 check "/" 'every payment, read back to the customer'
 check "/pt-br/" 'Todo pagamento, ligado ao cliente'
+check "/docs/" 'MuxPay SDK'
+check "/docs/quickstart/" 'SDK quickstart'
+check "/pt-br/docs/" 'Documentação do SDK do MuxPay'
 check "/styles.css" ""
+check "/docs.css" ""
 check "/assets/overview.png" ""
 if [[ "$protected" == 0 ]]; then
   headers="$(curl -sS -I --max-time 20 "$url/")"

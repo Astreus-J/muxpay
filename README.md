@@ -2,7 +2,7 @@
 
 **Developer-first payment identification, indexing, and reconciliation infrastructure for Stellar.**
 
-> **Status: v0.1.0, a hackathon MVP for Stellar Hacks: Full Orbit (checked against `release/0.1.0` on 2026-12-27).** The vault contract, the API, the indexer, the subledger, signed webhooks, the TypeScript SDK, the dashboard and the three-customer demo scenario are built and have run on Stellar **testnet**. Nothing here is audited or meant for mainnet, the version is tagged `v0.1.0` on GitHub, and nothing is published to npm or any other registry. Each row of the [status table](#key-capabilities-and-development-status) says what it was checked against, and the [limits](#known-limits) are listed at the end of it.
+> **Status: v0.1.1, a hackathon MVP for Stellar Hacks: Full Orbit (checked against `release/0.1.1` on 2026-12-27).** The vault contract, the API, the indexer, the subledger, signed webhooks, the TypeScript SDK, the dashboard and the three-customer demo scenario are built and have run on Stellar **testnet**. Nothing here is audited or meant for mainnet, the version is tagged `v0.1.0` on GitHub, and nothing is published to npm or any other registry. Each row of the [status table](#key-capabilities-and-development-status) says what it was checked against, and the [limits](#known-limits) are listed at the end of it.
 
 ## Problem
 
@@ -38,7 +38,7 @@ Checked on 2026-12-25 against `develop` (release v0.1.0): unit and integration t
 | REST API `/v1` + OpenAPI | Done | 34 operations (32 under `/v1`, plus the two health checks) in [docs/api/openapi.json](docs/api/openapi.json): customers, assets, vaults, destinations, payments, balances, reconciliations, corrections (reversal, assignment, adjustments), webhook endpoints and deliveries, and API keys (the current one, list, create, revoke). API keys with scopes, idempotency keys, rate limits, an audit log and row-level security |
 | TypeScript SDK | Done for the MVP | `@muxpay/sdk`: client with retries and idempotency, typed errors, resources for customers, vaults, assets, destinations, payments (async-iterator pagination, K-04) and webhook endpoints, `buildSacTransfer` to pay a `W…`, and `verifyWebhook` (`@muxpay/sdk/webhooks`). Contract tests against the real API (K-05) and the [SDK documentation](docs/sdk/README.md) with its [quickstart](docs/sdk/quickstart.md) (K-06) are in; no methods yet for reversal, assignment, adjustments or reconciliations. Not published to npm |
 | Signed webhooks with retries | Done | Events written in the payment's own transaction, HMAC signatures with shared test vectors, BullMQ delivery with a retry schedule and an SSRF guard, delivery log, manual redelivery, secret rotation with a dual-signing window. The demo has a local receiver that verifies signatures |
-| Dashboard | Done for the MVP scope | Vite + React 19 + Tailwind 4, drawn as a ledger (paper, ink, ruled lines, serif headings, tabular figures; one light theme, system fonts only). Sign-in with a pasted key (D-02), overview and live payment feed (D-03), customers with balances and history (D-04), payment detail with the chain evidence, the explorer link and the ledger postings (D-05). Settings (D-06) manage webhook endpoints and API keys, with secrets shown once, when the pasted key has the read, write and admin scopes (otherwise the dashboard only reads); the terminal feed (`node scripts/demo/feed.ts`, DM-05) shows the same payments as they arrive. Seen in a real browser against a live testnet run ([evidence](docs/demo/evidence/README.md)); the look was redrawn after that capture, with the same data and behaviour. No dark theme |
+| Dashboard | Done for the MVP scope | Vite + React 19 + Tailwind 4, drawn as a ledger in the colours of the pitch deck (a deep blue-black ground, gold and cyan accents, ruled lines, serif headings, tabular figures; one dark theme, system fonts only). Sign-in with a pasted key (D-02), overview and live payment feed (D-03), customers with balances and history (D-04), payment detail with the chain evidence, the explorer link and the ledger postings (D-05). Settings (D-06) manage webhook endpoints and API keys, with secrets shown once, when the pasted key has the read, write and admin scopes (otherwise the dashboard only reads); the terminal feed (`node scripts/demo/feed.ts`, DM-05) shows the same payments as they arrive. Seen in a real browser against a live testnet run ([evidence](docs/demo/evidence/README.md)); the look was redrawn after that capture, with the same data and behaviour. No dark theme |
 | Demo scenario on testnet | Done, evidence captured | `node scripts/demo/setup.ts`, `run.ts` and `resilience.ts`: three customers paid 25, 40 and 7.5 MUXUSD, unattributed transfers, indexer restart, replay, a second tenant that cannot see the first. Recordings, screenshots, explorer links, webhook and test output are in [`docs/demo/evidence/`](docs/demo/evidence/README.md) (DM-04). One command, `npm run demo:e2e -- --rounds 2`, runs the whole scenario twice on empty databases ([runbook](docs/operations/deployment.md#the-whole-scenario-in-one-command-qa-04), QA-04) |
 | Opt-in testnet test of the CAP-84 flow | Done | `npm run test:testnet` (needs Postgres and a funded payer); skipped everywhere else. The manual GitHub workflow needs the `testnet` environment to be created by the repository owner |
 | Mainnet use, security audit | Not planned for the hackathon | Our own security review (QA-09, [review](docs/security/review-qa-09.md)) and threat model review (QA-05) are done; no external audit |
@@ -59,13 +59,13 @@ The dashboard in its current look, reading a run of the scenario on testnet (202
 
 ## Known limits
 
-Not built, or built only in part, as of v0.1.0. The [changelog](CHANGELOG.md) has the long list.
+Not built, or built only in part, as of v0.1.1. The [changelog](CHANGELOG.md) has the long list.
 
 - **Testnet only.** No mainnet deployment, no external audit, no production hosting.
 - **Single-asset demo.** The scenario pays one test asset (`MUXUSD`, with a Stellar Asset Contract). Classic deposits that reach a SAC event are captured as experiment E-06; a non-SAC deposit entry point (C-07) is not built.
 - **Indexer history.** It reads what the RPC still retains; backfill beyond that window (I-10) is not built.
 - **SDK.** Not published to npm. No methods yet for reversal, assignment, adjustments or reconciliations.
-- **Dashboard.** Reads, plus Settings with an admin key; no payment requests with expected amounts (P-06 is specified, not built), no corrections from the UI, light theme only.
+- **Dashboard.** Reads, plus Settings with an admin key; no payment requests with expected amounts (P-06 is specified, not built), no corrections from the UI, dark theme only.
 - **Wallets.** The pay flow was run with the `stellar` CLI and `@stellar/stellar-sdk`; Freighter was read in source but not run (R-04).
 - **Not yet done by the owner:** the `testnet` GitHub environment for the manual testnet workflow, the tag, the submission video and text.
 
@@ -128,7 +128,7 @@ Start reading at [docs/README.md](docs/README.md). The hackathon scenario is in 
 ```
 apps/api            NestJS app: HTTP API, indexer, webhook worker
 apps/dashboard      Dashboard (Vite + React: overview, payments, customers, settings)
-apps/landing        Landing page (plain HTML and CSS, no build)
+apps/landing        The site: landing page and SDK documentation (static HTML and CSS)
 packages/stellar    Stellar integration: RPC client, W address codec, SAC event parser, vault verification
 packages/shared     Zod schemas, error codes, webhook events and signatures
 packages/sdk        TypeScript SDK, webhook verification and the sender helper

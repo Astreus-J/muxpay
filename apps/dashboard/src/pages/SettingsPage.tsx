@@ -18,26 +18,26 @@ export function SettingsPage(): ReactNode {
 
       <div className="grid gap-8 lg:grid-cols-2">
         <section aria-labelledby="session-details-title" className="sheet p-6">
-          <h2 id="session-details-title" className="border-b border-ink pb-2 font-serif text-xl font-semibold text-ink">
+          <h2 id="session-details-title" className="border-b border-gold/50 pb-2 font-serif text-xl font-semibold text-fg">
             Session
           </h2>
-          <dl className="mt-2 divide-y divide-rule text-sm">
+          <dl className="mt-2 divide-y divide-line text-sm">
             <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
               <dt className="folio">API endpoint</dt>
-              <dd className="break-all font-mono text-xs text-ink">{session?.apiBaseUrl}</dd>
+              <dd className="break-all font-mono text-xs text-fg">{session?.apiBaseUrl}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-4 py-3">
               <dt className="folio">Access</dt>
-              <dd className={session?.canWrite === true ? "font-semibold text-ochre" : "font-semibold text-verdigris"}>
+              <dd className={session?.canWrite === true ? "font-semibold text-warn" : "font-semibold text-ok"}>
                 {session?.canWrite === true ? "Key can write" : "Read-only"}
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-4 py-3">
               <dt className="folio">Key storage</dt>
-              <dd className="text-ink">Memory only</dd>
+              <dd className="text-fg">Memory only</dd>
             </div>
           </dl>
-          <p className="mt-2 text-xs leading-5 text-ink-faint">
+          <p className="mt-2 text-xs leading-5 text-fg-faint">
             The API key is never written to localStorage, sessionStorage, cookies or the build. Refreshing the page requires pasting it again.
           </p>
           <button type="button" onClick={disconnect} className="btn-line mt-5">
@@ -46,11 +46,11 @@ export function SettingsPage(): ReactNode {
         </section>
 
         {session?.canManage === true ? null : (
-          <section aria-labelledby="integrations-title" className="border border-dashed border-ink/40 p-6">
-            <h2 id="integrations-title" className="border-b border-ink/40 pb-2 font-serif text-xl font-semibold text-ink">
+          <section aria-labelledby="integrations-title" className="border border-dashed border-fg/40 p-6">
+            <h2 id="integrations-title" className="border-b border-fg/40 pb-2 font-serif text-xl font-semibold text-fg">
               Webhook endpoints and API keys
             </h2>
-            <p className="mt-3 text-sm leading-6 text-ink-soft">
+            <p className="mt-3 text-sm leading-6 text-fg-soft">
               Managing them needs a key with the read, write and admin scopes. This key does not have them, so nothing here can change the tenant. Disconnect
               and connect with such a key to manage them, preferably from a browser you control.
             </p>

@@ -80,6 +80,10 @@ The catalog is defined in `@muxpay/shared` (`WEBHOOK_EVENT_TYPES`, the Zod schem
 
 The SDK follows the API's major version. Within `v1`, changes are additive: a new method, an optional field, a new error `code`. Do not remove or rename an exported name, change the type of a field or change when something is retried without a major version, and say it in the changelog if you must. A new `code` is safe only if callers switch on `code` with a default branch, which the docs ask them to do.
 
+## Updating the documentation
+
+The SDK documentation exists in two languages, with the same pages, headings, tables and code blocks in the same order: English in `docs/sdk/*.md` and Portuguese in `docs/sdk/pt-br/*.md`. Change one, change the other in the same pull request. The Portuguese is written, not translated word for word: leave code, identifiers, routes, error codes and JSON fields as they are, and keep in English the terms that developers say in English (webhook, vault, endpoint). Then run `npm run build:site`, which generates the site's pages in `apps/landing/docs` and `apps/landing/pt-br/docs`, and commit them with the change; `npm run check:site` runs in CI and fails if one is out of date or a link points nowhere.
+
 ## Pull requests
 
 Branch `feature/<issue>-<slug>` off `develop`; title `type(sdk): description`, in English, one scope, at most 100 characters (`feat(sdk): add a vaults balances method`); link the issue (`Closes #n`). CI must be green: `audit`, `docker`, `docs-and-structure`, `lint`, `pr-title`, `sdk-contract`, `secrets`, `test` and `typecheck`. PRs into `develop` are squash-merged; `main` and the releases follow [ADR-0014](../architecture/decisions/0014-git-workflow.md).

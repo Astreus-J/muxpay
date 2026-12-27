@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#f4efe4" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b1118" />
     <title>MuxPay: todo pagamento ligado ao cliente que pagou</title>
     <meta
       name="description"
@@ -28,10 +28,10 @@
       <div class="wrap masthead-row">
         <a class="brand" href="#top" aria-label="MuxPay, voltar ao topo">
           <svg class="glyph" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-            <rect width="32" height="32" fill="#181510" />
-            <path d="M8 7l8 9M24 7l-8 9" stroke="#fbf8f0" stroke-width="2.4" fill="none" />
-            <path d="M16 6v20" stroke="#fbf8f0" stroke-width="2.4" />
-            <path d="M16 6v10" stroke="#b8391a" stroke-width="2.4" />
+            <rect x="0.5" y="0.5" width="31" height="31" fill="#141b22" stroke="#2c343c" />
+            <path d="M8 7l8 9M24 7l-8 9" stroke="#f0f0f0" stroke-width="2.4" fill="none" />
+            <path d="M16 6v20" stroke="#f0f0f0" stroke-width="2.4" />
+            <path d="M16 6v10" stroke="#68b4d4" stroke-width="2.4" />
           </svg>
           <span class="brand-name">MuxPay</span>
         </a>
@@ -40,6 +40,7 @@
             <li><a href="#reading">Uma transferência</a></li>
             <li><a href="#how">Como funciona</a></li>
             <li><a href="#code">O SDK</a></li>
+            <li><a href="docs/index.html">Docs</a></li>
             <li><a href="#proof">A execução</a></li>
             <li><a href="#limits">Limites</a></li>
             <li class="nav-lang">
@@ -67,12 +68,12 @@
               assinado.
             </p>
             <p class="actions">
-              <a class="btn btn-ink" href="#proof">Ver a execução na testnet</a>
+              <a class="btn btn-primary" href="#proof">Ver a execução na testnet</a>
               <a class="btn btn-line" href="https://github.com/Astreus-J/muxpay">Ler o código</a>
             </p>
             <p class="status">
               <span class="dot" aria-hidden="true"></span>
-              Versão v0.1.0. Só testnet. Sem auditoria. Um MVP de hackathon para o Stellar Hacks: Full Orbit.
+              Versão v0.1.1. Só testnet. Sem auditoria. Um MVP de hackathon para o Stellar Hacks: Full Orbit.
             </p>
           </div>
 
@@ -82,13 +83,13 @@
               <desc id="mark-desc">
                 Três linhas com endereços W, uma por cliente, se juntam em uma única linha vermelha, identificada com o endereço de contrato do vault.
               </desc>
-              <g fill="none" stroke="#181510" stroke-width="2">
+              <g fill="none" stroke="#f0f0f0" stroke-width="2">
                 <path d="M10 48H170L250 150" />
                 <path d="M10 150H250" />
                 <path d="M10 252H170L250 150" />
               </g>
-              <path d="M250 150H430" fill="none" stroke="#b8391a" stroke-width="5" />
-              <g font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="15" fill="#181510">
+              <path d="M250 150H430" fill="none" stroke="#68b4d4" stroke-width="5" />
+              <g font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="15" fill="#c5cad0">
                 <text x="10" y="36">W…EHPK alice</text>
                 <text x="10" y="138">W…JW4K bob</text>
                 <text x="10" y="240">W…NGNK carol</text>
@@ -313,8 +314,8 @@
             <h2 id="code-h">Consulte um cliente, valide um webhook.</h2>
             <p class="small">
               Os dois trechos foram adaptados do
-              <a href="https://github.com/Astreus-J/muxpay/blob/develop/docs/sdk/quickstart.md">quickstart</a> (em inglês), que roda contra uma API local em uns
-              quinze minutos. O pacote ainda não está no npm: por enquanto você usa direto do repositório.
+              <a href="docs/quickstart/index.html">quickstart</a>, que roda contra uma API local em uns quinze minutos. O pacote ainda não está no npm: por
+              enquanto você usa direto do repositório.
             </p>
           </div>
           <div class="code-stack">
@@ -449,8 +450,8 @@ if (event.type === "payment.confirmed") {
             <p class="small">O código é Apache-2.0. O quickstart pede Node 24 e Docker, e nenhuma conta na blockchain na primeira parte.</p>
           </div>
           <p class="actions">
-            <a class="btn btn-ink" href="https://github.com/Astreus-J/muxpay">Código no GitHub</a>
-            <a class="btn btn-line" href="https://github.com/Astreus-J/muxpay/blob/develop/docs/sdk/quickstart.md">Quickstart do SDK</a>
+            <a class="btn btn-primary" href="https://github.com/Astreus-J/muxpay">Código no GitHub</a>
+            <a class="btn btn-line" href="docs/index.html">Documentação do SDK</a>
           </p>
         </div>
       </section>
