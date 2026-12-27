@@ -54,15 +54,16 @@ Do not set the Root Directory to `apps/landing` in the dashboard and also use `s
 | `docs/` | the SDK documentation pages, generated from `docs/sdk` by `scripts/site/build.mjs` (committed, not edited by hand) |
 | `docs.css` | the documentation layout: sidebar, table of contents, code, tables, notes |
 | `styles.css` | the look of the dashboard in the pitch deck's colours (deep blue-black ground, gold and cyan, ruled lines, serif headings), written as plain CSS |
-| `favicon.svg` | the mark |
+| `favicon.ico`, `favicon.png`, `apple-touch-icon.png` | the browser and home-screen icons, cut from the logo |
 | `vercel.json` | the Vercel project settings when the Root Directory is `apps/landing`, or when the script deploys the folder: no build, and the security headers (the repository root has a twin for a Git-connected project with an empty Root Directory) |
+| `assets/logo-128.png`, `assets/logo-256.png` | the logo at the sizes the pages use (the header, the README); the full-size file is [`docs/brand/muxpay-logo.png`](../../docs/brand/muxpay-logo.png) |
 | `assets/overview.png` | a capture of the dashboard from the testnet run of 2026-12-26, copied from [`docs/demo/dashboard-live/`](../../docs/demo/dashboard-live/README.md) |
 
 ## Rules for the text
 
 The page says what the repository can back up, and its README and [competitive positioning](../../docs/product/competitive-positioning.md) are the source. Keep it that way when you edit:
 
-- Testnet only, not audited, release v0.1.3. No "production-ready", "mainnet-ready" or "audited".
+- Testnet only, not audited, release v0.1.4. No "production-ready", "mainnet-ready" or "audited".
 - No "first" and no "only". Payers are programmatic ones (the `stellar` CLI and `@stellar/stellar-sdk` 17.3.0 or later); no wallet support is claimed.
 - The alice figures in "One transfer, read twice" are from the run of 2026-12-26: payment `01a2b28b-41f4-752c-975f-6fca2ec2482c`, transaction `1d338655…4f44`, ledger 6453628. If the run changes, change them together.
 - The SDK snippets are adapted from the [quickstart](../../docs/sdk/quickstart.md), which a test runs against the built package; if the SDK's calls change, so do they.
