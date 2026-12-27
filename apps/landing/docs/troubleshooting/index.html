@@ -218,7 +218,7 @@
 <p><strong>Can I change the timeout for one call?</strong> Not yet; <code>timeoutMs</code> is set for the client. Make a second client with another timeout for slow routes (reconciliation talks to the Stellar node).</p>
 <p><strong>Can I log requests?</strong> Yes, wrap <code>fetch</code> (<a href="../configuration/index.html#custom-fetch">custom <code>fetch</code></a>). Do not log the <code>Authorization</code> header.</p>
 <p><strong>Where do I find a route that has no method?</strong> <a href="../recipes/index.html">Recipes</a> shows the ones that exist; the full list is the <a href="https://github.com/Astreus-J/muxpay/blob/develop/docs/api/openapi.json">OpenAPI snapshot</a>.</p>
-<p><strong>Is it published to npm?</strong> No. It is a workspace package of this repository.</p>
+<p><strong>Is it published to npm?</strong> Yes: <code>npm install @muxpay/sdk</code> (<a href="../index.html#install-and-requirements">install and requirements</a>). It is testnet only.</p>
 <p><strong>Is the SDK audited, or ready for mainnet?</strong> No. It is a hackathon MVP for Stellar testnet, and it has not been audited.</p>
 
           <footer class="doc-foot">

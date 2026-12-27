@@ -4,6 +4,11 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Changed
+
+- `@muxpay/sdk` is on npm (0.1.2), so the documents that said it was not published now say how to install it: `npm install @muxpay/sdk` in the SDK documentation (both languages), the root README, the architecture note and the landing pages.
+- The README of the SDK package is written for the npm page: what it is and that it needs your own MuxPay API, the install line, a quick start, webhook verification, the optional Stellar helper, requirements, links to the documentation site and the testnet-only warning. It used to be a repository note (task ids, workspace build commands, relative links that break on npm). It reaches npm with the next published version.
+
 ## [0.1.2] - 2026-12-27
 
 A patch release that makes the SDK publishable. **Nothing changed in the API, the indexer or the vault contract** (`git diff v0.1.1..release/0.1.2` touches no file under `apps/api/src`, `contracts` or the other packages except the version numbers). Testnet only, as before.

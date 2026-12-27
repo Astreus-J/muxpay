@@ -7,10 +7,10 @@
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0b1118" />
     <title>MuxPay SDK documentation</title>
-    <meta name="description" content="Status: Implemented (K-01 to K-07). The SDK is a workspace package of this repository and is not published to npm. This is the reference for @muxpay/sdk: wha..." />
+    <meta name="description" content="Status: Implemented (K-01 to K-07). The SDK is published to npm as @muxpay/sdk (testnet only, not audited). This is the reference for @muxpay/sdk: what it ha..." />
     <meta property="og:type" content="article" />
     <meta property="og:title" content="MuxPay SDK · MuxPay SDK" />
-    <meta property="og:description" content="Status: Implemented (K-01 to K-07). The SDK is a workspace package of this repository and is not published to npm. This is the reference for @muxpay/sdk: wha..." />
+    <meta property="og:description" content="Status: Implemented (K-01 to K-07). The SDK is published to npm as @muxpay/sdk (testnet only, not audited). This is the reference for @muxpay/sdk: what it ha..." />
     <link rel="alternate" hreflang="pt-BR" href="../pt-br/docs/index.html" />
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../styles.css" />
@@ -104,7 +104,7 @@
         <article class="doc">
           <p class="folio">Start</p>
 <h1 id="muxpay-sdk">MuxPay SDK</h1>
-<p>Status: <strong>Implemented</strong> (K-01 to K-07). The SDK is a workspace package of this repository and is <strong>not published to npm</strong>. This is the reference for <code>@muxpay/sdk</code>: what it has, how each call behaves and what it throws. To run something first, go to the <a href="quickstart/index.html">quickstart</a>.</p>
+<p>Status: <strong>Implemented</strong> (K-01 to K-07). The SDK is published to npm as <code>@muxpay/sdk</code> (testnet only, not audited). This is the reference for <code>@muxpay/sdk</code>: what it has, how each call behaves and what it throws. To run something first, go to the <a href="quickstart/index.html">quickstart</a>.</p>
 <p><code>@muxpay/sdk</code> is a TypeScript client for the <a href="https://github.com/Astreus-J/muxpay/blob/develop/docs/api/README.md">MuxPay API</a>, plus two helpers that need no API: one that verifies a webhook, and one that builds an unsigned Stellar transfer to a <code>W…</code> address. It has <strong>no runtime dependencies</strong> (ADR-0009): only the platform's <code>fetch</code> and <code>crypto</code>.</p>
 <pre class="code" data-lang="ts"><code><span class="tk-k">import</span> { MuxPay } <span class="tk-k">from</span> <span class="tk-s">&quot;@muxpay/sdk&quot;</span>;
 
@@ -149,10 +149,12 @@ console.log(destination.wAddress); <span class="tk-c">// W…: the address this 
 </tbody></table></div>
 <p>Details of each are in <a href="configuration/index.html">configuration</a>.</p>
 <h2 id="install-and-requirements">Install and requirements<a class="anchor" href="#install-and-requirements" aria-label="Link to this section">#</a></h2>
-<p>The package is consumed from this repository's workspace until it is published (open question Q-02). From the repository root:</p>
+<pre class="code" data-lang="bash"><code>npm install @muxpay/sdk</code></pre>
+<p>It needs <strong>Node 24</strong> (the version it is tested on) or another runtime with a global <code>fetch</code> and the Web Crypto <code>randomUUID</code>. TypeScript declarations ship with it, for both <code>import</code> and <code>require</code>. The <code>@muxpay/sdk/stellar</code> entry point also needs the optional peer dependency <code>@stellar/stellar-sdk</code> 17.3.0 or later (<code>npm install @stellar/stellar-sdk</code>); nothing else does.</p>
+<p>To work on the SDK itself, use the repository's workspace instead. From the repository root:</p>
 <pre class="code" data-lang="bash"><code>npm ci
 npm run build:packages</code></pre>
-<p>Then depend on it from another workspace package (<code>&quot;@muxpay/sdk&quot;: &quot;*&quot;</code>) and import it by name. It needs <strong>Node 24</strong> (the repository's <code>engines</code> and <code>.nvmrc</code>) or another runtime with a global <code>fetch</code> and the Web Crypto <code>randomUUID</code>. TypeScript declarations ship with it, for both <code>import</code> and <code>require</code>.</p>
+<p>Then depend on it from another workspace package (<code>&quot;@muxpay/sdk&quot;: &quot;*&quot;</code>) and import it by name.</p>
 <h2 id="three-entry-points">Three entry points<a class="anchor" href="#three-entry-points" aria-label="Link to this section">#</a></h2>
 <div class="table-wrap"><table>
 <thead><tr><th>Import</th><th>What it holds</th><th>Notes</th></tr></thead>

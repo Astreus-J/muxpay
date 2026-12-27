@@ -64,7 +64,7 @@ Not built, or built only in part, as of v0.1.2. The [changelog](CHANGELOG.md) ha
 - **Testnet only.** No mainnet deployment, no external audit, no production hosting.
 - **Single-asset demo.** The scenario pays one test asset (`MUXUSD`, with a Stellar Asset Contract). Classic deposits that reach a SAC event are captured as experiment E-06; a non-SAC deposit entry point (C-07) is not built.
 - **Indexer history.** It reads what the RPC still retains; backfill beyond that window (I-10) is not built.
-- **SDK.** Not published to npm. No methods yet for reversal, assignment, adjustments or reconciliations.
+- **SDK.** Published to npm as `@muxpay/sdk`, for testnet. No methods yet for reversal, assignment, adjustments or reconciliations.
 - **Dashboard.** Reads, plus Settings with an admin key; no payment requests with expected amounts (P-06 is specified, not built), no corrections from the UI, dark theme only.
 - **Wallets.** The pay flow was run with the `stellar` CLI and `@stellar/stellar-sdk`; Freighter was read in source but not run (R-04).
 - **Not yet done by the owner:** the `testnet` GitHub environment for the manual testnet workflow, the tag, the submission video and text.
