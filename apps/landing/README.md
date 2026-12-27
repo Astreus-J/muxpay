@@ -37,6 +37,12 @@ scripts/deploy-landing.sh --prod      # the project's public domain
 
 Sign in once, in your own terminal, with `npx vercel@69.10.0 login` (or export `VERCEL_TOKEN`, which the script never prints or stores). The first real run creates the project `muxpay-landing` on your account; `VERCEL_PROJECT` and `VERCEL_SCOPE` (a team) change that, and `VERCEL_ORG_ID` with `VERCEL_PROJECT_ID` use an existing project as it is. The script runs `scripts/check-landing.mjs` first (links, anchors, ids in both languages, nothing loaded from another host), then deploys, then asks the new URL for both pages, the stylesheet, the image and the headers. A preview URL on Vercel is protected by default: the script then says so instead of failing, and you look at it in a browser signed in to Vercel.
 
+### Deploying from the Git integration
+
+When the Vercel project is connected to the GitHub repository, Vercel builds from the repository root unless the project's Root Directory says otherwise. The repository root is a monorepo (API, dashboard, SDK), and a build there fails. So the root has a `vercel.json` of its own: no framework, no install, no build, and `"outputDirectory": "apps/landing"`. With the Root Directory empty, the site deploys as it is. With the Root Directory set to `apps/landing`, Vercel reads `apps/landing/vercel.json` instead, which has the same headers. Both work; `scripts/check-landing.mjs` fails if the two files disagree on the headers or if the root one stops pointing at `apps/landing`.
+
+Do not set the Root Directory to `apps/landing` in the dashboard and also use `scripts/deploy-landing.sh` on the same project: the script uploads the folder itself, so the path would be taken twice.
+
 `scripts/check-landing.mjs` also runs on its own (`node scripts/check-landing.mjs`) and needs no network.
 
 ## What is in it
@@ -49,7 +55,7 @@ Sign in once, in your own terminal, with `npx vercel@69.10.0 login` (or export `
 | `docs.css` | the documentation layout: sidebar, table of contents, code, tables, notes |
 | `styles.css` | the look of the dashboard in the pitch deck's colours (deep blue-black ground, gold and cyan, ruled lines, serif headings), written as plain CSS |
 | `favicon.svg` | the mark |
-| `vercel.json` | the Vercel project settings: no build, and the security headers |
+| `vercel.json` | the Vercel project settings when the Root Directory is `apps/landing`, or when the script deploys the folder: no build, and the security headers (the repository root has a twin for a Git-connected project with an empty Root Directory) |
 | `assets/overview.png` | a capture of the dashboard from the testnet run of 2026-12-26, copied from [`docs/demo/dashboard-live/`](../../docs/demo/dashboard-live/README.md) |
 
 ## Rules for the text

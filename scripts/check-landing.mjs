@@ -8,7 +8,7 @@
 // - every #anchor points at an id in the same page;
 // - the English and the Portuguese landing page have the same ids, and each links to the other one;
 // - neither page loads a script, a font or anything from another host (the Vercel headers forbid it);
-// - vercel.json is valid JSON and carries the Content-Security-Policy.
+// - vercel.json is valid JSON and carries the Content-Security-Policy, and the root vercel.json agrees with it.
 // It exits 1 and lists every problem it found.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -90,6 +90,27 @@ if (!existsSync(vercelPath)) {
     if (!headers.some((header) => header.key === "Content-Security-Policy")) fail("vercel.json has no Content-Security-Policy header");
   } catch (error) {
     fail(`vercel.json is not valid JSON: ${error.message}`);
+  }
+}
+
+// The repository root has its own vercel.json, so the site also deploys when the Vercel project's Root Directory is empty
+// (it then serves apps/landing). The two files must agree on the headers, or a deploy from one place would differ.
+const rootVercelPath = join(root, "..", "..", "vercel.json");
+if (!existsSync(rootVercelPath)) {
+  fail("vercel.json at the repository root is missing (it makes the site deploy when the Vercel Root Directory is empty)");
+} else {
+  try {
+    const rootConfig = JSON.parse(readFileSync(rootVercelPath, "utf8"));
+    const landingConfig = JSON.parse(readFileSync(vercelPath, "utf8"));
+    if (rootConfig.outputDirectory !== "apps/landing") fail('vercel.json at the root must set "outputDirectory": "apps/landing"');
+    if (rootConfig.buildCommand !== null || rootConfig.installCommand !== null || rootConfig.framework !== null) {
+      fail("vercel.json at the root must set framework, buildCommand and installCommand to null: the site has no build");
+    }
+    if (JSON.stringify(rootConfig.headers) !== JSON.stringify(landingConfig.headers)) {
+      fail("the headers in vercel.json at the root and in apps/landing/vercel.json differ; keep them identical");
+    }
+  } catch (error) {
+    fail(`vercel.json at the root is not valid JSON: ${error.message}`);
   }
 }
 
