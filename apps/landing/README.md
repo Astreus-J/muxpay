@@ -1,12 +1,25 @@
-# Landing page
+# The site: landing page and SDK documentation
 
-The project's page: what MuxPay is, one real payment read from the chain and from the books, the SDK, the testnet run and the limits. It is plain HTML and CSS. There is no build, no package and no script, so this folder is not an npm workspace and nothing in CI builds it.
+The project's site is one static folder with two parts. The **landing page** (`index.html`, and `pt-br/index.html` in Portuguese) says what MuxPay is, shows one real payment read from the chain and from the books, the SDK, the testnet run and the limits. The **SDK documentation** (`docs/`) is the manual of `@muxpay/sdk`: a sidebar, a table of contents on each page, code with colours, and the same look. It is plain HTML and CSS, with no script on any page. This folder is not an npm workspace, and there is no build on the host: the documentation pages are generated from `docs/sdk/*.md` and committed (see below).
 
 ```bash
 python3 -m http.server 8080 --directory apps/landing   # then open http://127.0.0.1:8080
 ```
 
 Opening `index.html` from the file system works too. Every link inside the folder is relative, so the folder can be served from the root of a host or from a sub-path (GitHub Pages, for example) without a change.
+
+## The documentation site
+
+The Markdown in [`docs/sdk`](../../docs/sdk/README.md) is the source of truth and reads on GitHub too. `scripts/site/build.mjs` turns it into `apps/landing/docs/*/index.html` with a small renderer of its own (no dependency; it knows what `docs/sdk` uses and throws on a link or an anchor that points nowhere):
+
+```bash
+npm run build:site    # rewrite apps/landing/docs from docs/sdk
+npm run check:site    # what CI runs: the pages match the Markdown, and every link and anchor in the site resolves
+```
+
+Change the Markdown, run `npm run build:site`, and commit both. The generated pages say so in their first line, and `.prettierignore` leaves them alone. `docs.css` styles them; `styles.css` is shared with the landing page. The sidebar groups and the order are `PAGES` in `scripts/site/build.mjs`.
+
+The documentation is in English only for now. The landing page in Portuguese links to it and says so.
 
 ## Two languages
 
@@ -32,6 +45,8 @@ Sign in once, in your own terminal, with `npx vercel@69.10.0 login` (or export `
 |---|---|
 | `index.html` | the page, in English |
 | `pt-br/index.html` | the same page in Brazilian Portuguese, sharing the stylesheet, the favicon and the image |
+| `docs/` | the SDK documentation pages, generated from `docs/sdk` by `scripts/site/build.mjs` (committed, not edited by hand) |
+| `docs.css` | the documentation layout: sidebar, table of contents, code, tables, notes |
 | `styles.css` | the look of the dashboard in the pitch deck's colours (deep blue-black ground, gold and cyan, ruled lines, serif headings), written as plain CSS |
 | `favicon.svg` | the mark |
 | `vercel.json` | the Vercel project settings: no build, and the security headers |

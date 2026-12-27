@@ -38,6 +38,8 @@
     "openapi:snapshot": "node scripts/openapi-snapshot.mjs",
     "openapi:lint": "redocly lint docs/api/openapi.json",
     "check:docs": "python3 -I scripts/check_docs.py",
+    "build:site": "node scripts/site/build.mjs",
+    "check:site": "node scripts/site/build.mjs --check && node scripts/check-landing.mjs",
     "plan:validate": "python3 -I scripts/planning/github_planning.py validate",
     "plan:stats": "python3 -I scripts/planning/github_planning.py stats",
     "plan:index": "python3 -I scripts/planning/github_planning.py index"
