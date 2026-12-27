@@ -2,7 +2,7 @@
 
 **Developer-first payment identification, indexing, and reconciliation infrastructure for Stellar.**
 
-> **Status: v0.1.0, a hackathon MVP for Stellar Hacks: Full Orbit (checked against `release/0.1.0` on 2026-12-27).** The vault contract, the API, the indexer, the subledger, signed webhooks, the TypeScript SDK, the dashboard and the three-customer demo scenario are built and have run on Stellar **testnet**. Nothing here is audited or meant for mainnet, the version is tagged `v0.1.0` on GitHub, and nothing is published to npm or any other registry. Each row of the [status table](#key-capabilities-and-development-status) says what it was checked against, and the [limits](#known-limits) are listed at the end of it.
+> **Status: v0.1.1, a hackathon MVP for Stellar Hacks: Full Orbit (checked against `release/0.1.1` on 2026-12-27).** The vault contract, the API, the indexer, the subledger, signed webhooks, the TypeScript SDK, the dashboard and the three-customer demo scenario are built and have run on Stellar **testnet**. Nothing here is audited or meant for mainnet, the version is tagged `v0.1.0` on GitHub, and nothing is published to npm or any other registry. Each row of the [status table](#key-capabilities-and-development-status) says what it was checked against, and the [limits](#known-limits) are listed at the end of it.
 
 ## Problem
 
@@ -59,7 +59,7 @@ The dashboard in its current look, reading a run of the scenario on testnet (202
 
 ## Known limits
 
-Not built, or built only in part, as of v0.1.0. The [changelog](CHANGELOG.md) has the long list.
+Not built, or built only in part, as of v0.1.1. The [changelog](CHANGELOG.md) has the long list.
 
 - **Testnet only.** No mainnet deployment, no external audit, no production hosting.
 - **Single-asset demo.** The scenario pays one test asset (`MUXUSD`, with a Stellar Asset Contract). Classic deposits that reach a SAC event are captured as experiment E-06; a non-SAC deposit entry point (C-07) is not built.
