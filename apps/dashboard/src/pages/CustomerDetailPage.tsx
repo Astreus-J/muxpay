@@ -27,7 +27,7 @@ const NO_FRESH: ReadonlySet<string> = new Set();
 function Section({ id, title, children }: { readonly id: string; readonly title: string; readonly children: ReactNode }): ReactNode {
   return (
     <section aria-labelledby={id} className="mt-12">
-      <h2 id={id} className="mb-4 border-b border-ink pb-2 font-serif text-2xl font-semibold text-ink">
+      <h2 id={id} className="mb-4 border-b border-gold/50 pb-2 font-serif text-2xl font-semibold text-fg">
         {title}
       </h2>
       {children}
@@ -71,7 +71,7 @@ export function CustomerDetailPage(): ReactNode {
     return (
       <div>
         {back}
-        <p className="mt-6 text-sm text-ink-faint">Loading the customer…</p>
+        <p className="mt-6 text-sm text-fg-faint">Loading the customer…</p>
       </div>
     );
   }
@@ -79,7 +79,7 @@ export function CustomerDetailPage(): ReactNode {
     return (
       <div>
         {back}
-        <p role="alert" className="mt-6 border-2 border-oxblood bg-sheet p-4 text-sm text-oxblood">
+        <p role="alert" className="mt-6 border-2 border-bad bg-panel p-4 text-sm text-bad">
           {loaded.state === "missing" ? "No customer with this id for this key's tenant." : loaded.message}
         </p>
       </div>
@@ -98,18 +98,18 @@ export function CustomerDetailPage(): ReactNode {
 
       <Section id="balances" title="Balances">
         {balances.balances.length === 0 ? (
-          <p className="text-sm text-ink-soft">Nothing credited yet.</p>
+          <p className="text-sm text-fg-soft">Nothing credited yet.</p>
         ) : (
-          <ul aria-labelledby="balances" className="sheet grid divide-y divide-rule sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-3">
+          <ul aria-labelledby="balances" className="sheet grid divide-y divide-line sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-3">
             {balances.balances.map((balance) => {
               const asset = lookups.assets.get(balance.assetId);
               return (
                 <li key={balance.assetId} className="px-6 py-5">
-                  <p className="figures font-serif text-4xl font-semibold leading-none text-ink">
+                  <p className="figures font-serif text-4xl font-semibold leading-none text-fg">
                     {asset === undefined ? balance.amount : formatAmount(balance.amount, asset.decimals)}{" "}
                     <span className="folio !text-xs">{asset?.code ?? "base units"}</span>
                   </p>
-                  <p className="mt-2 font-mono text-xs text-ink-faint" title={`Asset ${balance.assetId}`}>
+                  <p className="mt-2 font-mono text-xs text-fg-faint" title={`Asset ${balance.assetId}`}>
                     {balance.amount} base units
                   </p>
                 </li>
@@ -121,13 +121,13 @@ export function CustomerDetailPage(): ReactNode {
 
       <Section id="destinations" title="Destinations">
         {destinations.length === 0 ? (
-          <p className="text-sm text-ink-soft">No destination allocated yet.</p>
+          <p className="text-sm text-fg-soft">No destination allocated yet.</p>
         ) : (
-          <ul aria-labelledby="destinations" className="sheet divide-y divide-rule">
+          <ul aria-labelledby="destinations" className="sheet divide-y divide-line">
             {destinations.map((destination) => (
               <li key={destination.id} className="px-4 py-4 text-sm">
-                <p className="break-all font-mono text-[13px] text-ink">{destination.wAddress}</p>
-                <p className="mt-1.5 text-xs text-ink-faint">
+                <p className="break-all font-mono text-[13px] text-fg">{destination.wAddress}</p>
+                <p className="mt-1.5 text-xs text-fg-faint">
                   {destination.label === null ? "" : `${destination.label} · `}mux id <span className="font-mono">{destination.muxId}</span> · vault{" "}
                   <span className="font-mono" title={destination.vaultId}>
                     {shortId(destination.vaultId)}
@@ -140,7 +140,7 @@ export function CustomerDetailPage(): ReactNode {
       </Section>
 
       <Section id="history" title="Payment history">
-        <p className="mb-3 text-sm text-ink-soft">
+        <p className="mb-3 text-sm text-fg-soft">
           {total === payments.length ? `${total} payment${total === 1 ? "" : "s"}, newest first.` : `The newest ${payments.length} of ${total} payments.`}
         </p>
         <PaymentFeed payments={payments} lookups={lookups} fresh={NO_FRESH} linkToDetail />

@@ -32,7 +32,7 @@ Sign in once, in your own terminal, with `npx vercel@69.10.0 login` (or export `
 |---|---|
 | `index.html` | the page, in English |
 | `pt-br/index.html` | the same page in Brazilian Portuguese, sharing the stylesheet, the favicon and the image |
-| `styles.css` | the look of the dashboard (paper, ink, ruled lines, serif headings), written as plain CSS |
+| `styles.css` | the look of the dashboard in the pitch deck's colours (deep blue-black ground, gold and cyan, ruled lines, serif headings), written as plain CSS |
 | `favicon.svg` | the mark |
 | `vercel.json` | the Vercel project settings: no build, and the security headers |
 | `assets/overview.png` | a capture of the dashboard from the testnet run of 2026-12-26, copied from [`docs/demo/dashboard-live/`](../../docs/demo/dashboard-live/README.md) |

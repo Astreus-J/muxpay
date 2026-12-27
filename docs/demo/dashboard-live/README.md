@@ -1,6 +1,8 @@
-# Dashboard screenshots, current look (live testnet run, 2026-12-26)
+# Dashboard screenshots, light ledger look (live testnet run, 2026-12-26)
 
 These are screenshots of the dashboard after the ledger redesign, reading a **real run of the demo scenario on Stellar testnet**. The screenshots in [`../evidence/screenshots/`](../evidence/screenshots) are of the earlier run (2026-12-25) and predate the redesign; the data and the behaviour are the same, the colours and layout are not. Nothing here replaces that package: its transaction hashes and recordings belong to that run.
+
+> **Colours changed afterwards.** On 2026-12-27 the dashboard took the colours of the pitch deck (a dark ground with gold and cyan). The layout, the data and the behaviour in these screenshots are the same; the colours are not, so a new checkout looks darker than these captures. They will be replaced by a new live run.
 
 ## What ran
 

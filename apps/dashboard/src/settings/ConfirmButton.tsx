@@ -29,7 +29,7 @@ export function ConfirmButton({ label, confirmLabel, onConfirm, disabled = false
           setAsking(false);
           onConfirm();
         }}
-        className={`btn btn-small text-sheet ${danger ? "border-oxblood bg-oxblood hover:bg-ink" : "border-ochre bg-ochre hover:bg-ink"}`}
+        className={`btn btn-small text-panel ${danger ? "border-bad bg-bad hover:bg-fg" : "border-warn bg-warn hover:bg-fg"}`}
       >
         {confirmLabel}
       </button>
