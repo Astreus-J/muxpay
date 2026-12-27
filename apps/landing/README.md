@@ -19,7 +19,7 @@ npm run check:site    # what CI runs: the pages match the Markdown, and every li
 
 Change the Markdown, run `npm run build:site`, and commit both. The generated pages say so in their first line, and `.prettierignore` leaves them alone. `docs.css` styles them; `styles.css` is shared with the landing page. The sidebar groups and the order are `PAGES` in `scripts/site/build.mjs`.
 
-The documentation is in English only for now. The landing page in Portuguese links to it and says so.
+The documentation is in two languages. The Portuguese sources are in `docs/sdk/pt-br`, one file for each English page, with the same headings, tables and code in the same order; the build stops if a page is missing in one language, and the pages are generated into `apps/landing/pt-br/docs`. Every page has an EN/PT switch in the top bar that leads to its twin, and the landing page in each language links to the documentation in the same language. The Portuguese is written, not translated word for word. Change both languages together.
 
 ## Two languages
 
