@@ -30,3 +30,4 @@ __pycache__/
 
 # Prisma generated client (rebuilt by npm run build, typecheck and test)
 apps/api/src/generated/
+.vercel/
