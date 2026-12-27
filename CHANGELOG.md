@@ -1,8 +1,12 @@
 # Changelog
 
-All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/) once the first release exists.
+All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/); `0.y.z` until the `/v1` API is declared stable, with releases cut as in [ADR-0014](docs/architecture/decisions/0014-git-workflow.md).
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-27
+
+First reference release, for the Stellar Hacks: Full Orbit submission. **Testnet only.** What works, checked on `develop` (`npm test`: 1806 passed; `npm run test:integration` against a real Postgres; the vault's 28 tests and 17-mutant check; the demo scenario and the opt-in CAP-84 flow test on Stellar testnet): a Soroban vault that holds funds for many customers behind muxed `W...` addresses, an indexer that reads the Stellar Asset Contract events, identifies the customer by mux id and books an append-only subledger, a tenant-scoped REST API (`/v1`) with an SDK, and signed webhooks. What does not work yet is listed under **Limitations** below, so this release is not read as more than it is.
 
 ### Added
 
@@ -21,16 +25,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - SDK contract tests (K-05): `npm run test:contract` and the CI job `sdk-contract` run `@muxpay/sdk` against the real API on a test database and check every response against `docs/api/openapi.json` and the shared schemas (14 tests; renaming, retyping or dropping a response field, or renaming the page cursor, each fail it). `createTestApp` now exposes `baseUrl`.
 - Terminal live feed (DM-05): `node scripts/demo/feed.ts` tails the tenant's payments through the SDK (`payments.list`), printing each new payment with the customer, the amount, the ledger and the explorer link, and again when its status changes; `--history`, `--interval` and `--once`; it says once when the API stops answering and stops on a refused key. 19 tests, 6 of 6 hand-made mutants caught.
 
-### Added
-
 - Sender matrix (R-04, experiment E-04): `@stellar/stellar-sdk` 17.3.0 and later and the `stellar` CLI 30.1.0 pay a `W...` on testnet (CLI transaction `68a90d6b…0754`, ledger 6438288, the vault gained 0.1 `MUXUSD` and the event carries `to_muxed_id`); 17.2.1 and 16.4.1 do not (`scripts/spikes/r04-sdk-versions.mjs`, read-only). Freighter 5.55.0's source handles a `W...` but was not run; no wallet was run and other languages were not tested, and the docs say so: `docs/research/technical-validation.md` section 12, the ecosystem analysis and the positioning text.
-
-### Fixed
-
-- The SDK called `fetch` as a method of its client, which a browser refuses (`Illegal invocation`): the dashboard could not connect in a real browser although every test passed. Found by driving the dashboard in Chromium for DM-04 (PR 206); the shell also stops calling a write session read-only.
-- Clean-checkout rehearsal (RL-03): the runbook had steps it did not say. `.env` is loaded in each shell by hand (nothing else reads it), the empty `STELLAR_NETWORK_PASSPHRASE=` of `.env.example` is commented out because the Stellar CLI reads it as set and fails with "rpc-url is missing" (a test keeps empty `STELLAR_` values out of the file), the accounts are created before the vault that needs them, and a start command for the resilience beats has to detach. `indexer.service.test.ts` no longer reads `INDEXER_START_LEDGER` from the shell, and the hook timeout of the API tests is 60 s (a database hook timed out at 10 s under load). The rehearsal record is in `docs/operations/deployment.md`.
-
-### Added
 - Property tests of the vault (C-08, `contracts/vault/src/properties.rs`): random sequences of inflows, withdrawals, sweeps, role changes and refused calls by a random actor, compared after every call with a plain model. Invariants: conservation, outflows never exceed inflows, the sweep destination is the stored treasury and changes only by the owner, only the right role acts, a refused call changes nothing, a call that works publishes one event. 400 sequences (10 000 calls) run in `cargo test` under a 120 s cap; 5 000 sequences (125 000 calls) held in one run. No new dependency: the generator is a seeded SplitMix64 and a failure prints the seed that replays it. `scripts/vault-mutation-check.py` gained six cross-effect mutants and `--properties-only`.
 - Idempotency and crash-recovery suite of the indexer (I-05, issue reopened: PR #129 had closed it by mistake): 29 scenarios against a real Postgres that compare a picture of the whole database (raw events, payments, movements, journals, postings, outbox, cursor) with a clean run after duplicate and overlapping pages, a crash injected at each table, a killed backend, two indexers, a restart and a replay of everything, plus `scripts/check-idempotency-constraints.mjs`, which removes each unique constraint in turn and shows that a test fails (9 of 9).
 - Dashboard customers (D-04): `/customers` lists customers 50 at a time and opens `/customers/:id`, which shows the balances exactly as `GET /v1/customers/{id}/balances` returns them (base units and the asset's decimals, with `BigInt`), the destinations with their `W...` addresses, and the payment history newest first (every page read, the newest 200 kept, with the total). Customers and destinations are read through the SDK's resources.
@@ -91,11 +86,24 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Repository scaffolding: license, contributing guide, security policy, GitHub templates, documentation CI check.
 
 ### Fixed
+
+- The SDK called `fetch` as a method of its client, which a browser refuses (`Illegal invocation`): the dashboard could not connect in a real browser although every test passed. Found by driving the dashboard in Chromium for DM-04 (PR 206); the shell also stops calling a write session read-only.
+- Clean-checkout rehearsal (RL-03): the runbook had steps it did not say. `.env` is loaded in each shell by hand (nothing else reads it), the empty `STELLAR_NETWORK_PASSPHRASE=` of `.env.example` is commented out because the Stellar CLI reads it as set and fails with "rpc-url is missing" (a test keeps empty `STELLAR_` values out of the file), the accounts are created before the vault that needs them, and a start command for the resilience beats has to detach. `indexer.service.test.ts` no longer reads `INDEXER_START_LEDGER` from the shell, and the hook timeout of the API tests is 60 s (a database hook timed out at 10 s under load). The rehearsal record is in `docs/operations/deployment.md`.
 - A Stellar Asset Contract with a code of 5 to 12 characters (AlphaNum12) could not be registered: the contract stores the code padded with NUL bytes to 12 characters and the parser took the padding for part of the code, so `POST /v1/assets` answered `asset_not_supported`. The padding is stripped now (found by running the demo with the `MUXUSD` asset; the earlier fixture was USDC, whose code fills its 4 bytes). `packages/stellar/fixtures/sac-instance-muxusd-testnet.json` is the real entry.
 - A process with Redis down no longer hangs on shutdown: the shared Redis client of the API, the indexer and the worker is disconnected when `QUIT` fails (it fails at once with no offline queue), where before it kept reconnecting and held the process open until it was killed. Found while testing the delivery worker.
 - API key checks now run the same queries for every credential, shrinking the timing gap between an unknown and a known key prefix from 680 µs to about 100 µs.
 - The `Bearer` scheme is matched case-insensitively.
 - `npm audit` reports 0 vulnerabilities: `effect` pinned to 3.22.6 (ReDoS in a transitive Prisma CLI dependency).
 
-### Not yet implemented
-- Everything functional: contract, indexer, API, SDK, webhooks, dashboard. See the status table in the README.
+### Limitations
+
+Measured against the code and the issues on 2026-12-25, not copied from a plan.
+
+- **Testnet only.** Nothing was run on Mainnet and there is no external security audit. The only security review is our own (`docs/security/review-qa-09.md`, `docs/security/threat-model.md`: 11 threats implemented, 4 partial, 2 accepted). 15 of the 16 ADRs are still *Proposed*, awaiting the owner's approval (only ADR-0014, the Git workflow, is *Accepted*).
+- **The vault.** It accepts deposits only through a Stellar Asset Contract `transfer`; a deposit entry point for non-SAC tokens (C-07) is not built. It has no upgrade function. A transfer to a `W...` whose contract is not deployed is accepted by the SAC and the funds are stuck (measured in R-02). An `AUTH_REQUIRED` asset is refused until its issuer authorizes the vault.
+- **The indexer.** It stops at a retention gap and skips nothing, but there is no backfill beyond the RPC retention window (I-10) and no replay command (the demo rewinds the cursor). The minimum amount per asset (T-16) and the cross-endpoint `latestLedger` comparison (T-04) of the threat model are not built. One test hook in `indexer-gap.integration.test.ts` timed out at 10 s in 3 of 6 full local runs under heavy load (CI is green).
+- **Payments.** Payment requests with an expected amount (P-06) are specified, not built. Classic `M` address and memo deposits (P-08) are captured on testnet and designed, not built. Of the senders, `@stellar/stellar-sdk` 17.3.0 or later and the `stellar` CLI 30.1.0 were tested and pay a `W...` (17.2.1 and 16.4.1 do not); Freighter 5.55.0 handles one in its source but was not run, and no wallet was run (R-04, E-04), so "which wallets can pay" is still open.
+- **The SDK.** Payments and balances with pagination, contract tests against a running API (K-05), the webhook verification helper and the quickstart (K-06) are in. Nobody other than its author has read the quickstart yet (QA-08), and the SDK is not published to npm.
+- **The dashboard.** Sign-in with a pasted key (kept in memory only), overview with the live payment feed, customers and their balances, payment detail with chain evidence and ledger postings (D-05), and, with a key that has read, write and admin scopes, webhook endpoint and API key management (D-06). Every other page only reads. It was checked in a real browser against the demo stack (headless Chromium, `docs/demo/evidence/`), served by the Vite dev server; there is no hosted deployment and no end-user login, only a pasted API key.
+- **The demo.** The scenario scripts ran live on testnet on 2026-12-25 and the evidence (recordings, screenshots, explorer links, signed webhooks, ledger-to-feed timing, test output) is in `docs/demo/evidence/`, with its failed first attempts and its caveats. The runbook was rehearsed from a clean clone (RL-03; the optional `docker compose --profile app` image build was not part of it). The vault held 25.4 `MUXUSD` more on chain than the books of that run, from earlier runs before its database existed; reconciliation against a starting balance is not shown. The whole scenario runs as one command (`npm run demo:e2e`, QA-04) and passed twice in a row on clean databases, but it needs a Postgres and a Redis on the same machine and enough of the demo asset in the payers, and it is not part of CI (it spends testnet transfers). The demo is local, not a hosted environment.
+- **GitHub.** The manual testnet workflow has never run there: the repository owner has to create the `testnet` environment, its secret and its variables first.

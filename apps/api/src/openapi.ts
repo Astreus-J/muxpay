@@ -20,7 +20,7 @@ function openApiConfig(): Omit<OpenAPIObject, "paths"> {
         "Authenticate every request with `Authorization: Bearer mpk_<prefix>_<secret>`. Amounts are decimal strings of base units. " +
         "Errors are RFC 9457 `application/problem+json` with a stable `code`. The unversioned `/health` probes are public.",
     )
-    .setVersion("0.0.0")
+    .setVersion("0.1.0")
     .setLicense("Apache-2.0", "https://www.apache.org/licenses/LICENSE-2.0")
     .addServer("/", "Current host")
     .addBearerAuth(
