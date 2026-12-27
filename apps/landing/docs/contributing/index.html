@@ -11,6 +11,7 @@
     <meta property="og:type" content="article" />
     <meta property="og:title" content="Contributing to the SDK · MuxPay SDK" />
     <meta property="og:description" content="Status: Implemented. For people who change packages/sdk: how to build and test it, the rules it must keep and what to update when you add something. The repo..." />
+    <link rel="alternate" hreflang="pt-BR" href="../../pt-br/docs/contributing/index.html" />
     <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../../styles.css" />
     <link rel="stylesheet" href="../../docs.css" />
@@ -37,6 +38,10 @@
 <li><a href="../api-reference/index.html">API reference</a></li>
 <li><a href="../recipes/index.html">Recipes</a></li>
             <li><span class="pill">v0.1.0</span></li>
+            <li class="nav-lang">
+              <span aria-current="true" aria-label="English">EN</span>
+              <a lang="pt-BR" hreflang="pt-BR" href="../../pt-br/docs/contributing/index.html" aria-label="Ler esta página em português" title="Ler esta página em português">PT</a>
+            </li>
             <li>
               <a class="nav-source" href="https://github.com/Astreus-J/muxpay">Source</a>
             </li>
@@ -160,6 +165,8 @@ npm run check:docs</code></pre>
 <p>The catalog is defined in <code>@muxpay/shared</code> (<code>WEBHOOK_EVENT_TYPES</code>, the Zod schemas, a fixture in <code>packages/shared/fixtures/webhooks</code>). The SDK has its own list in <code>src/webhooks/verify.ts</code> so that it can refuse a type it was not built for; it must contain the same types. Update both, the exported types in <code>src/webhooks/index.ts</code>, the receiver docs (<a href="../webhooks/index.html#events">webhooks</a>) and the API's <a href="https://github.com/Astreus-J/muxpay/blob/develop/docs/api/README.md#webhook-events-mvp">event table</a>. A new type is a change receivers must opt into: an SDK that does not know it refuses the event on purpose.</p>
 <h2 id="changing-behaviour">Changing behaviour<a class="anchor" href="#changing-behaviour" aria-label="Link to this section">#</a></h2>
 <p>The SDK follows the API's major version. Within <code>v1</code>, changes are additive: a new method, an optional field, a new error <code>code</code>. Do not remove or rename an exported name, change the type of a field or change when something is retried without a major version, and say it in the changelog if you must. A new <code>code</code> is safe only if callers switch on <code>code</code> with a default branch, which the docs ask them to do.</p>
+<h2 id="updating-the-documentation">Updating the documentation<a class="anchor" href="#updating-the-documentation" aria-label="Link to this section">#</a></h2>
+<p>The SDK documentation exists in two languages, with the same pages, headings, tables and code blocks in the same order: English in <code>docs/sdk/*.md</code> and Portuguese in <code>docs/sdk/pt-br/*.md</code>. Change one, change the other in the same pull request. The Portuguese is written, not translated word for word: leave code, identifiers, routes, error codes and JSON fields as they are, and keep in English the terms that developers say in English (webhook, vault, endpoint). Then run <code>npm run build:site</code>, which generates the site's pages in <code>apps/landing/docs</code> and <code>apps/landing/pt-br/docs</code>, and commit them with the change; <code>npm run check:site</code> runs in CI and fails if one is out of date or a link points nowhere.</p>
 <h2 id="pull-requests">Pull requests<a class="anchor" href="#pull-requests" aria-label="Link to this section">#</a></h2>
 <p>Branch <code>feature/&lt;issue&gt;-&lt;slug&gt;</code> off <code>develop</code>; title <code>type(sdk): description</code>, in English, one scope, at most 100 characters (<code>feat(sdk): add a vaults balances method</code>); link the issue (<code>Closes #n</code>). CI must be green: <code>audit</code>, <code>docker</code>, <code>docs-and-structure</code>, <code>lint</code>, <code>pr-title</code>, <code>sdk-contract</code>, <code>secrets</code>, <code>test</code> and <code>typecheck</code>. PRs into <code>develop</code> are squash-merged; <code>main</code> and the releases follow <a href="https://github.com/Astreus-J/muxpay/blob/develop/docs/architecture/decisions/0014-git-workflow.md">ADR-0014</a>.</p>
 
@@ -181,6 +188,7 @@ npm run check:docs</code></pre>
 <li class="toc-2"><a href="#adding-a-resource">Adding a resource</a></li>
 <li class="toc-2"><a href="#adding-a-webhook-event-type">Adding a webhook event type</a></li>
 <li class="toc-2"><a href="#changing-behaviour">Changing behaviour</a></li>
+<li class="toc-2"><a href="#updating-the-documentation">Updating the documentation</a></li>
 <li class="toc-2"><a href="#pull-requests">Pull requests</a></li>
         </ul>
       </aside>

@@ -22,7 +22,7 @@
 #
 # What it does, in order: it checks the Node version and the tools, runs scripts/check-landing.mjs and prettier on the
 # page, checks that you are signed in, links the folder to the project, deploys, and then asks the new URL for the landing in both
-# languages, two documentation pages, the stylesheets, the image and the security headers. It stops at the first thing that is wrong and says what to do.
+# languages, three documentation pages, the stylesheets, the image and the security headers. It stops at the first thing that is wrong and says what to do.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -89,7 +89,7 @@ if [[ "$DRY" == 1 ]]; then
     log "  ${vc[*]} link --yes --project $PROJECT"
   fi
   log "  ${vc[*]} deploy --yes$([[ $PROD == 1 ]] && echo ' --prod')"
-  log "and then request /, /pt-br/, /docs/, /docs/quickstart/, /styles.css, /docs.css, /assets/overview.png and the security headers from the new URL."
+  log "and then request /, /pt-br/, /docs/, /docs/quickstart/, /pt-br/docs/, /styles.css, /docs.css, /assets/overview.png and the security headers from the new URL."
   exit 0
 fi
 
@@ -151,6 +151,7 @@ check "/" 'every payment, read back to the customer'
 check "/pt-br/" 'Todo pagamento, ligado ao cliente'
 check "/docs/" 'MuxPay SDK'
 check "/docs/quickstart/" 'SDK quickstart'
+check "/pt-br/docs/" 'Documentação do SDK do MuxPay'
 check "/styles.css" ""
 check "/docs.css" ""
 check "/assets/overview.png" ""

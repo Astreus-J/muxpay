@@ -157,7 +157,7 @@ function renderBlocks(lines, context) {
       const level = heading[1].length;
       const id = context.headingId(heading[2]);
       context.headings.push({ level, text: heading[2].replace(/[`*]/g, ""), id });
-      const anchor = level >= 2 ? `<a class="anchor" href="#${id}" aria-label="Link to this section">#</a>` : "";
+      const anchor = level >= 2 ? `<a class="anchor" href="#${id}" aria-label="${escapeHtml(context.anchorLabel)}">#</a>` : "";
       html += `<h${level} id="${id}">${inline(heading[2], context)}${anchor}</h${level}>\n`;
       index += 1;
       continue;
@@ -263,13 +263,14 @@ function renderList(lines, start, context) {
 /**
  * Renders Markdown to HTML.
  * @param {string} source
- * @param {{ mapLink: (href: string) => string }} options
+ * @param {{ mapLink: (href: string) => string, anchorLabel?: string }} options
  * @returns {{ html: string, headings: { level: number, text: string, id: string }[] }}
  */
 export function renderMarkdown(source, options) {
   const seen = new Map();
   const context = {
     mapLink: options.mapLink,
+    anchorLabel: options.anchorLabel ?? "Link to this section",
     headings: [],
     headingId(text) {
       const slug = slugify(text);

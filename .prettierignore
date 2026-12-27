@@ -18,3 +18,4 @@ packages/config/test/fixtures
 
 # The documentation pages are generated from docs/sdk by scripts/site/build.mjs
 apps/landing/docs
+apps/landing/pt-br/docs
