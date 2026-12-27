@@ -199,6 +199,6 @@ Look at the `sendTransaction` result: `ERROR` carries an `errorResult`. The usua
 
 **Where do I find a route that has no method?** [Recipes](recipes.md) shows the ones that exist; the full list is the [OpenAPI snapshot](../api/openapi.json).
 
-**Is it published to npm?** No. It is a workspace package of this repository.
+**Is it published to npm?** Yes: `npm install @muxpay/sdk` ([install and requirements](README.md#install-and-requirements)). It is testnet only.
 
 **Is the SDK audited, or ready for mainnet?** No. It is a hackathon MVP for Stellar testnet, and it has not been audited.

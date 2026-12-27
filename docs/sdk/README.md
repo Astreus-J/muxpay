@@ -1,6 +1,6 @@
 # MuxPay SDK
 
-Status: **Implemented** (K-01 to K-07). The SDK is a workspace package of this repository and is **not published to npm**. This is the reference for `@muxpay/sdk`: what it has, how each call behaves and what it throws. To run something first, go to the [quickstart](quickstart.md).
+Status: **Implemented** (K-01 to K-07). The SDK is published to npm as `@muxpay/sdk` (testnet only, not audited). This is the reference for `@muxpay/sdk`: what it has, how each call behaves and what it throws. To run something first, go to the [quickstart](quickstart.md).
 
 `@muxpay/sdk` is a TypeScript client for the [MuxPay API](../api/README.md), plus two helpers that need no API: one that verifies a webhook, and one that builds an unsigned Stellar transfer to a `W…` address. It has **no runtime dependencies** (ADR-0009): only the platform's `fetch` and `crypto`.
 
@@ -52,14 +52,20 @@ Details of each are in [configuration](configuration.md).
 
 ## Install and requirements
 
-The package is consumed from this repository's workspace until it is published (open question Q-02). From the repository root:
+```bash
+npm install @muxpay/sdk
+```
+
+It needs **Node 24** (the version it is tested on) or another runtime with a global `fetch` and the Web Crypto `randomUUID`. TypeScript declarations ship with it, for both `import` and `require`. The `@muxpay/sdk/stellar` entry point also needs the optional peer dependency `@stellar/stellar-sdk` 17.3.0 or later (`npm install @stellar/stellar-sdk`); nothing else does.
+
+To work on the SDK itself, use the repository's workspace instead. From the repository root:
 
 ```bash
 npm ci
 npm run build:packages
 ```
 
-Then depend on it from another workspace package (`"@muxpay/sdk": "*"`) and import it by name. It needs **Node 24** (the repository's `engines` and `.nvmrc`) or another runtime with a global `fetch` and the Web Crypto `randomUUID`. TypeScript declarations ship with it, for both `import` and `require`.
+Then depend on it from another workspace package (`"@muxpay/sdk": "*"`) and import it by name.
 
 ## Three entry points
 
