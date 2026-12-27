@@ -79,6 +79,8 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run openapi:lint
+      - name: Documentation site is up to date with docs/sdk, and the landing page and its docs link cleanly
+        run: npm run check:site
       - name: ESLint config tests
         run: npm run test -w @muxpay/config
 
