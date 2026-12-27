@@ -7,10 +7,10 @@
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0b1118" />
     <title>Documentação do SDK do MuxPay</title>
-    <meta name="description" content="Status: Implementado (K-01 a K-07). O SDK é um pacote de workspace deste repositório e não está publicado no npm. Esta é a referência do @muxpay/sdk: o que e..." />
+    <meta name="description" content="Status: Implementado (K-01 a K-07). O SDK está publicado no npm como @muxpay/sdk (só testnet, sem auditoria). Esta é a referência do @muxpay/sdk: o que ele t..." />
     <meta property="og:type" content="article" />
     <meta property="og:title" content="SDK do MuxPay · SDK do MuxPay" />
-    <meta property="og:description" content="Status: Implementado (K-01 a K-07). O SDK é um pacote de workspace deste repositório e não está publicado no npm. Esta é a referência do @muxpay/sdk: o que e..." />
+    <meta property="og:description" content="Status: Implementado (K-01 a K-07). O SDK está publicado no npm como @muxpay/sdk (só testnet, sem auditoria). Esta é a referência do @muxpay/sdk: o que ele t..." />
     <link rel="alternate" hreflang="en" href="../../docs/index.html" />
     <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../../styles.css" />
@@ -37,7 +37,7 @@
 <li><a href="quickstart/index.html">Quickstart</a></li>
 <li><a href="api-reference/index.html">Referência da API</a></li>
 <li><a href="recipes/index.html">Receitas</a></li>
-            <li><span class="pill">v0.1.2</span></li>
+            <li><span class="pill">v0.1.3</span></li>
             <li class="nav-lang">
               <span aria-current="true" aria-label="Português">PT</span>
               <a lang="en" hreflang="en" href="../../docs/index.html" aria-label="Read this page in English" title="Read this page in English">EN</a>
@@ -104,7 +104,7 @@
         <article class="doc">
           <p class="folio">Primeiros passos</p>
 <h1 id="sdk-do-muxpay">SDK do MuxPay</h1>
-<p>Status: <strong>Implementado</strong> (K-01 a K-07). O SDK é um pacote de workspace deste repositório e <strong>não está publicado no npm</strong>. Esta é a referência do <code>@muxpay/sdk</code>: o que ele tem, como cada chamada se comporta e o que ela lança. Se você quer rodar algo primeiro, vá para o <a href="quickstart/index.html">quickstart</a>.</p>
+<p>Status: <strong>Implementado</strong> (K-01 a K-07). O SDK está publicado no npm como <code>@muxpay/sdk</code> (só testnet, sem auditoria). Esta é a referência do <code>@muxpay/sdk</code>: o que ele tem, como cada chamada se comporta e o que ela lança. Se você quer rodar algo primeiro, vá para o <a href="quickstart/index.html">quickstart</a>.</p>
 <p>O <code>@muxpay/sdk</code> é um cliente TypeScript da <a href="https://github.com/Astreus-J/muxpay/blob/develop/docs/api/README.md">API do MuxPay</a>, mais dois helpers que não dependem da API: um que verifica um webhook e outro que monta uma transferência Stellar sem assinatura para um endereço <code>W…</code>. Ele <strong>não tem dependências em runtime</strong> (ADR-0009): usa só o <code>fetch</code> e o <code>crypto</code> da plataforma.</p>
 <pre class="code" data-lang="ts"><code><span class="tk-k">import</span> { MuxPay } <span class="tk-k">from</span> <span class="tk-s">&quot;@muxpay/sdk&quot;</span>;
 
@@ -149,10 +149,12 @@ console.log(destination.wAddress); <span class="tk-c">// W…: o endereço que e
 </tbody></table></div>
 <p>Os detalhes de cada um estão em <a href="configuration/index.html">configuração</a>.</p>
 <h2 id="instalação-e-requisitos">Instalação e requisitos<a class="anchor" href="#instalação-e-requisitos" aria-label="Link para esta seção">#</a></h2>
-<p>Enquanto o pacote não for publicado (pergunta em aberto Q-02), ele é consumido pelo workspace deste repositório. A partir da raiz do repositório:</p>
+<pre class="code" data-lang="bash"><code>npm install @muxpay/sdk</code></pre>
+<p>Ele precisa do <strong>Node 24</strong> (a versão em que é testado) ou de outro runtime com <code>fetch</code> global e o <code>randomUUID</code> da Web Crypto. As declarações TypeScript vêm junto, para <code>import</code> e para <code>require</code>. O ponto de entrada <code>@muxpay/sdk/stellar</code> também precisa do peer opcional <code>@stellar/stellar-sdk</code> 17.3.0 ou mais novo (<code>npm install @stellar/stellar-sdk</code>); nenhum outro precisa.</p>
+<p>Para mexer no próprio SDK, use o workspace do repositório. A partir da raiz:</p>
 <pre class="code" data-lang="bash"><code>npm ci
 npm run build:packages</code></pre>
-<p>Depois, dependa dele a partir de outro pacote do workspace (<code>&quot;@muxpay/sdk&quot;: &quot;*&quot;</code>) e importe pelo nome. Ele precisa do <strong>Node 24</strong> (o <code>engines</code> e o <code>.nvmrc</code> do repositório) ou de outro runtime com <code>fetch</code> global e o <code>randomUUID</code> da Web Crypto. As declarações TypeScript vêm junto, para <code>import</code> e para <code>require</code>.</p>
+<p>Depois, dependa dele a partir de outro pacote do workspace (<code>&quot;@muxpay/sdk&quot;: &quot;*&quot;</code>) e importe pelo nome.</p>
 <h2 id="três-pontos-de-entrada">Três pontos de entrada<a class="anchor" href="#três-pontos-de-entrada" aria-label="Link para esta seção">#</a></h2>
 <div class="table-wrap"><table>
 <thead><tr><th>Import</th><th>O que ele traz</th><th>Observações</th></tr></thead>

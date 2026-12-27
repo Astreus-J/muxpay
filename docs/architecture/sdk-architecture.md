@@ -1,6 +1,6 @@
 # SDK Architecture
 
-Package: `@muxpay/sdk` in `packages/sdk`. Status: design. Not published; the name `muxpay` on npm has not been checked (open question Q-02).
+Package: `@muxpay/sdk` in `packages/sdk`. Status: design, implemented in `packages/sdk` (reference: [docs/sdk](../sdk/README.md)). Published to npm as `@muxpay/sdk` since 0.1.2; the name `muxpay` was free on npm, and the question of keeping the name stays open (Q-02).
 
 ## Goals
 
@@ -61,7 +61,7 @@ Header: `MuxPay-Signature: t=<unix>,v1=<hex hmac-sha256>` over `"<t>.<rawBody>"`
 
 A thin, optional wrapper over `@stellar/stellar-sdk` ≥ 17.3.0 (optional peer dependency) that builds an unsigned SAC `transfer` transaction to a `W…` address (`TransactionBuilder.addSacTransferOperation`, VF-12). It **never signs and never holds keys**; the caller signs. This addresses TR-01 by making it easy for programmatic payers to pay a destination.
 
-`buildSacTransfer(input)` returns `{ transaction, xdr }`, both unsigned. It validates the `G…` source (secret keys and muxed accounts are refused), the `W…` destination, a positive integer amount as `bigint` or decimal string (never a JavaScript `number`), the sequence, the required network passphrase, and optional fee, timeout and Soroban fees. Refusals throw `SacTransferError`, a `MuxPayError` with a stable `code`, and messages never echo the rejected input. Details and usage: [package README](../../packages/sdk/README.md#sender-helper-muxpaysdkstellar).
+`buildSacTransfer(input)` returns `{ transaction, xdr }`, both unsigned. It validates the `G…` source (secret keys and muxed accounts are refused), the `W…` destination, a positive integer amount as `bigint` or decimal string (never a JavaScript `number`), the sequence, the required network passphrase, and optional fee, timeout and Soroban fees. Refusals throw `SacTransferError`, a `MuxPayError` with a stable `code`, and messages never echo the rejected input. Details and usage: [sender helper](../sdk/stellar.md).
 
 ## Packaging
 

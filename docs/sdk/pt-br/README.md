@@ -1,6 +1,6 @@
 # SDK do MuxPay
 
-Status: **Implementado** (K-01 a K-07). O SDK é um pacote de workspace deste repositório e **não está publicado no npm**. Esta é a referência do `@muxpay/sdk`: o que ele tem, como cada chamada se comporta e o que ela lança. Se você quer rodar algo primeiro, vá para o [quickstart](quickstart.md).
+Status: **Implementado** (K-01 a K-07). O SDK está publicado no npm como `@muxpay/sdk` (só testnet, sem auditoria). Esta é a referência do `@muxpay/sdk`: o que ele tem, como cada chamada se comporta e o que ela lança. Se você quer rodar algo primeiro, vá para o [quickstart](quickstart.md).
 
 O `@muxpay/sdk` é um cliente TypeScript da [API do MuxPay](../../api/README.md), mais dois helpers que não dependem da API: um que verifica um webhook e outro que monta uma transferência Stellar sem assinatura para um endereço `W…`. Ele **não tem dependências em runtime** (ADR-0009): usa só o `fetch` e o `crypto` da plataforma.
 
@@ -52,14 +52,20 @@ Os detalhes de cada um estão em [configuração](configuration.md).
 
 ## Instalação e requisitos
 
-Enquanto o pacote não for publicado (pergunta em aberto Q-02), ele é consumido pelo workspace deste repositório. A partir da raiz do repositório:
+```bash
+npm install @muxpay/sdk
+```
+
+Ele precisa do **Node 24** (a versão em que é testado) ou de outro runtime com `fetch` global e o `randomUUID` da Web Crypto. As declarações TypeScript vêm junto, para `import` e para `require`. O ponto de entrada `@muxpay/sdk/stellar` também precisa do peer opcional `@stellar/stellar-sdk` 17.3.0 ou mais novo (`npm install @stellar/stellar-sdk`); nenhum outro precisa.
+
+Para mexer no próprio SDK, use o workspace do repositório. A partir da raiz:
 
 ```bash
 npm ci
 npm run build:packages
 ```
 
-Depois, dependa dele a partir de outro pacote do workspace (`"@muxpay/sdk": "*"`) e importe pelo nome. Ele precisa do **Node 24** (o `engines` e o `.nvmrc` do repositório) ou de outro runtime com `fetch` global e o `randomUUID` da Web Crypto. As declarações TypeScript vêm junto, para `import` e para `require`.
+Depois, dependa dele a partir de outro pacote do workspace (`"@muxpay/sdk": "*"`) e importe pelo nome.
 
 ## Três pontos de entrada
 

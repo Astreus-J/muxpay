@@ -2,7 +2,7 @@
 
 **Developer-first payment identification, indexing, and reconciliation infrastructure for Stellar.**
 
-> **Status: v0.1.2, a hackathon MVP for Stellar Hacks: Full Orbit (checked against `release/0.1.2` on 2026-12-27).** The vault contract, the API, the indexer, the subledger, signed webhooks, the TypeScript SDK, the dashboard and the three-customer demo scenario are built and have run on Stellar **testnet**. Nothing here is audited or meant for mainnet, the version is tagged `v0.1.0` on GitHub, and nothing is published to npm or any other registry. Each row of the [status table](#key-capabilities-and-development-status) says what it was checked against, and the [limits](#known-limits) are listed at the end of it.
+> **Status: v0.1.3, a hackathon MVP for Stellar Hacks: Full Orbit (checked against `release/0.1.3` on 2026-12-27).** The vault contract, the API, the indexer, the subledger, signed webhooks, the TypeScript SDK, the dashboard and the three-customer demo scenario are built and have run on Stellar **testnet**. Nothing here is audited or meant for mainnet, the version is tagged `v0.1.0` on GitHub, and nothing is published to npm or any other registry. Each row of the [status table](#key-capabilities-and-development-status) says what it was checked against, and the [limits](#known-limits) are listed at the end of it.
 
 ## Problem
 
@@ -59,12 +59,12 @@ The dashboard in its current look, reading a run of the scenario on testnet (202
 
 ## Known limits
 
-Not built, or built only in part, as of v0.1.2. The [changelog](CHANGELOG.md) has the long list.
+Not built, or built only in part, as of v0.1.3. The [changelog](CHANGELOG.md) has the long list.
 
 - **Testnet only.** No mainnet deployment, no external audit, no production hosting.
 - **Single-asset demo.** The scenario pays one test asset (`MUXUSD`, with a Stellar Asset Contract). Classic deposits that reach a SAC event are captured as experiment E-06; a non-SAC deposit entry point (C-07) is not built.
 - **Indexer history.** It reads what the RPC still retains; backfill beyond that window (I-10) is not built.
-- **SDK.** Not published to npm. No methods yet for reversal, assignment, adjustments or reconciliations.
+- **SDK.** Published to npm as `@muxpay/sdk`, for testnet. No methods yet for reversal, assignment, adjustments or reconciliations.
 - **Dashboard.** Reads, plus Settings with an admin key; no payment requests with expected amounts (P-06 is specified, not built), no corrections from the UI, dark theme only.
 - **Wallets.** The pay flow was run with the `stellar` CLI and `@stellar/stellar-sdk`; Freighter was read in source but not run (R-04).
 - **Not yet done by the owner:** the `testnet` GitHub environment for the manual testnet workflow, the tag, the submission video and text.

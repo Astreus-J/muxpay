@@ -199,6 +199,6 @@ A 17.3.0 ou mais nova. Nas medições do R-04, a 17.2.1 e a 16.4.1 não consegui
 
 **Onde acho uma rota que não tem método?** As [receitas](recipes.md) mostram as que existem; a lista completa é o [snapshot OpenAPI](../../api/openapi.json).
 
-**Está publicado no npm?** Não. É um pacote de workspace deste repositório.
+**Está publicado no npm?** Está: `npm install @muxpay/sdk` ([instalação e requisitos](README.md#instalação-e-requisitos)). Só testnet.
 
 **O SDK foi auditado, ou está pronto para a mainnet?** Não. É um MVP de hackathon para a testnet da Stellar, e não foi auditado.
