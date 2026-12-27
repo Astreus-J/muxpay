@@ -62,7 +62,7 @@ Do not set the Root Directory to `apps/landing` in the dashboard and also use `s
 
 The page says what the repository can back up, and its README and [competitive positioning](../../docs/product/competitive-positioning.md) are the source. Keep it that way when you edit:
 
-- Testnet only, not audited, release v0.1.0. No "production-ready", "mainnet-ready" or "audited".
+- Testnet only, not audited, release v0.1.1. No "production-ready", "mainnet-ready" or "audited".
 - No "first" and no "only". Payers are programmatic ones (the `stellar` CLI and `@stellar/stellar-sdk` 17.3.0 or later); no wallet support is claimed.
 - The alice figures in "One transfer, read twice" are from the run of 2026-12-26: payment `01a2b28b-41f4-752c-975f-6fca2ec2482c`, transaction `1d338655…4f44`, ledger 6453628. If the run changes, change them together.
 - The SDK snippets are adapted from the [quickstart](../../docs/sdk/quickstart.md), which a test runs against the built package; if the SDK's calls change, so do they.
