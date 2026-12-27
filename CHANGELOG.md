@@ -4,6 +4,14 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-27
+
+A patch release that makes the SDK publishable. **Nothing changed in the API, the indexer or the vault contract** (`git diff v0.1.1..release/0.1.2` touches no file under `apps/api/src`, `contracts` or the other packages except the version numbers). Testnet only, as before.
+
+### Changed
+
+- `@muxpay/sdk` can be published to npm (**not published yet**: the owner publishes it with their own npm login after this release). The package is no longer `private` and says it is public; it has `repository`, `homepage`, `bugs`, `keywords` and `engines` (Node 24, the only version we test), and `prepublishOnly` builds it. The published declaration files used to import their types from `@muxpay/shared`, a private package that is never published, so anyone installing the SDK would have had no types. The build now ends with `scripts/inline-shared-types.mjs`, which writes the 49 types the SDK uses as plain TypeScript (`dist/*/shared-types.d.ts`, no Zod) and points the declaration files at it; it fails the build if the generated types stop being mutually assignable with the originals. A test checks that no declaration file imports `@muxpay/shared` or Zod. The tarball was installed in an empty project and imported as ESM and CommonJS and type-checked under `strict` with `skipLibCheck` off.
+
 ## [0.1.1] - 2026-12-27
 
 A patch release for the site and the look. **Nothing changed in the API, the SDK, the indexer or the vault contract** (`git diff v0.1.0..release/0.1.1` touches no file under `apps/api/src`, `packages` or `contracts` except the version numbers), and the built vault Wasm hash is the same as in 0.1.0 (`3d10b58a…a1eb`, checked by building it with `scripts/vault-wasm-hash.sh`). Testnet only, as before.

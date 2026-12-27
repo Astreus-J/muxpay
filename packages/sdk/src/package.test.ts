@@ -79,6 +79,25 @@ describe("built package", { timeout: 120_000 }, () => {
     }
   });
 
+  it("ships declaration files that need neither @muxpay/shared (never published) nor Zod", () => {
+    for (const build of ["esm", "cjs"]) {
+      const declarations = readdirSync(path.join(distDir, build), { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".d.ts"));
+      expect(declarations).toContain("shared-types.d.ts");
+      for (const file of declarations) {
+        const text = readFileSync(path.join(distDir, build, file), "utf8");
+        expect({
+          file,
+          specifiers: [...text.matchAll(/\bfrom\s+"([^"]+)"/g)]
+            .map((match) => match[1])
+            .filter((s) => s === "@muxpay/shared" || s === "zod" || s?.startsWith("zod/")),
+        }).toEqual({ file, specifiers: [] });
+      }
+      const types = readFileSync(path.join(distDir, build, "shared-types.d.ts"), "utf8");
+      expect(types).not.toMatch(/\bz\.|from "zod/);
+      expect(types).toContain("export type Customer =");
+    }
+  });
+
   it("verifies a webhook through the webhooks subpath, imported and required", () => {
     const run = (flags: string[], code: string): string =>
       execFileSync(process.execPath, [...flags, "--eval", code], { cwd: packageDir, encoding: "utf8" }).trim();
