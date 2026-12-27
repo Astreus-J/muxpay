@@ -1,0 +1,81 @@
+{
+  "rpc": "https://soroban-testnet.stellar.org",
+  "contract": "(all contracts)",
+  "health": {
+    "status": "healthy",
+    "latestLedger": 6314509,
+    "latestLedgerCloseTime": "1797596200",
+    "oldestLedger": 6193550,
+    "oldestLedgerCloseTime": "1796991401",
+    "ledgerRetentionWindow": 120960
+  },
+  "secondsPerLedger": 5.000033069056457,
+  "window": {
+    "startLedger": 6312489,
+    "endLedger": 6314489,
+    "ledgers": 2000,
+    "pages": 31,
+    "events": 30129,
+    "ms": 7472
+  },
+  "ordering": {
+    "uniqueIds": true,
+    "idsStrictlyIncreasing": true,
+    "ledgersNonDecreasing": true,
+    "idFormat": "0027111933811363840-0000000000",
+    "eventsBeyondLatestLedger": 0,
+    "idEncodesLedger": true
+  },
+  "resume": {
+    "pageLimit": 100,
+    "resumesFromCursor": 301,
+    "eventsViaResume": 30129,
+    "eventsSinglePass": 30129,
+    "identicalIdSequence": true,
+    "cursorEqualsLastEventId": true
+  },
+  "stability": {
+    "sameEventCount": true,
+    "identicalContent": true
+  },
+  "outsideWindow": {
+    "belowOldest": {
+      "code": -32600,
+      "message": "startLedger must be within the ledger range: 6193564 - 6314523"
+    },
+    "aboveLatest": {
+      "code": -32600,
+      "message": "startLedger must be within the ledger range: 6193564 - 6314523"
+    },
+    "startLedgerZero": {
+      "code": -32602,
+      "message": "startLedger must be positive"
+    }
+  },
+  "volume": {
+    "transferEvents": 30129,
+    "ledgers": 2000,
+    "eventsPerLedgerAvg": 15.065,
+    "ledgersWithEvents": 1998,
+    "perLedgerWhenNonEmpty": {
+      "p50": 14,
+      "p95": 30,
+      "max": 98
+    },
+    "eventsPerHourAvg": 10846
+  },
+  "shapes": {
+    "valueKinds": {
+      "scvI128": 28921,
+      "scvMap": 1194,
+      "scvVec": 13,
+      "scvU32": 1
+    },
+    "topicCounts": {
+      "1": 12,
+      "3": 196,
+      "4": 29921
+    }
+  },
+  "rpcCalls": 368
+}

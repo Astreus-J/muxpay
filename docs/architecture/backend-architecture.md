@@ -1,14 +1,14 @@
 # Backend Architecture
 
-Status: design. Stack versions verified 2026-12-17 (VF-20); compatibility is spike R-05.
+Status: design, built as the API, indexer and worker of the MVP. Stack versions verified 2026-12-17 (VF-20); compatibility checked in spike R-05 and by the build.
 
 ## Process model
 
 One NestJS codebase in `apps/api`, three entry points sharing modules:
 
-| Entry | Command (planned) | Role |
+| Entry | Command | Role |
 |---|---|---|
-| `main.ts` | `node dist/main` | HTTP API |
+| `main.ts` | `node dist/main.js` | HTTP API |
 | `indexer.ts` | `node dist/indexer` | Long-running ingestion loop (NestJS application context, no HTTP) |
 | `worker.ts` | `node dist/worker` | BullMQ webhook delivery |
 
@@ -28,9 +28,10 @@ apps/api/src/
   ledger/        accounts, journals, postings (write API is internal, called by indexer)
   indexer/       poller, matcher, checkpointing
   webhooks/      endpoints, outbox, signing, dispatcher, delivery log
-  reconciliation/ (P1)
+  reconciliation/ vault balance on chain versus the subledger, lag-aware (P-04)
   audit/         (P1)
   health/
+  metrics/       indexer lag and outbox backlog read from Postgres: internal metrics listener, readiness `indexer` field (I-08)
 ```
 
 Dependency rule: `payments`, `ledger`, `indexer`, `webhooks` depend on `packages/stellar` and `packages/shared`. Controllers never touch Prisma directly. Modules expose services; cross-module access goes through services, never through another module's tables.
@@ -57,7 +58,7 @@ An `ApiKeyGuard` resolves the key to `{ tenantId, scopes, keyId }` and attaches 
 - Ids: UUIDv7 for MuxPay entities; Stellar ids are strings.
 - Idempotency: `Idempotency-Key` header on `POST` mutations.
 - Request id: `X-Request-Id` accepted or generated; logged and returned.
-- OpenAPI: generated from Zod schemas (`nestjs-zod`) and served at `/v1/openapi.json`; `/docs` UI in non-production only.
+- OpenAPI 3.0.0 generated from Zod schemas (`nestjs-zod`) and served at `/v1/openapi.json`; `/docs` UI in non-production only. The committed snapshot `docs/api/openapi.json` is checked by the snapshot test and validated with Redocly (`npm run openapi:snapshot`, `npm run openapi:lint`); public `/health/live` and `/health/ready` probes are documented as unversioned operations.
 
 ## Validation (ADR-0005)
 

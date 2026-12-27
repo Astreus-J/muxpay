@@ -1,0 +1,23 @@
+asset    MUXUSD 01a2aec0-766c-700d-a035-45fb49ef0dfa (SAC CBOA6VGDWRBWS5SCI74HEJKQKTMRFY6EWO4KGPUIHAMR2VRPJCEIPTPZ)
+vault    01a2aec0-777a-70fd-8892-c15dd36ebc40 (contract CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG, wasm 2ffaed6076f0f033da210c4fb1d98b315857c73ec686ab517ff54dc209ffefba)
+customer alice  found   01a2aec0-77dd-755c-80ad-64bad8263768  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK
+customer bob    found   01a2aec0-783d-7180-912d-402e54e4640a  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAJW4K
+customer carol  found   01a2aec0-78a5-719a-a991-27a1b5372cfc  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAANGNK
+
+== restart ==
+before   raw_events 11, payments 7 (2 unattributed), journals 7, postings 14
+pay      2 MUXUSD to restart-a, indexer running
+stop     the indexer
+pay      3 MUXUSD to restart-b, indexer down
+down     tx be1d3cb94417c81c0ec9e5ef0b0f0e6172fd7690fc53d94ba115184d797cd436 is in ledger 6441212; the API has no payment for it yet
+start    the indexer
+after    raw_events 13, payments 9 (2 unattributed), journals 9, postings 18
+
+Evidence
+restart
+  payment 01a2aed7-f1e3-7288-b4b0-2cf366f4902a before the stop, payment 01a2aed8-165b-7728-9133-c9eec997c18d made while the indexer was down and recorded after it came back
+  rows added: raw_events 2, payments 2, journals 2, postings 4 (two payments, nothing doubled)
+  before: raw_events 11, payments 7 (2 unattributed), journals 7, postings 14
+  after:  raw_events 13, payments 9 (2 unattributed), journals 9, postings 18
+
+All resilience beats passed.

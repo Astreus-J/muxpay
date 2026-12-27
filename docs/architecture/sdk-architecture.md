@@ -24,12 +24,12 @@ for await (const p of muxpay.payments.list({ customerId: customer.id })) {
   console.log(p.id, p.amount, p.txHash);
 }
 
-const event = muxpay.webhooks.verify(rawBody, headers['muxpay-signature'], endpointSecret);
+const event = verifyWebhook(rawBody, headers['muxpay-signature'], endpointSecret); // import { verifyWebhook } from '@muxpay/sdk/webhooks'
 ```
 
 ## Resources (MVP)
 
-`customers`, `vaults`, `assets`, `destinations`, `payments`, `webhookEndpoints`, `webhooks.verify` (static helper, no network), `reconciliation` (P1).
+`customers`, `vaults`, `assets`, `destinations`, `payments`, `webhookEndpoints`, `verifyWebhook` (a pure function on the `@muxpay/sdk/webhooks` subpath, no network; a subpath because it needs `node:crypto` and the root stays browser-safe), `reconciliation` (P1).
 
 Each method: typed input and output from `@muxpay/shared` Zod types; `list` returns an async iterable with a `.page()` escape hatch.
 
@@ -39,17 +39,18 @@ Each method: typed input and output from `@muxpay/shared` Zod types; `list` retu
 MuxPayError
 ├── MuxPayApiError        status, code, requestId, problem (RFC 9457 body)
 │   ├── AuthenticationError (401)   PermissionError (403)   NotFoundError (404)
-│   ├── ValidationError (422)       RateLimitError (429, retryAfter)    ConflictError (409)
+│   ├── ValidationError (code validation_failed, sent as 400)   RateLimitError (429, retryAfter)    ConflictError (409)
 ├── MuxPayConnectionError network failure or timeout
 └── MuxPaySignatureError  webhook verification failure
 ```
 
-`code` values are the same stable strings as the API (`packages/shared`).
+`code` values are the same stable strings as the API (`API_ERROR_CODES` in `packages/shared`; a test in `apps/api` keeps the API's list equal to it). `apiErrorFor` picks the class from the status, except that `validation_failed` is always a `ValidationError`.
 
 ## Retry and idempotency
 
 - Retries: network errors, `429`, `5xx`, with exponential backoff and jitter, honoring `Retry-After`.
 - Mutating calls send a generated `Idempotency-Key` (UUID) **reused across retries** of the same call; callers may pass their own.
+- A call can opt out with `idempotencyKey: false`, for routes that refuse the header (`POST /v1/webhook-endpoints`). A mutating call without a key is retried only on `429`, never after a network error, a timeout or a `5xx`.
 - No retry on `4xx` other than `429`.
 
 ## Webhook verification
@@ -58,12 +59,14 @@ Header: `MuxPay-Signature: t=<unix>,v1=<hex hmac-sha256>` over `"<t>.<rawBody>"`
 
 ## Sender helper (subpath `@muxpay/sdk/stellar`)
 
-A thin, optional wrapper over `@stellar/stellar-sdk` ≥ 17.3.0 (peer dependency) that builds an unsigned SAC `transfer` transaction to a `W…` address (`TransactionBuilder.addSacTransferOperation`, VF-12). It **never signs and never holds keys**; the caller signs. This addresses TR-01 by making it easy for programmatic payers to pay a destination.
+A thin, optional wrapper over `@stellar/stellar-sdk` ≥ 17.3.0 (optional peer dependency) that builds an unsigned SAC `transfer` transaction to a `W…` address (`TransactionBuilder.addSacTransferOperation`, VF-12). It **never signs and never holds keys**; the caller signs. This addresses TR-01 by making it easy for programmatic payers to pay a destination.
+
+`buildSacTransfer(input)` returns `{ transaction, xdr }`, both unsigned. It validates the `G…` source (secret keys and muxed accounts are refused), the `W…` destination, a positive integer amount as `bigint` or decimal string (never a JavaScript `number`), the sequence, the required network passphrase, and optional fee, timeout and Soroban fees. Refusals throw `SacTransferError`, a `MuxPayError` with a stable `code`, and messages never echo the rejected input. Details and usage: [package README](../../packages/sdk/README.md#sender-helper-muxpaysdkstellar).
 
 ## Packaging
 
 - Source: TypeScript strict. Build: `tsc` (or `tsup`) to dual **ESM + CJS** with `exports` map and `.d.ts`.
-- Runtime dependencies: none beyond platform `fetch` and `crypto`. Types come from `@muxpay/shared`, bundled in the SDK build so the SDK is self-contained.
+- Runtime dependencies: none beyond platform `fetch` and `crypto` at the root; the `./stellar` subpath declares only the optional `@stellar/stellar-sdk` peer. Types come from `@muxpay/shared`, bundled in the SDK build so the SDK is self-contained.
 - Versioning: SemVer, in lockstep with the API major (`v1`). Unreleased during the hackathon; consumed from the workspace.
 - Docs: README quickstart, per-resource examples in `packages/sdk/examples`, generated API reference later.
 

@@ -1,0 +1,89 @@
+{
+  "rpc": "https://soroban-testnet.stellar.org",
+  "health": {
+    "status": "healthy",
+    "latestLedger": 6314537,
+    "latestLedgerCloseTime": "1797596340",
+    "oldestLedger": 6193578,
+    "oldestLedgerCloseTime": "1796991541",
+    "ledgerRetentionWindow": 120960
+  },
+  "emptyPage": {
+    "events": 0,
+    "cursor": "0027120734199349247-4294967295",
+    "cursorLedger": 6314537,
+    "responseLatestLedger": 6314537,
+    "cursorIsAtTip": true
+  },
+  "resumeFromEmptyPageCursor": {
+    "events": 0,
+    "cursorLedger": 6314537
+  },
+  "boundedRangeEmpty": {
+    "cursorLedger": 6314496,
+    "endLedger": 6314497
+  },
+  "rejections": {
+    "cursorPlusStartLedger": {
+      "code": -32602,
+      "message": "ledger ranges and cursor cannot both be set"
+    },
+    "cursorPlusEndLedger": {
+      "code": -32602,
+      "message": "ledger ranges and cursor cannot both be set"
+    },
+    "badCursor": {
+      "code": -32602,
+      "message": "invalid parameters",
+      "data": "invalid event id garbage"
+    },
+    "limitAbove10000": {
+      "code": -32602,
+      "message": "limit must not exceed 10000"
+    },
+    "noRangeNoCursor": {
+      "code": -32602,
+      "message": "startLedger must be positive"
+    },
+    "sixFilters": {
+      "code": -32602,
+      "message": "maximum 5 filters per request"
+    },
+    "sixContractIds": {
+      "code": -32602,
+      "message": "filter 1 invalid: maximum 5 contract IDs per filter"
+    }
+  },
+  "endLedger": {
+    "ledgerUnderTest": 6314338,
+    "startL_endLplus1": [
+      6314338
+    ],
+    "startL_endL": [],
+    "startL_endLplus2": [
+      6314338,
+      6314339
+    ]
+  },
+  "cursorOutsideWindow": {
+    "oldestLedger": 6193578,
+    "belowOldestBy1000": {
+      "code": -32600,
+      "message": "startLedger must be within the ledger range: 6193578 - 6314537"
+    },
+    "justBelowOldest": {
+      "code": -32600,
+      "message": "startLedger must be within the ledger range: 6193578 - 6314537"
+    },
+    "atOldestPlus5": {
+      "events": 0,
+      "cursorLedger": 6203582,
+      "oldestLedger": 6193578,
+      "scanSpanLedgers": 9999
+    },
+    "aboveLatestBy1000": {
+      "code": -32600,
+      "message": "startLedger must be within the ledger range: 6193578 - 6314537"
+    }
+  }
+}

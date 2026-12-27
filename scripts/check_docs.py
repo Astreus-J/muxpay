@@ -3,7 +3,7 @@
 
 Checks:
   1. Required files exist and are non-empty.
-  2. Relative Markdown links resolve to existing files.
+  2. Relative Markdown links resolve to existing files, and a `#fragment` names a heading of the file it points to.
   3. Issue ids mentioned in docs exist in the planning manifest (catches stale references).
   4. No secret-looking material (Stellar secret seeds, private key blocks, common token prefixes).
 
@@ -21,7 +21,7 @@ import github_planning as gp  # noqa: E402
 
 REQUIRED = """
 README.md LICENSE CONTRIBUTING.md SECURITY.md CHANGELOG.md .gitignore .env.example
-.github/PULL_REQUEST_TEMPLATE.md .github/workflows/ci.yml
+.github/PULL_REQUEST_TEMPLATE.md .github/workflows/ci.yml .github/dependabot.yml
 .github/ISSUE_TEMPLATE/bug_report.yml .github/ISSUE_TEMPLATE/feature_request.yml
 docs/README.md
 docs/research/ecosystem-analysis.md docs/research/technical-validation.md
@@ -57,6 +57,41 @@ SECRET_PATTERNS = [
 ]
 
 SKIP_DIRS = {".git", "node_modules", "target", "dist"}
+
+FENCE_RE = re.compile(r"^ {0,3}(```|~~~)")
+HEADING_RE = re.compile(r"^ {0,3}#{1,6}\s+(.*?)\s*#*\s*$")
+INLINE_MARKUP_RE = re.compile(r"[`*]|<[^>]*>")
+MD_LINK_TEXT_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+
+
+def slugify(heading: str) -> str:
+    """The anchor GitHub gives a heading: link text kept, markup dropped, lower case, punctuation removed, spaces to hyphens."""
+    text = MD_LINK_TEXT_RE.sub(r"\1", heading)
+    text = INLINE_MARKUP_RE.sub("", text).strip().lower()
+    text = re.sub(r"[^\w\- ]", "", text, flags=re.UNICODE)
+    return text.replace(" ", "-")
+
+
+def anchors_of(markdown: str) -> set[str]:
+    """Every anchor of a Markdown file: its headings (outside code fences), with GitHub's `-1`, `-2` suffix for repeats."""
+    seen: dict[str, int] = {}
+    anchors: set[str] = set()
+    fence = None
+    for line in markdown.splitlines():
+        marker = FENCE_RE.match(line)
+        if marker:
+            fence = None if fence == marker.group(1) else (fence or marker.group(1))
+            continue
+        if fence:
+            continue
+        heading = HEADING_RE.match(line)
+        if not heading:
+            continue
+        slug = slugify(heading.group(1))
+        count = seen.get(slug, 0)
+        seen[slug] = count + 1
+        anchors.add(slug if count == 0 else f"{slug}-{count}")
+    return anchors
 
 
 def text_files():
@@ -103,13 +138,16 @@ def main() -> int:
         if p.suffix == ".md":
             for m in LINK_RE.finditer(body):
                 target = m.group(1)
-                if target.startswith(("http://", "https://", "mailto:", "#")):
+                if target.startswith(("http://", "https://", "mailto:")):
                     continue
-                path = target.split("#", 1)[0]
-                if not path:
-                    continue
-                if not (p.parent / path).resolve().exists():
+                path, _, fragment = target.partition("#")
+                destination = p if not path else (p.parent / path).resolve()
+                if path and not destination.exists():
                     errors.append(f"{rel}: broken link -> {target}")
+                    continue
+                if fragment and destination.suffix == ".md" and destination.is_file():
+                    if fragment.lower() not in anchors_of(destination.read_text()):
+                        errors.append(f"{rel}: no heading for the anchor -> {target}")
             # issue ids only matter in docs, not in the manifest/index itself (already validated)
             if rel.parts[0] in {"docs", "README.md"} or str(rel) in {"README.md", "CONTRIBUTING.md"}:
                 for m in ISSUE_RE.finditer(body):

@@ -1,0 +1,16 @@
+asset    MUXUSD 01a2aec0-766c-700d-a035-45fb49ef0dfa (SAC CBOA6VGDWRBWS5SCI74HEJKQKTMRFY6EWO4KGPUIHAMR2VRPJCEIPTPZ)
+vault    01a2aec0-777a-70fd-8892-c15dd36ebc40 (contract CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG, wasm 2ffaed6076f0f033da210c4fb1d98b315857c73ec686ab517ff54dc209ffefba)
+customer alice  found   01a2aec0-77dd-755c-80ad-64bad8263768  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK
+customer bob    found   01a2aec0-783d-7180-912d-402e54e4640a  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAJW4K
+customer carol  found   01a2aec0-78a5-719a-a991-27a1b5372cfc  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAANGNK
+
+== unattributed ==
+pay      1.5 MUXUSD from GDQR42NNHOOCQ7E3BYXIFZ5SH42EIP3QVNRANV6M2ESCODMGOAPCVJW7 to the plain vault address
+sent     488984342216ede0f8090ab6c219bb953c5ad987b357225c519f663cc2df3182 (ledger 6440949); waiting for the indexer
+pay      2.5 MUXUSD from GDQR42NNHOOCQ7E3BYXIFZ5SH42EIP3QVNRANV6M2ESCODMGOAPCVJW7 to the W address with the unissued id 4000000000000
+sent     379320ba26d57c5dcc2a945357a38e2caa553db69ff0b5315146400b33ecead6 (ledger 6440950); waiting for the indexer
+
+== restart ==
+before   raw_events 7, payments 5 (2 unattributed), journals 5, postings 10
+pay      2 MUXUSD to restart-a, indexer running
+ERROR: The payment f420175d5e56d4f4d76cede0b9e7a5396f7bcb36d7c6ee6a15b43482e91bedae failed on the network.

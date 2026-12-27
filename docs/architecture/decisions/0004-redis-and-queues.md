@@ -20,3 +20,12 @@ Webhook delivery needs retries, delays and concurrency control. Rate limiting ne
 + A Redis outage delays deliveries but loses none.
 − Two places hold delivery timing; the reconciler must be correct and tested.
 − BullMQ 6.x compatibility to be confirmed in R-05.
+
+## Amendment 2026-12-18 (spike R-05)
+BullMQ 6.7.16 works with `@nestjs/bullmq` 12.0.2. In native ESM, install `ioredis` and pass a constructed client with `maxRetriesPerRequest: null` (VF-35). Delayed jobs fired about 45 to 70 ms after the requested delay. The outbox remains the source of truth; this only confirms the delivery scheduler runs.
+
+## Amendment 2026-12-19 (W-05)
+- The queue is `webhook-deliveries` and a job is `{ deliveryId }` with the id `<delivery id>_<attempts made>`: adding it twice is a no-op, and each attempt has its own id (BullMQ does not accept `:` in an id). After a failed attempt the worker queues the next one with the scheduled delay.
+- The **reconciler** reads Postgres when the worker starts and every `WEBHOOK_RECONCILE_INTERVAL_MS` (5 s by default) and queues what is due, oldest first, up to 500 rows a page and 20 pages a pass. It is also how a delivery written by the indexer's transaction, which nobody queues, reaches the worker: a new delivery waits for the next pass, at most the interval. Queue delays give the retries their second; the reconciler gives the guarantee.
+- Whether a job sends anything is decided in Postgres by the claim (ADR-0012), never by the queue: losing, duplicating or replaying jobs cannot send an attempt twice.
+- BullMQ uses its own ioredis connection with `maxRetriesPerRequest: null` (VF-35). While Redis is down the worker's commands wait for it to return; the API's probe client keeps failing fast.

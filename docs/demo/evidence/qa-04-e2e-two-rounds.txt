@@ -1,0 +1,233 @@
+
+> muxpay@0.0.0 demo:e2e
+> node scripts/demo/e2e-run.ts --rounds 2
+
+
+=== round 1 of 2: a clean database ===
+database    created, empty
+migrations  applied
+stack       api, indexer and worker up at http://127.0.0.1:41861
+
+--- round 1: setup ---
+No API key in MUXPAY_API_KEY or .env.demo.tenant: creating the tenant "acme-pay".
+Kept the key in .env.demo.tenant (not printed).
+asset    MUXUSD 01a2af0a-3ce2-76e8-b4c1-66e5129d03df (SAC CBOA6VGDWRBWS5SCI74HEJKQKTMRFY6EWO4KGPUIHAMR2VRPJCEIPTPZ)
+vault    01a2af0a-3dd3-7614-bd78-29a46653b79c (contract CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG, wasm 2ffaed6076f0f033da210c4fb1d98b315857c73ec686ab517ff54dc209ffefba)
+customer alice  created 01a2af0a-3e2a-7378-9074-a56fa2a365fa  destination created WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK
+customer bob    created 01a2af0a-3e8e-771a-b093-3e5c91f76400  destination created WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAJW4K
+customer carol  created 01a2af0a-3ee7-7464-a72a-6098407de060  destination created WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAANGNK
+Setup done. Next: node scripts/demo/run.ts
+
+--- round 1: run ---
+asset    MUXUSD 01a2af0a-3ce2-76e8-b4c1-66e5129d03df (SAC CBOA6VGDWRBWS5SCI74HEJKQKTMRFY6EWO4KGPUIHAMR2VRPJCEIPTPZ)
+vault    01a2af0a-3dd3-7614-bd78-29a46653b79c (contract CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG, wasm 2ffaed6076f0f033da210c4fb1d98b315857c73ec686ab517ff54dc209ffefba)
+customer alice  found   01a2af0a-3e2a-7378-9074-a56fa2a365fa  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK
+customer bob    found   01a2af0a-3e8e-771a-b093-3e5c91f76400  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAJW4K
+customer carol  found   01a2af0a-3ee7-7464-a72a-6098407de060  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAANGNK
+pay      alice: 25 MUXUSD from GAS2D2AY6Q5LRQ6ESDFSR5COKYFKQ42Y3VPGYB2GOOCCNZJEOSZC55HZ to WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK
+sent     bac1e7702c2a7396985b4fb4dd9cf3ba9f792edce0a9cdbaa7a2f369b023eb10 (ledger 6441872); waiting for the indexer
+pay      bob: 40 MUXUSD from GABHTESWAE6P4LPS2VQDTAUHBROUOM3CFWSX72TNKRTCTDP3EAMSOI7V to WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAJW4K
+sent     3bad1dac720654342156fee0d2628e82c378a8b5de05235a4a2cf54efe6d94cc (ledger 6441873); waiting for the indexer
+pay      carol: 7.5 MUXUSD from GDQR42NNHOOCQ7E3BYXIFZ5SH42EIP3QVNRANV6M2ESCODMGOAPCVJW7 to WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAANGNK
+sent     6047c62e30509210abf3fce4226b789a5cc0549c529bad038f39df7e86e497fc (ledger 6441874); waiting for the indexer
+
+Evidence (testnet, MUXUSD)
+vault CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG  https://stellar.expert/explorer/testnet/contract/CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG
+
+alice  paid    25 MUXUSD  to WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK
+       payment 01a2af0a-5b70-76fb-8ac1-ca2d67dbd6b1  confirmed  ledger 6441872  sent in this run
+       tx bac1e7702c2a7396985b4fb4dd9cf3ba9f792edce0a9cdbaa7a2f369b023eb10  https://stellar.expert/explorer/testnet/tx/bac1e7702c2a7396985b4fb4dd9cf3ba9f792edce0a9cdbaa7a2f369b023eb10
+       balance of alice: 25 MUXUSD
+bob    paid    40 MUXUSD  to WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAJW4K
+       payment 01a2af0a-6dee-74e8-a502-b189e23899db  confirmed  ledger 6441873  sent in this run
+       tx 3bad1dac720654342156fee0d2628e82c378a8b5de05235a4a2cf54efe6d94cc  https://stellar.expert/explorer/testnet/tx/3bad1dac720654342156fee0d2628e82c378a8b5de05235a4a2cf54efe6d94cc
+       balance of bob: 40 MUXUSD
+carol  paid   7.5 MUXUSD  to WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAANGNK
+       payment 01a2af0a-8184-7471-ac51-caea1b1457c3  confirmed  ledger 6441874  sent in this run
+       tx 6047c62e30509210abf3fce4226b789a5cc0549c529bad038f39df7e86e497fc  https://stellar.expert/explorer/testnet/tx/6047c62e30509210abf3fce4226b789a5cc0549c529bad038f39df7e86e497fc
+       balance of carol: 7.5 MUXUSD
+
+vault holds 72.5 MUXUSD by the ledger: 72.5 attributed, 0 unattributed
+payments recorded for this tenant: 3
+
+Three payments confirmed and attributed to the customers who paid.
+check       3 payments in the database, as expected
+
+--- round 1: resilience ---
+asset    MUXUSD 01a2af0a-3ce2-76e8-b4c1-66e5129d03df (SAC CBOA6VGDWRBWS5SCI74HEJKQKTMRFY6EWO4KGPUIHAMR2VRPJCEIPTPZ)
+vault    01a2af0a-3dd3-7614-bd78-29a46653b79c (contract CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG, wasm 2ffaed6076f0f033da210c4fb1d98b315857c73ec686ab517ff54dc209ffefba)
+customer alice  found   01a2af0a-3e2a-7378-9074-a56fa2a365fa  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK
+customer bob    found   01a2af0a-3e8e-771a-b093-3e5c91f76400  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAJW4K
+customer carol  found   01a2af0a-3ee7-7464-a72a-6098407de060  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAANGNK
+
+== unattributed ==
+pay      1.5 MUXUSD from GDQR42NNHOOCQ7E3BYXIFZ5SH42EIP3QVNRANV6M2ESCODMGOAPCVJW7 to the plain vault address
+sent     f5307cfb9653ce19ed744f0398ec7e8fd6d8297ba22de85053714caebd5d6515 (ledger 6441875); waiting for the indexer
+pay      2.5 MUXUSD from GDQR42NNHOOCQ7E3BYXIFZ5SH42EIP3QVNRANV6M2ESCODMGOAPCVJW7 to the W address with the unissued id 4000000000000
+sent     dd5b84e6a6abab07b859fe321672fedd6bd027332e9c3ddcc77da591703aae70 (ledger 6441876); waiting for the indexer
+
+== restart ==
+before   raw_events 5, payments 5 (2 unattributed), journals 5, postings 10
+pay      2 MUXUSD to restart-a, indexer running
+stop     the indexer
+pay      3 MUXUSD to restart-b, indexer down
+down     tx 71db0656b50450d49149b26db633e8f5a6e31cb11e4abfc7056619aa3b67ad70 is in ledger 6441878; the API has no payment for it yet
+start    the indexer
+after    raw_events 7, payments 7 (2 unattributed), journals 7, postings 14
+
+== replay ==
+before   raw_events 7, payments 7 (2 unattributed), journals 7, postings 14
+stop     the indexer
+rewind   stellar:testnet:sac-events: ledger 6441879 to 6441871
+start    the indexer
+after    raw_events 7, payments 7 (2 unattributed), journals 7, postings 14
+
+== isolation ==
+No key for the second tenant in .env.demo.other: creating the tenant "other-co".
+GET /customers/01a2af0a-3e2a-7378-9074-a56fa2a365fa  first tenant 200, second tenant 404
+GET /customers/01a2af0a-3e2a-7378-9074-a56fa2a365fa/balances  first tenant 200, second tenant 404
+GET /payments/01a2af0a-5b70-76fb-8ac1-ca2d67dbd6b1  first tenant 200, second tenant 404
+GET /vaults/01a2af0a-3dd3-7614-bd78-29a46653b79c/balances  first tenant 200, second tenant 404
+
+Evidence
+unattributed
+  plain vault address: payment 01a2af0a-94a3-7671-9c90-bae5a096470c unattributed, no customer, 1.5 MUXUSD, tx f5307cfb9653ce19ed744f0398ec7e8fd6d8297ba22de85053714caebd5d6515
+  W address with the unissued id 4000000000000: payment 01a2af0a-a727-726d-be3c-ce6cabd53ee3 unattributed, no customer, 2.5 MUXUSD, tx dd5b84e6a6abab07b859fe321672fedd6bd027332e9c3ddcc77da591703aae70
+restart
+  payment 01a2af0a-baa9-708e-b625-dae141697220 before the stop, payment 01a2af0a-e4c1-7274-ae73-9505312df94c made while the indexer was down and recorded after it came back
+  rows added: raw_events 2, payments 2, journals 2, postings 4 (two payments, nothing doubled)
+  before: raw_events 5, payments 5 (2 unattributed), journals 5, postings 10
+  after:  raw_events 7, payments 7 (2 unattributed), journals 7, postings 14
+replay
+  the cursor went back to ledger 6441871 and the indexer read forward again to ledger 6441879
+  before: raw_events 7, payments 7 (2 unattributed), journals 7, postings 14
+  after:  raw_events 7, payments 7 (2 unattributed), journals 7, postings 14
+  the rows and the content of every payment are identical
+isolation
+  GET /customers/01a2af0a-3e2a-7378-9074-a56fa2a365fa: 200 for the owner, 404 for the second tenant
+  GET /customers/01a2af0a-3e2a-7378-9074-a56fa2a365fa/balances: 200 for the owner, 404 for the second tenant
+  GET /payments/01a2af0a-5b70-76fb-8ac1-ca2d67dbd6b1: 200 for the owner, 404 for the second tenant
+  GET /vaults/01a2af0a-3dd3-7614-bd78-29a46653b79c/balances: 200 for the owner, 404 for the second tenant
+  the second tenant's own lists of customers and payments are empty
+
+All resilience beats passed.
+check       7 payments in the database, as expected
+
+clean-up    processes stopped, database dropped, tenant files removed
+
+=== round 2 of 2: a clean database ===
+database    created, empty
+migrations  applied
+stack       api, indexer and worker up at http://127.0.0.1:41207
+
+--- round 2: setup ---
+No API key in MUXPAY_API_KEY or .env.demo.tenant: creating the tenant "acme-pay".
+Kept the key in .env.demo.tenant (not printed).
+asset    MUXUSD 01a2af0b-1747-77a9-be23-e7a0ebb8f0d1 (SAC CBOA6VGDWRBWS5SCI74HEJKQKTMRFY6EWO4KGPUIHAMR2VRPJCEIPTPZ)
+vault    01a2af0b-1855-739e-987b-bb98f43bf68e (contract CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG, wasm 2ffaed6076f0f033da210c4fb1d98b315857c73ec686ab517ff54dc209ffefba)
+customer alice  created 01a2af0b-18aa-76da-9de2-9c46e3a1fa06  destination created WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK
+customer bob    created 01a2af0b-1909-72cd-bfde-90e6235506db  destination created WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAJW4K
+customer carol  created 01a2af0b-1960-7719-a2fc-340540586a1f  destination created WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAANGNK
+Setup done. Next: node scripts/demo/run.ts
+
+--- round 2: run ---
+asset    MUXUSD 01a2af0b-1747-77a9-be23-e7a0ebb8f0d1 (SAC CBOA6VGDWRBWS5SCI74HEJKQKTMRFY6EWO4KGPUIHAMR2VRPJCEIPTPZ)
+vault    01a2af0b-1855-739e-987b-bb98f43bf68e (contract CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG, wasm 2ffaed6076f0f033da210c4fb1d98b315857c73ec686ab517ff54dc209ffefba)
+customer alice  found   01a2af0b-18aa-76da-9de2-9c46e3a1fa06  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK
+customer bob    found   01a2af0b-1909-72cd-bfde-90e6235506db  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAJW4K
+customer carol  found   01a2af0b-1960-7719-a2fc-340540586a1f  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAANGNK
+pay      alice: 25 MUXUSD from GAS2D2AY6Q5LRQ6ESDFSR5COKYFKQ42Y3VPGYB2GOOCCNZJEOSZC55HZ to WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK
+sent     e9a71c80a4eb96aa782280c2a1584cccc686494eb68fe3793b81a7631e0906a4 (ledger 6441883); waiting for the indexer
+pay      bob: 40 MUXUSD from GABHTESWAE6P4LPS2VQDTAUHBROUOM3CFWSX72TNKRTCTDP3EAMSOI7V to WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAJW4K
+sent     bd36e6677ccc230131ae6c898ae65fdeb9b88b40f58b2e090527671266111e32 (ledger 6441884); waiting for the indexer
+pay      carol: 7.5 MUXUSD from GDQR42NNHOOCQ7E3BYXIFZ5SH42EIP3QVNRANV6M2ESCODMGOAPCVJW7 to WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAANGNK
+sent     57048f25d6658e7b78f0a507d6cd062bf1e3817c019374a5cbba94699f8f8648 (ledger 6441885); waiting for the indexer
+
+Evidence (testnet, MUXUSD)
+vault CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG  https://stellar.expert/explorer/testnet/contract/CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG
+
+alice  paid    25 MUXUSD  to WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK
+       payment 01a2af0b-33a7-709a-80d3-c43c76213810  confirmed  ledger 6441883  sent in this run
+       tx e9a71c80a4eb96aa782280c2a1584cccc686494eb68fe3793b81a7631e0906a4  https://stellar.expert/explorer/testnet/tx/e9a71c80a4eb96aa782280c2a1584cccc686494eb68fe3793b81a7631e0906a4
+       balance of alice: 25 MUXUSD
+bob    paid    40 MUXUSD  to WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAJW4K
+       payment 01a2af0b-45c6-711b-aa13-1a25bfcd3ed4  confirmed  ledger 6441884  sent in this run
+       tx bd36e6677ccc230131ae6c898ae65fdeb9b88b40f58b2e090527671266111e32  https://stellar.expert/explorer/testnet/tx/bd36e6677ccc230131ae6c898ae65fdeb9b88b40f58b2e090527671266111e32
+       balance of bob: 40 MUXUSD
+carol  paid   7.5 MUXUSD  to WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAANGNK
+       payment 01a2af0b-57be-7309-beed-3be8b689bfa9  confirmed  ledger 6441885  sent in this run
+       tx 57048f25d6658e7b78f0a507d6cd062bf1e3817c019374a5cbba94699f8f8648  https://stellar.expert/explorer/testnet/tx/57048f25d6658e7b78f0a507d6cd062bf1e3817c019374a5cbba94699f8f8648
+       balance of carol: 7.5 MUXUSD
+
+vault holds 72.5 MUXUSD by the ledger: 72.5 attributed, 0 unattributed
+payments recorded for this tenant: 3
+
+Three payments confirmed and attributed to the customers who paid.
+check       3 payments in the database, as expected
+
+--- round 2: resilience ---
+asset    MUXUSD 01a2af0b-1747-77a9-be23-e7a0ebb8f0d1 (SAC CBOA6VGDWRBWS5SCI74HEJKQKTMRFY6EWO4KGPUIHAMR2VRPJCEIPTPZ)
+vault    01a2af0b-1855-739e-987b-bb98f43bf68e (contract CD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNL7DG, wasm 2ffaed6076f0f033da210c4fb1d98b315857c73ec686ab517ff54dc209ffefba)
+customer alice  found   01a2af0b-18aa-76da-9de2-9c46e3a1fa06  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAEHPK
+customer bob    found   01a2af0b-1909-72cd-bfde-90e6235506db  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAAJW4K
+customer carol  found   01a2af0b-1960-7719-a2fc-340540586a1f  destination found   WD2ZKRSCM3KRVVDG4WRBTGESO4WJAUGP4JYCHD6MSMYU6XPH4SDNKAAAAAAAAAAAANGNK
+
+== unattributed ==
+pay      1.5 MUXUSD from GDQR42NNHOOCQ7E3BYXIFZ5SH42EIP3QVNRANV6M2ESCODMGOAPCVJW7 to the plain vault address
+sent     f06713f29ca18e8cd0289f1cbcbe016a754ea6d66faec9ba0c6a11beb3b38b2d (ledger 6441886); waiting for the indexer
+pay      2.5 MUXUSD from GDQR42NNHOOCQ7E3BYXIFZ5SH42EIP3QVNRANV6M2ESCODMGOAPCVJW7 to the W address with the unissued id 4000000000000
+sent     d439727df1004c9c9bb8c44b5363759add3d67c291c309309f1ee964a119410e (ledger 6441887); waiting for the indexer
+
+== restart ==
+before   raw_events 5, payments 5 (2 unattributed), journals 5, postings 10
+pay      2 MUXUSD to restart-a, indexer running
+stop     the indexer
+pay      3 MUXUSD to restart-b, indexer down
+down     tx 2e9b237dddbabcc652a88b74989ae56730bed087bc509c7679215c6e55b2687c is in ledger 6441889; the API has no payment for it yet
+start    the indexer
+after    raw_events 7, payments 7 (2 unattributed), journals 7, postings 14
+
+== replay ==
+before   raw_events 7, payments 7 (2 unattributed), journals 7, postings 14
+stop     the indexer
+rewind   stellar:testnet:sac-events: ledger 6441890 to 6441882
+start    the indexer
+after    raw_events 7, payments 7 (2 unattributed), journals 7, postings 14
+
+== isolation ==
+No key for the second tenant in .env.demo.other: creating the tenant "other-co".
+GET /customers/01a2af0b-18aa-76da-9de2-9c46e3a1fa06  first tenant 200, second tenant 404
+GET /customers/01a2af0b-18aa-76da-9de2-9c46e3a1fa06/balances  first tenant 200, second tenant 404
+GET /payments/01a2af0b-33a7-709a-80d3-c43c76213810  first tenant 200, second tenant 404
+GET /vaults/01a2af0b-1855-739e-987b-bb98f43bf68e/balances  first tenant 200, second tenant 404
+
+Evidence
+unattributed
+  plain vault address: payment 01a2af0b-6b6d-7617-a7f2-6bbe310b3f94 unattributed, no customer, 1.5 MUXUSD, tx f06713f29ca18e8cd0289f1cbcbe016a754ea6d66faec9ba0c6a11beb3b38b2d
+  W address with the unissued id 4000000000000: payment 01a2af0b-7dda-7026-b1a5-80b57ef21ef4 unattributed, no customer, 2.5 MUXUSD, tx d439727df1004c9c9bb8c44b5363759add3d67c291c309309f1ee964a119410e
+restart
+  payment 01a2af0b-9157-70ad-99fc-4daf1aa3a5a9 before the stop, payment 01a2af0b-ba55-70c8-8bbc-b6efbe1805b7 made while the indexer was down and recorded after it came back
+  rows added: raw_events 2, payments 2, journals 2, postings 4 (two payments, nothing doubled)
+  before: raw_events 5, payments 5 (2 unattributed), journals 5, postings 10
+  after:  raw_events 7, payments 7 (2 unattributed), journals 7, postings 14
+replay
+  the cursor went back to ledger 6441882 and the indexer read forward again to ledger 6441890
+  before: raw_events 7, payments 7 (2 unattributed), journals 7, postings 14
+  after:  raw_events 7, payments 7 (2 unattributed), journals 7, postings 14
+  the rows and the content of every payment are identical
+isolation
+  GET /customers/01a2af0b-18aa-76da-9de2-9c46e3a1fa06: 200 for the owner, 404 for the second tenant
+  GET /customers/01a2af0b-18aa-76da-9de2-9c46e3a1fa06/balances: 200 for the owner, 404 for the second tenant
+  GET /payments/01a2af0b-33a7-709a-80d3-c43c76213810: 200 for the owner, 404 for the second tenant
+  GET /vaults/01a2af0b-1855-739e-987b-bb98f43bf68e/balances: 200 for the owner, 404 for the second tenant
+  the second tenant's own lists of customers and payments are empty
+
+All resilience beats passed.
+check       7 payments in the database, as expected
+
+clean-up    processes stopped, database dropped, tenant files removed
+
+Summary
+  round 1: passed (55 s)
+  round 2: passed (53 s)
+E2E passed: 2 rounds in a row, each on a clean database.

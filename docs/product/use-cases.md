@@ -10,7 +10,7 @@ Each use case lists the MVP status. "Supported" means in the MVP scope; nothing 
 | UC-04 | Safe replay | Operator | Re-ingest a ledger range without creating duplicates. | Yes |
 | UC-05 | Unattributed deposit capture | Operator | Detect and list deposits that match no customer. | Yes |
 | UC-06 | Vault reconciliation | Finance | Compare vault balance to attributed totals. | P1 |
-| UC-07 | Invoice settlement | Marketplace | Match a payment to an expected amount (paid, partial, overpaid). | No (P2) |
+| UC-07 | Invoice settlement | Marketplace | Match a payment to an expected amount (paid, partial, overpaid). Spec: [payment-requests](../architecture/payment-requests.md). | No (P2) |
 | UC-08 | Reversal | Operator | Reflect a clawback or manual correction through compensating entries. | Clawback P1; manual P2 |
 | UC-09 | Classic pooled-account deposits | Exchange | Same pipeline for `M…` and memo deposits. | No (P3) |
 | UC-10 | Sweep to treasury | Operator | Vault `sweep` from operator to treasury; MuxPay records it. | Contract P0, recording P2 |

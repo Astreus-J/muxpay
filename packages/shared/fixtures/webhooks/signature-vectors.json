@@ -1,0 +1,240 @@
+{
+  "description": "MuxPay webhook signature test vectors (W-04). Any implementation must reproduce every signing vector and every verification outcome. Bodies are UTF-8 text; the HMAC key is the secret string as UTF-8; timestamps and now are Unix seconds.",
+  "header": "MuxPay-Signature",
+  "algorithm": "v1 = lowercase hex of HMAC-SHA256(secret, \"<t>.\" + raw body bytes)",
+  "toleranceSeconds": 300,
+  "signing": [
+    {
+      "name": "event body",
+      "secrets": ["whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      "timestamp": 1766066592,
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "v1": ["00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd"],
+      "header": "t=1766066592,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd"
+    },
+    {
+      "name": "non-ASCII body: signed as UTF-8 bytes",
+      "secrets": ["whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      "timestamp": 1766066592,
+      "body": "{\"note\":\"café ✓ — 支付\"}",
+      "v1": ["4337947cd43103d90770a0a67bf18e2b759a00264b9b74af749e0c8bd1a748c1"],
+      "header": "t=1766066592,v1=4337947cd43103d90770a0a67bf18e2b759a00264b9b74af749e0c8bd1a748c1"
+    },
+    {
+      "name": "whitespace and newlines are part of the body",
+      "secrets": ["whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      "timestamp": 1766066592,
+      "body": "{\n  \"id\": \"evt_1\",\n  \"type\": \"payment.confirmed\"\n}\n",
+      "v1": ["b2a98c119501ba7eb5ba7af1ea480e083a92fa0d51f91a17aeb7cfd9d0e6df54"],
+      "header": "t=1766066592,v1=b2a98c119501ba7eb5ba7af1ea480e083a92fa0d51f91a17aeb7cfd9d0e6df54"
+    },
+    {
+      "name": "empty body",
+      "secrets": ["whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      "timestamp": 1766066592,
+      "body": "",
+      "v1": ["910dfab08c0bcf7cd62f53f8403c80b6c37f89fb78350e825fb75217e1d8c8f5"],
+      "header": "t=1766066592,v1=910dfab08c0bcf7cd62f53f8403c80b6c37f89fb78350e825fb75217e1d8c8f5"
+    },
+    {
+      "name": "other timestamp changes the signature",
+      "secrets": ["whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      "timestamp": 1766066593,
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "v1": ["c82a471ebea43e8be3f5af9a12b223b968b68a0d865b4168ca176f9bd31a315c"],
+      "header": "t=1766066593,v1=c82a471ebea43e8be3f5af9a12b223b968b68a0d865b4168ca176f9bd31a315c"
+    },
+    {
+      "name": "rotation: one v1 per secret, in order",
+      "secrets": ["whsec_test_old_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      "timestamp": 1766066592,
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "v1": ["d4fe41dac0dc702677465f723800f121c2afeac70c2b2a05944823e6814833bc", "00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd"],
+      "header": "t=1766066592,v1=d4fe41dac0dc702677465f723800f121c2afeac70c2b2a05944823e6814833bc,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd"
+    }
+  ],
+  "verification": [
+    {
+      "name": "valid signature",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066592,
+      "valid": true
+    },
+    {
+      "name": "oldest accepted: now is t + 300",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066892,
+      "valid": true
+    },
+    {
+      "name": "newest accepted: now is t - 300",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066292,
+      "valid": true
+    },
+    {
+      "name": "old timestamp: now is t + 301",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066893,
+      "valid": false,
+      "error": "timestamp_out_of_tolerance"
+    },
+    {
+      "name": "future timestamp: now is t - 301",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066291,
+      "valid": false,
+      "error": "timestamp_out_of_tolerance"
+    },
+    {
+      "name": "tampered body",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"1250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066592,
+      "valid": false,
+      "error": "no_matching_signature"
+    },
+    {
+      "name": "wrong secret",
+      "secret": "whsec_test_old_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbx",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066592,
+      "valid": false,
+      "error": "no_matching_signature"
+    },
+    {
+      "name": "timestamp changed in the header",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066593,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066592,
+      "valid": false,
+      "error": "no_matching_signature"
+    },
+    {
+      "name": "rotation: the new secret matches the second v1",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592,v1=d4fe41dac0dc702677465f723800f121c2afeac70c2b2a05944823e6814833bc,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066592,
+      "valid": true
+    },
+    {
+      "name": "rotation: the old secret matches the first v1",
+      "secret": "whsec_test_old_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592,v1=d4fe41dac0dc702677465f723800f121c2afeac70c2b2a05944823e6814833bc,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066592,
+      "valid": true
+    },
+    {
+      "name": "unknown schemes are ignored",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592,v0=deadbeef,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd,v2=abc",
+      "now": 1766066592,
+      "valid": true
+    },
+    {
+      "name": "spaces around elements are allowed",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592, v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066592,
+      "valid": true
+    },
+    {
+      "name": "uppercase hex is malformed",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592,v1=00AE6C8EF3079CDC9E1BCDC11ACB9009B269C2FFF67E5B0BCAB0F6C0BB1507FD",
+      "now": 1766066592,
+      "valid": false,
+      "error": "malformed_header"
+    },
+    {
+      "name": "short signature is malformed",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507f",
+      "now": 1766066592,
+      "valid": false,
+      "error": "malformed_header"
+    },
+    {
+      "name": "missing timestamp",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066592,
+      "valid": false,
+      "error": "malformed_header"
+    },
+    {
+      "name": "missing v1",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592",
+      "now": 1766066592,
+      "valid": false,
+      "error": "malformed_header"
+    },
+    {
+      "name": "only other schemes",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592,v0=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066592,
+      "valid": false,
+      "error": "malformed_header"
+    },
+    {
+      "name": "duplicate timestamp",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592,t=1766066592,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066592,
+      "valid": false,
+      "error": "malformed_header"
+    },
+    {
+      "name": "timestamp in milliseconds is out of tolerance",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=1766066592000,v1=414d589e0820685f57afab71ac272b4610005b24ad420c6e391b08d536a5bed3",
+      "now": 1766066592,
+      "valid": false,
+      "error": "timestamp_out_of_tolerance"
+    },
+    {
+      "name": "non-numeric timestamp",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "t=abc,v1=00ae6c8ef3079cdc9e1bcdc11acb9009b269c2fff67e5b0bcab0f6c0bb1507fd",
+      "now": 1766066592,
+      "valid": false,
+      "error": "malformed_header"
+    },
+    {
+      "name": "empty header",
+      "secret": "whsec_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": "{\"id\":\"evt_01J9Z6QK3M8D2V7B4C5F6G7H8A\",\"type\":\"payment.confirmed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-17T14:03:12Z\",\"data\":{\"id\":\"0192f1c0-6666-7666-8666-666666666666\",\"status\":\"confirmed\",\"customerId\":\"0192f1b8-2222-7222-8222-222222222222\",\"destinationId\":\"0192f1bd-3333-7333-8333-333333333333\",\"vaultId\":\"0192f1a1-4444-7444-8444-444444444444\",\"assetId\":\"0192f19e-5555-7555-8555-555555555555\",\"amount\":\"250000000\",\"from\":\"GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H\",\"txHash\":\"5f2a9c3e1d4b6a8c0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d\",\"ledger\":6314334,\"eventId\":\"0027119858026061824-0000000000\",\"occurredAt\":\"2026-12-17T14:03:11Z\"}}",
+      "header": "",
+      "now": 1766066592,
+      "valid": false,
+      "error": "malformed_header"
+    }
+  ]
+}

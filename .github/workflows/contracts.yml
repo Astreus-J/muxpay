@@ -2,10 +2,10 @@ name: contracts
 
 on:
   pull_request:
-    paths: ["contracts/**", "scripts/vault-wasm-hash.sh", ".github/workflows/contracts.yml"]
+    paths: ["contracts/**", "scripts/vault-wasm-hash.sh", "scripts/vault-mutation-check.py", ".github/workflows/contracts.yml"]
   push:
-    branches: [main]
-    paths: ["contracts/**", "scripts/vault-wasm-hash.sh", ".github/workflows/contracts.yml"]
+    branches: [main, develop]
+    paths: ["contracts/**", "scripts/vault-wasm-hash.sh", "scripts/vault-mutation-check.py", ".github/workflows/contracts.yml"]
 
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
       run:
         working-directory: contracts/vault
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install Rust toolchain and wasm target
         run: |
           rustup toolchain install stable --profile minimal -c rustfmt -c clippy
@@ -49,3 +49,9 @@ jobs:
           h="$(scripts/vault-wasm-hash.sh)"
           echo "vault wasm sha256: $h"
           echo "vault wasm sha256: \`$h\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Resource budget of the built Wasm
+        shell: bash
+        run: cargo test budget -- --ignored --test-threads=1 --nocapture | tee budget.log
+      - name: Print the budget
+        run: |
+          { echo "### Vault resource budget"; echo '```'; grep '^budget \|^wasm bytes' budget.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

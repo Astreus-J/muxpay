@@ -19,3 +19,6 @@ PostgreSQL 17 as the only system of record. Prisma 7 for schema, migrations and 
 − Prisma cannot express some constraints; they live outside the schema file and need tests.
 − Prisma 8 RC: stay on 7.x until 8 is stable.
 − If R-05 spike fails, switch to Drizzle or Kysely for the ledger module only.
+
+## Amendment 2026-12-18 (spike R-05)
+Prisma 7.10.1 works: `prisma-client` generator with `output`, `prisma.config.ts`, `@prisma/adapter-pg`, raw-SQL triggers appended to a migration and applied with `migrate deploy`, and an enforced append-only table (VF-36). Unique violations arrive as `P2002` and need mapping in the error filter. Tested on PostgreSQL 17 only. Drizzle/Kysely fallback not needed.

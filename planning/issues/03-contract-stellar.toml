@@ -183,7 +183,7 @@ context = "Parser errors cause misattribution (T-01)."
 objective = "Deterministic parser tested against real captured events."
 scope = ["Topic and value decoding.", "Unknown shape returns an explicit Unrecognized result, never a guess.", "Fixtures from R-01 and R-02."]
 acceptance = ["Plain and muxed fixtures parse correctly.", "Amounts above i64::MAX parse exactly.", "Malformed XDR does not throw unhandled errors."]
-technical = "Return a discriminated union; do not use number for amounts."
+technical = "Return a discriminated union; do not use number for amounts. Measured in R-03 (VF-28..VF-31): validate the contract id against registered SACs, require 4 topics, and accept the value only as i128 or as a map {amount, to_muxed_id}; other `transfer`-topic events from non-SAC contracts must be skipped, not errors."
 
 [[issue]]
 id = "S-04"

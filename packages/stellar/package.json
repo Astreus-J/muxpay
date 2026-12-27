@@ -1,17 +1,28 @@
 {
   "name": "@muxpay/stellar",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "description": "Stellar integration: RPC client, W address codec, SAC event parser.",
   "license": "Apache-2.0",
   "dependencies": {
-    "@muxpay/shared": "*"
+    "@muxpay/shared": "*",
+    "@stellar/stellar-sdk": "^17.5.0"
   },
   "devDependencies": {
-    "@muxpay/config": "*"
+    "@muxpay/config": "*",
+    "vitest": "5.1.2"
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   }
 }

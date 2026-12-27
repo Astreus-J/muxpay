@@ -1,0 +1,52 @@
+# Landing page
+
+The project's page: what MuxPay is, one real payment read from the chain and from the books, the SDK, the testnet run and the limits. It is plain HTML and CSS. There is no build, no package and no script, so this folder is not an npm workspace and nothing in CI builds it.
+
+```bash
+python3 -m http.server 8080 --directory apps/landing   # then open http://127.0.0.1:8080
+```
+
+Opening `index.html` from the file system works too. Every link inside the folder is relative, so the folder can be served from the root of a host or from a sub-path (GitHub Pages, for example) without a change.
+
+## Two languages
+
+The page exists in English (`index.html`, the source of truth) and in Brazilian Portuguese (`pt-br/index.html`). The reader switches with the `EN` / `PT` control in the header, which is a plain link to the other page, so it needs no script and works from the file system too. The Portuguese is written for a Brazilian developer, not translated word for word: code, identifiers, routes, error codes and numbers stay as they are, and terms Brazilian developers use in English (webhook, vault, SDK, endpoint) stay in English.
+
+## Deploying to Vercel
+
+The folder is ready to be a Vercel project of its own: `vercel.json` says there is no framework and no build, and sets the security headers (a strict Content-Security-Policy, `nosniff`, no framing). One script does the whole job and checks the result:
+
+```bash
+scripts/deploy-landing.sh --dry-run   # every local check, and what would run; sends nothing
+scripts/deploy-landing.sh             # a preview deployment, with a URL of its own
+scripts/deploy-landing.sh --prod      # the project's public domain
+```
+
+Sign in once, in your own terminal, with `npx vercel@69.10.0 login` (or export `VERCEL_TOKEN`, which the script never prints or stores). The first real run creates the project `muxpay-landing` on your account; `VERCEL_PROJECT` and `VERCEL_SCOPE` (a team) change that, and `VERCEL_ORG_ID` with `VERCEL_PROJECT_ID` use an existing project as it is. The script runs `scripts/check-landing.mjs` first (links, anchors, ids in both languages, nothing loaded from another host), then deploys, then asks the new URL for both pages, the stylesheet, the image and the headers. A preview URL on Vercel is protected by default: the script then says so instead of failing, and you look at it in a browser signed in to Vercel.
+
+`scripts/check-landing.mjs` also runs on its own (`node scripts/check-landing.mjs`) and needs no network.
+
+## What is in it
+
+| File | What |
+|---|---|
+| `index.html` | the page, in English |
+| `pt-br/index.html` | the same page in Brazilian Portuguese, sharing the stylesheet, the favicon and the image |
+| `styles.css` | the look of the dashboard (paper, ink, ruled lines, serif headings), written as plain CSS |
+| `favicon.svg` | the mark |
+| `vercel.json` | the Vercel project settings: no build, and the security headers |
+| `assets/overview.png` | a capture of the dashboard from the testnet run of 2026-12-26, copied from [`docs/demo/dashboard-live/`](../../docs/demo/dashboard-live/README.md) |
+
+## Rules for the text
+
+The page says what the repository can back up, and its README and [competitive positioning](../../docs/product/competitive-positioning.md) are the source. Keep it that way when you edit:
+
+- Testnet only, not audited, release v0.1.0. No "production-ready", "mainnet-ready" or "audited".
+- No "first" and no "only". Payers are programmatic ones (the `stellar` CLI and `@stellar/stellar-sdk` 17.3.0 or later); no wallet support is claimed.
+- The alice figures in "One transfer, read twice" are from the run of 2026-12-26: payment `01a2b28b-41f4-752c-975f-6fca2ec2482c`, transaction `1d338655…4f44`, ledger 6453628. If the run changes, change them together.
+- The SDK snippets are adapted from the [quickstart](../../docs/sdk/quickstart.md), which a test runs against the built package; if the SDK's calls change, so do they.
+
+- Both languages change together: same sections, same `id`s, same links, same figures. A change to one page is a change to the other, in the same pull request.
+- The two links to the quickstart, the demo runs and the positioning note point at documents that are in English; the Portuguese page says so in the sentence that links them.
+
+Nothing here is published until someone runs the deploy script with the signed-in account of the person who owns the site.

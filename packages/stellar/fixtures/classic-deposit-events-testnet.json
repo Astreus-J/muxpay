@@ -1,0 +1,447 @@
+{
+  "note": "Testnet only. Raw RPC getEvents entries of classic payments, captured read-only by scripts/spikes/p08-capture-classic-deposits.mjs (P-08, E-06), each with the facts of its transaction read through getTransaction. Events are untouched.",
+  "network": "testnet",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "capturedAtLedger": 6422949,
+  "window": {
+    "startLedger": 6414929,
+    "endLedger": 6422929
+  },
+  "scanned": {
+    "transferEvents": 60000,
+    "toClassicAccount": 46672,
+    "undecodable": 0,
+    "transactionLookups": {
+      "none": 44,
+      "bytes": 40,
+      "string": 1,
+      "u64": 161
+    }
+  },
+  "classesSeen": {
+    "bytes | memo hash | destination G | createAccount": 7,
+    "bytes | memo hash | destination G | payment": 33,
+    "none | memo none | destination G | createAccount": 25,
+    "none | memo none | destination G | invokeHostFunction": 16,
+    "none | memo none | destination G | pathPaymentStrictReceive": 2,
+    "none | memo none | destination G | payment": 1,
+    "string | memo text | destination G | payment": 1,
+    "u64 | memo id | destination G | payment": 28,
+    "u64 | memo id | destination M | payment": 1,
+    "u64 | memo none | destination G | invokeHostFunction": 15,
+    "u64 | memo none | destination M | payment": 116,
+    "u64 | memo text | destination M | payment": 1
+  },
+  "missing": ["bytes | memo return | destination G | payment"],
+  "fixtureLookups": [],
+  "samples": {
+    "bytes | memo hash | destination G | payment": [
+      {
+        "event": {
+          "type": "contract",
+          "ledger": 6414929,
+          "ledgerClosedAt": "2026-12-24T07:45:04Z",
+          "contractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "id": "0027551910261178368-0000000000",
+          "operationIndex": 0,
+          "transactionIndex": 4,
+          "txHash": "b02092010e59a09af05e6f0a2ffc2ab9655775d89b3980e87bd37d785c7c1ee3",
+          "topic": [
+            "AAAADwAAAAh0cmFuc2Zlcg==",
+            "AAAAEgAAAAAAAAAA/cvqzp62XaGzPtF38DzBiPM+3smvaEjTK2D6CNFv7WA=",
+            "AAAAEgAAAAAAAAAA/cvqzp62XaGzPtF38DzBiPM+3smvaEjTK2D6CNFv7WA=",
+            "AAAADgAAAAZuYXRpdmUAAA=="
+          ],
+          "value": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAAAAABAAAADwAAAAt0b19tdXhlZF9pZAAAAAANAAAAIF1ZtJ7Kl53BdFBGN7jeeg2MpYauH+sh69CSfLhplTfZ"
+        },
+        "destination": "GD64X2WOT23F3INTH3IXP4B4YGEPGPW6ZGXWQSGTFNQPUCGRN7WWAKQS",
+        "toMuxedId": "5d59b49eca979dc174504637b8de7a0d8ca586ae1feb21ebd0927cb8699537d9",
+        "operationIndex": 0,
+        "transaction": {
+          "memoType": "hash",
+          "memoValue": "5d59b49eca979dc174504637b8de7a0d8ca586ae1feb21ebd0927cb8699537d9",
+          "memoHex": "5d59b49eca979dc174504637b8de7a0d8ca586ae1feb21ebd0927cb8699537d9",
+          "operationCount": 1,
+          "operations": [
+            {
+              "index": 0,
+              "type": "payment",
+              "destination": "GD64X2WOT23F3INTH3IXP4B4YGEPGPW6ZGXWQSGTFNQPUCGRN7WWAKQS",
+              "destinationIsMuxed": false
+            }
+          ]
+        }
+      }
+    ],
+    "string | memo text | destination G | payment": [
+      {
+        "event": {
+          "type": "contract",
+          "ledger": 6414929,
+          "ledgerClosedAt": "2026-12-24T07:45:04Z",
+          "contractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "id": "0027551910261211136-0000000000",
+          "operationIndex": 0,
+          "transactionIndex": 12,
+          "txHash": "673b89e3885e7f08ffb8ad2de4a5c4e0cb72335ee74e9eb811a283b5f3eb4e79",
+          "topic": [
+            "AAAADwAAAAh0cmFuc2Zlcg==",
+            "AAAAEgAAAAAAAAAAtqgV79qzUUcMujLsYRCgWJiBCZYTX3qDqho+8WNwPsI=",
+            "AAAAEgAAAAAAAAAAtqgV79qzUUcMujLsYRCgWJiBCZYTX3qDqho+8WNwPsI=",
+            "AAAADgAAAAZuYXRpdmUAAA=="
+          ],
+          "value": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAX14QAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAOAAAAHDZhMzkxMzIzZDVmMTExZjFiZjNjNjY2ZWFiYjY="
+        },
+        "destination": "GC3KQFPP3KZVCRYMXIZOYYIQUBMJRAIJSYJV66UDVIND54LDOA7ME3LU",
+        "toMuxedId": "6a391323d5f111f1bf3c666eabb6",
+        "operationIndex": 0,
+        "transaction": {
+          "memoType": "text",
+          "memoValue": "6a391323d5f111f1bf3c666eabb6",
+          "memoHex": "36613339313332336435663131316631626633633636366561626236",
+          "operationCount": 1,
+          "operations": [
+            {
+              "index": 0,
+              "type": "payment",
+              "destination": "GC3KQFPP3KZVCRYMXIZOYYIQUBMJRAIJSYJV66UDVIND54LDOA7ME3LU",
+              "destinationIsMuxed": false
+            }
+          ]
+        }
+      }
+    ],
+    "u64 | memo none | destination M | payment": [
+      {
+        "event": {
+          "type": "contract",
+          "ledger": 6414930,
+          "ledgerClosedAt": "2026-12-24T07:45:09Z",
+          "contractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "id": "0027551914556145664-0000000000",
+          "operationIndex": 0,
+          "transactionIndex": 4,
+          "txHash": "acd8e911b8c8039252be2b579fa5e80961e917845e3ffdd6bc8c2090942f4bec",
+          "topic": [
+            "AAAADwAAAAh0cmFuc2Zlcg==",
+            "AAAAEgAAAAAAAAAA9z6Hz7cFxajnFF+AZbTHyPo3VipOTvc2UnkCTr5Mc9o=",
+            "AAAAEgAAAAAAAAAACSXCkWmpj1aCw8SXLeGzsQeF2uVO5q9geH0lt85Hdio=",
+            "AAAADgAAAAZuYXRpdmUAAA=="
+          ],
+          "value": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAI8NGAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAFAAAAARuV0mM="
+        },
+        "destination": "GAESLQURNGUY6VUCYPCJOLPBWOYQPBO24VHONL3APB6SLN6OI53CUXIH",
+        "toMuxedId": "4757770851",
+        "operationIndex": 0,
+        "transaction": {
+          "memoType": "none",
+          "memoValue": null,
+          "memoHex": null,
+          "operationCount": 1,
+          "operations": [
+            {
+              "index": 0,
+              "type": "payment",
+              "destination": "MAESLQURNGUY6VUCYPCJOLPBWOYQPBO24VHONL3APB6SLN6OI53CUAAAAAARXFOSMPRBM",
+              "destinationIsMuxed": true
+            }
+          ]
+        }
+      }
+    ],
+    "none | memo none | destination G | payment": [
+      {
+        "event": {
+          "type": "contract",
+          "ledger": 6414932,
+          "ledgerClosedAt": "2026-12-24T07:45:19Z",
+          "contractId": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "id": "0027551923146076160-0000000000",
+          "operationIndex": 0,
+          "transactionIndex": 3,
+          "txHash": "4bdf398c7c82f7c8b3a0d26f9cc6c0335bf96ecdd9a1f656905f1fcffbbceb63",
+          "topic": [
+            "AAAADwAAAAh0cmFuc2Zlcg==",
+            "AAAAEgAAAAAAAAAAobIVSmOq+77odJOPFNLJCliOMmGuRVll1j5Xev/V7aU=",
+            "AAAAEgAAAAAAAAAAobIVSmOq+77odJOPFNLJCliOMmGuRVll1j5Xev/V7aU=",
+            "AAAADgAAAD1VU0RDOkdCQkQ0N0lGNkxXSzdQN01ERVZTQ1dSN0RQVVdWM05ZM0RUUUVWRkw0TkFUNEFRSDNaTExGTEE1AAAA"
+          ],
+          "value": "AAAACgAAAAAAAAAAAAAAAACYb3A="
+        },
+        "destination": "GCQ3EFKKMOVPXPXIOSJY6FGSZEFFRDRSMGXEKWLF2Y7FO6X72XW2LXJD",
+        "toMuxedId": null,
+        "operationIndex": 0,
+        "transaction": {
+          "memoType": "none",
+          "memoValue": null,
+          "memoHex": null,
+          "operationCount": 1,
+          "operations": [
+            {
+              "index": 0,
+              "type": "payment",
+              "destination": "GCQ3EFKKMOVPXPXIOSJY6FGSZEFFRDRSMGXEKWLF2Y7FO6X72XW2LXJD",
+              "destinationIsMuxed": false
+            }
+          ]
+        }
+      }
+    ],
+    "bytes | memo hash | destination G | createAccount": [
+      {
+        "event": {
+          "type": "contract",
+          "ledger": 6414935,
+          "ledgerClosedAt": "2026-12-24T07:45:34Z",
+          "contractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "id": "0027551936030998528-0000000000",
+          "operationIndex": 0,
+          "transactionIndex": 8,
+          "txHash": "f40f2c78f73e2cd73dba5d69a63111633c1f023f5ab7027faf546e9b41c411a7",
+          "topic": [
+            "AAAADwAAAAh0cmFuc2Zlcg==",
+            "AAAAEgAAAAAAAAAAg7HWbmxzxPWCzEOa5N40NvjmuBigmNIT/wivno4QoYU=",
+            "AAAAEgAAAAAAAAAAMcsX3wUVlppgCYak74qEnXsovCLKiMpHkF7hN3AMVDw=",
+            "AAAADgAAAAZuYXRpdmUAAA=="
+          ],
+          "value": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAX14QAAAAADwAAAAt0b19tdXhlZF9pZAAAAAANAAAAIHKeiARfJuwP4IO9N2XyfL9Vqep0AzHHcqMPE9tsu5mm"
+        },
+        "destination": "GAY4WF67AUKZNGTABGDKJ34KQSOXWKF4ELFIRSSHSBPOCN3QBRKDY43V",
+        "toMuxedId": "729e88045f26ec0fe083bd3765f27cbf55a9ea740331c772a30f13db6cbb99a6",
+        "operationIndex": 0,
+        "transaction": {
+          "memoType": "hash",
+          "memoValue": "729e88045f26ec0fe083bd3765f27cbf55a9ea740331c772a30f13db6cbb99a6",
+          "memoHex": "729e88045f26ec0fe083bd3765f27cbf55a9ea740331c772a30f13db6cbb99a6",
+          "operationCount": 12,
+          "operations": [
+            {
+              "index": 0,
+              "type": "createAccount",
+              "destination": "GAY4WF67AUKZNGTABGDKJ34KQSOXWKF4ELFIRSSHSBPOCN3QBRKDY43V",
+              "destinationIsMuxed": false
+            },
+            {
+              "index": 1,
+              "type": "changeTrust",
+              "destination": null,
+              "destinationIsMuxed": false
+            },
+            {
+              "index": 2,
+              "type": "changeTrust",
+              "destination": null,
+              "destinationIsMuxed": false
+            },
+            {
+              "index": 3,
+              "type": "changeTrust",
+              "destination": null,
+              "destinationIsMuxed": false
+            },
+            {
+              "index": 4,
+              "type": "changeTrust",
+              "destination": null,
+              "destinationIsMuxed": false
+            },
+            {
+              "index": 5,
+              "type": "changeTrust",
+              "destination": null,
+              "destinationIsMuxed": false
+            },
+            {
+              "index": 6,
+              "type": "changeTrust",
+              "destination": null,
+              "destinationIsMuxed": false
+            },
+            {
+              "index": 7,
+              "type": "payment",
+              "destination": "GAY4WF67AUKZNGTABGDKJ34KQSOXWKF4ELFIRSSHSBPOCN3QBRKDY43V",
+              "destinationIsMuxed": false
+            },
+            {
+              "index": 8,
+              "type": "payment",
+              "destination": "GAY4WF67AUKZNGTABGDKJ34KQSOXWKF4ELFIRSSHSBPOCN3QBRKDY43V",
+              "destinationIsMuxed": false
+            },
+            {
+              "index": 9,
+              "type": "payment",
+              "destination": "GAY4WF67AUKZNGTABGDKJ34KQSOXWKF4ELFIRSSHSBPOCN3QBRKDY43V",
+              "destinationIsMuxed": false
+            },
+            {
+              "index": 10,
+              "type": "payment",
+              "destination": "GAY4WF67AUKZNGTABGDKJ34KQSOXWKF4ELFIRSSHSBPOCN3QBRKDY43V",
+              "destinationIsMuxed": false
+            },
+            {
+              "index": 11,
+              "type": "payment",
+              "destination": "GAY4WF67AUKZNGTABGDKJ34KQSOXWKF4ELFIRSSHSBPOCN3QBRKDY43V",
+              "destinationIsMuxed": false
+            }
+          ]
+        }
+      }
+    ],
+    "u64 | memo none | destination G | invokeHostFunction": [
+      {
+        "event": {
+          "type": "contract",
+          "ledger": 6414940,
+          "ledgerClosedAt": "2026-12-24T07:45:59Z",
+          "contractId": "CBW7Q2DLCIP3G36JKPVR4JB3SUF3BZDRAVZKV2HOMKVFM7ZTRTUHFAEB",
+          "id": "0027551957505900544-0000000000",
+          "operationIndex": 0,
+          "transactionIndex": 24,
+          "txHash": "95abe1b7835902169d1c81e0ad00fa6faa3c1bacaeb6846763484016b7e05019",
+          "topic": [
+            "AAAADwAAAAh0cmFuc2Zlcg==",
+            "AAAAEgAAAAEtxyBmfpNtvIR6rjc6C0Z/JVi8oKlei5GBrK1UCov01A==",
+            "AAAAEgAAAAAAAAAAsDryeEuUN8QH8vplDBsD8v66xM6djMlV8QexA1ci4a4=",
+            "AAAADgAAAD10TkdOOkdDQ1ZXVU1QSjJFNUNUV1VIWkFTUFRDN09NV0xBQUJKV09RTFhHNk5aNEVTUFdHQkdPWTVYWUtXAAAA"
+          ],
+          "value": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAABIwnOVAAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAFAAA4Sm9jOnU="
+        },
+        "destination": "GCYDV4TYJOKDPRAH6L5GKDA3APZP5OWEZ2OYZSKV6ED3CA2XELQ25COC",
+        "toMuxedId": "61892347509365",
+        "operationIndex": 0,
+        "transaction": {
+          "memoType": "none",
+          "memoValue": null,
+          "memoHex": null,
+          "operationCount": 1,
+          "operations": [
+            {
+              "index": 0,
+              "type": "invokeHostFunction",
+              "destination": null,
+              "destinationIsMuxed": false
+            }
+          ]
+        }
+      }
+    ],
+    "u64 | memo id | destination G | payment": [
+      {
+        "event": {
+          "type": "contract",
+          "ledger": 6415019,
+          "ledgerClosedAt": "2026-12-24T07:52:34Z",
+          "contractId": "CACZL3MGXXP3O6ROMB4Q36ROFULRWD6QARPE3AKWPSWMYZVF2474CBXP",
+          "id": "0027552296808243200-0000000000",
+          "operationIndex": 0,
+          "transactionIndex": 6,
+          "txHash": "9988fd5cc52a328b22e938ccf95cfe1b0c9c7f7b45bc03bae38cd01357ffecd9",
+          "topic": [
+            "AAAADwAAAAh0cmFuc2Zlcg==",
+            "AAAAEgAAAAAAAAAAGYI6wNeq91XsbKCo/HnajjTBM0sF7gQw21JaqiWJ7Rw=",
+            "AAAAEgAAAAAAAAAA2XHbmu7Jo2mGs5e+v1upyCFDRRQEsxUCKMym9dwY2Ps=",
+            "AAAADgAAAD5QWVVTRDpHQlQyS0pES1VaWVpUUVBDU1I1N1ZaVDVOSkhJNEg3Rk9CNUxUNUZQUldTUjdJNUI0RlMzVVU3RwAA"
+          ],
+          "value": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAAAw1AAAAADwAAAAt0b19tdXhlZF9pZAAAAAAFAAAAAAAPQkA="
+        },
+        "destination": "GDMXDW4253E2G2MGWOL35P23VHECCQ2FCQCLGFICFDGKN5O4DDMPWDDN",
+        "toMuxedId": "1000000",
+        "operationIndex": 0,
+        "transaction": {
+          "memoType": "id",
+          "memoValue": "1000000",
+          "memoHex": null,
+          "operationCount": 1,
+          "operations": [
+            {
+              "index": 0,
+              "type": "payment",
+              "destination": "GDMXDW4253E2G2MGWOL35P23VHECCQ2FCQCLGFICFDGKN5O4DDMPWDDN",
+              "destinationIsMuxed": false
+            }
+          ]
+        }
+      }
+    ],
+    "u64 | memo id | destination M | payment": [
+      {
+        "event": {
+          "type": "contract",
+          "ledger": 6415229,
+          "ledgerClosedAt": "2026-12-24T08:10:04Z",
+          "contractId": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "id": "0027553198751363072-0000000000",
+          "operationIndex": 0,
+          "transactionIndex": 3,
+          "txHash": "13835ad55cff76c1fa6ebc117fd19d204a6fa8ea73cd44c66a7d799cd71d7af1",
+          "topic": [
+            "AAAADwAAAAh0cmFuc2Zlcg==",
+            "AAAAEgAAAAAAAAAAKqGsMREHa0nANmXiqxB9fDSc8RFfwD5PoU9DCd48xF0=",
+            "AAAAEgAAAAAAAAAAW8a0QzJdy9uKhTYgoJKibFqGmXuVTJ5/t+0Q/FZwPhs=",
+            "AAAADgAAAD1VU0RDOkdCQkQ0N0lGNkxXSzdQN01ERVZTQ1dSN0RQVVdWM05ZM0RUUUVWRkw0TkFUNEFRSDNaTExGTEE1AAAA"
+          ],
+          "value": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAABMS0AAAAADwAAAAt0b19tdXhlZF9pZAAAAAAFcJ+pgdfD84k="
+        },
+        "destination": "GBN4NNCDGJO4XW4KQU3CBIESUJWFVBUZPOKUZHT7W7WRB7CWOA7BXVQF",
+        "toMuxedId": "8115391428680741769",
+        "operationIndex": 0,
+        "transaction": {
+          "memoType": "id",
+          "memoValue": "8115391428680741769",
+          "memoHex": null,
+          "operationCount": 1,
+          "operations": [
+            {
+              "index": 0,
+              "type": "payment",
+              "destination": "MBN4NNCDGJO4XW4KQU3CBIESUJWFVBUZPOKUZHT7W7WRB7CWOA7BW4E7VGA5PQ7TRGSC2",
+              "destinationIsMuxed": true
+            }
+          ]
+        }
+      }
+    ],
+    "u64 | memo text | destination M | payment": [
+      {
+        "event": {
+          "type": "contract",
+          "ledger": 6415718,
+          "ledgerClosedAt": "2026-12-24T08:50:49Z",
+          "contractId": "CDNT7XUR65LY2Q24KJTSOROIAOYDDIP5SAWCSERZJ5L6U4SAF2VAMFF2",
+          "id": "0027555298990362624-0000000000",
+          "operationIndex": 0,
+          "transactionIndex": 1,
+          "txHash": "6b1b4374b7fead747df8b4fd5ee4a2f2a959479cdb4e72eca7e6651f5fb54e14",
+          "topic": [
+            "AAAADwAAAAh0cmFuc2Zlcg==",
+            "AAAAEgAAAAAAAAAA/gZXHAhKZxFYKK1syyt8XI1s6OnDR9xSFe+AAAwOybI=",
+            "AAAAEgAAAAAAAAAAvqb0fFZzlC8GOJhxoeNFeg9Ppn1DAFh/qVEvBEnuUTM=",
+            "AAAADgAAAD1VU0RDOkdESU42SExQS0NCQklLNUNNVFhaMzRaM1k3VkVTSFk3VVNPSEhWS1FCRFpTNFk3RTRHVFFRVFFBAAAA"
+          ],
+          "value": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAACYloAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAFAAAAAAAAAAI="
+        },
+        "destination": "GC7KN5D4KZZZILYGHCMHDIPDIV5A6T5GPVBQAWD7VFIS6BCJ5ZITGHSE",
+        "toMuxedId": "2",
+        "operationIndex": 0,
+        "transaction": {
+          "memoType": "text",
+          "memoValue": "loan 2",
+          "memoHex": "6c6f616e2032",
+          "operationCount": 1,
+          "operations": [
+            {
+              "index": 0,
+              "type": "payment",
+              "destination": "MC7KN5D4KZZZILYGHCMHDIPDIV5A6T5GPVBQAWD7VFIS6BCJ5ZITGAAAAAAAAAAAALFR4",
+              "destinationIsMuxed": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

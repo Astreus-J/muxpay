@@ -1,0 +1,8 @@
+# Redocly OpenAPI lint configuration for the published spec.
+# The health probes legitimately answer only 200/503 (no 4xx); the snapshot test
+# enforces 400/401/403/429 problem responses on every /v1 operation instead.
+extends:
+  - recommended
+
+rules:
+  operation-4xx-response: off

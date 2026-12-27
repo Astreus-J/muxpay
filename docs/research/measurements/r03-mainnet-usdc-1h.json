@@ -1,0 +1,77 @@
+{
+  "rpc": "https://mainnet.sorobanrpc.com",
+  "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+  "health": {
+    "status": "healthy",
+    "latestLedger": 66060958,
+    "latestLedgerCloseTime": "1797596139",
+    "oldestLedger": 65939999,
+    "oldestLedgerCloseTime": "1796991268",
+    "ledgerRetentionWindow": 120960
+  },
+  "secondsPerLedger": 5.000628312072686,
+  "window": {
+    "startLedger": 66060218,
+    "endLedger": 66060938,
+    "ledgers": 720,
+    "pages": 16,
+    "events": 15193,
+    "ms": 10137
+  },
+  "ordering": {
+    "uniqueIds": true,
+    "idsStrictlyIncreasing": true,
+    "ledgersNonDecreasing": true,
+    "idFormat": "0283726475878019072-0000000000",
+    "eventsBeyondLatestLedger": 0,
+    "idEncodesLedger": true
+  },
+  "resume": {
+    "pageLimit": 100,
+    "resumesFromCursor": 151,
+    "eventsViaResume": 15193,
+    "eventsSinglePass": 15193,
+    "identicalIdSequence": true,
+    "cursorEqualsLastEventId": true
+  },
+  "stability": {
+    "sameEventCount": true,
+    "identicalContent": true
+  },
+  "outsideWindow": {
+    "belowOldest": {
+      "code": -32600,
+      "message": "startLedger must be within the ledger range: 65940011 - 66060970"
+    },
+    "aboveLatest": {
+      "code": -32600,
+      "message": "startLedger must be within the ledger range: 65940011 - 66060970"
+    },
+    "startLedgerZero": {
+      "code": -32602,
+      "message": "startLedger must be positive"
+    }
+  },
+  "volume": {
+    "transferEvents": 15193,
+    "ledgers": 720,
+    "eventsPerLedgerAvg": 21.101,
+    "ledgersWithEvents": 720,
+    "perLedgerWhenNonEmpty": {
+      "p50": 14,
+      "p95": 64,
+      "max": 225
+    },
+    "eventsPerHourAvg": 15191
+  },
+  "shapes": {
+    "valueKinds": {
+      "scvI128": 14397,
+      "scvMap": 796
+    },
+    "topicCounts": {
+      "4": 15193
+    }
+  },
+  "rpcCalls": 188
+}

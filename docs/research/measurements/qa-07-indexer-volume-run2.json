@@ -1,0 +1,241 @@
+{
+  "measuredAt": "2026-12-24T16:14:56.509Z",
+  "machine": {
+    "cpu": "12th Gen Intel(R) Core(TM) i3-1215U",
+    "cores": 8,
+    "memoryGb": 11.4,
+    "node": "v22.23.5",
+    "platform": "linux 7.1.4-200.nobara.fc44.x86_64"
+  },
+  "world": {
+    "tenants": 5,
+    "destinationsPerVault": 200
+  },
+  "scenarios": [
+    {
+      "name": "ignored-only",
+      "what": "Every event goes to a wallet that is not a vault: stored in raw_events, matched to nothing",
+      "run": {
+        "ledgers": 5,
+        "eventsPerLedger": 2000,
+        "mix": {
+          "confirmed": 0,
+          "unknownId": 0,
+          "plain": 0,
+          "noise": 1
+        }
+      },
+      "report": {
+        "events": 10000,
+        "ledgers": 5,
+        "eventsPerLedger": 2000,
+        "pages": 10,
+        "pageLimit": 1000,
+        "stored": {
+          "rawEvents": 10000,
+          "payments": 0,
+          "confirmed": 0,
+          "unattributed": 0,
+          "postings": 0,
+          "webhookEvents": 0,
+          "webhookDeliveries": 0
+        },
+        "elapsedMs": 3604.7,
+        "eventsPerSecond": 2774,
+        "dbMs": 1948,
+        "dbShare": 0.54,
+        "queries": 30,
+        "nodeCpuMs": 3909.4,
+        "pageMs": {
+          "median": 321,
+          "p95": 691.4,
+          "max": 691.4
+        },
+        "memoryMb": {
+          "rssAtStart": 210.6,
+          "rssPeak": 268.8,
+          "heapPeak": 97.1
+        }
+      }
+    },
+    {
+      "name": "payments-only",
+      "what": "Every event is a payment for a known customer: a payment, a journal with two postings and a queued webhook each",
+      "run": {
+        "ledgers": 1,
+        "eventsPerLedger": 1000,
+        "mix": {
+          "confirmed": 1,
+          "unknownId": 0,
+          "plain": 0,
+          "noise": 0
+        }
+      },
+      "report": {
+        "events": 1000,
+        "ledgers": 1,
+        "eventsPerLedger": 1000,
+        "pages": 1,
+        "pageLimit": 1000,
+        "stored": {
+          "rawEvents": 1000,
+          "payments": 1000,
+          "confirmed": 1000,
+          "unattributed": 0,
+          "postings": 2000,
+          "webhookEvents": 1000,
+          "webhookDeliveries": 1000
+        },
+        "elapsedMs": 15238.3,
+        "eventsPerSecond": 66,
+        "dbMs": 8025,
+        "dbShare": 0.527,
+        "queries": 7011,
+        "nodeCpuMs": 13366.3,
+        "pageMs": {
+          "median": 15238.3,
+          "p95": 15238.3,
+          "max": 15238.3
+        },
+        "memoryMb": {
+          "rssAtStart": 280.2,
+          "rssPeak": 315,
+          "heapPeak": 117.4
+        }
+      }
+    },
+    {
+      "name": "default-mix",
+      "what": "60% known customers, 5% unknown mux ids, 5% plain transfers to a vault, 30% other wallets; the page limit is the API's default",
+      "run": {
+        "ledgers": 2,
+        "eventsPerLedger": 1500
+      },
+      "report": {
+        "events": 3000,
+        "ledgers": 2,
+        "eventsPerLedger": 1500,
+        "pages": 3,
+        "pageLimit": 1000,
+        "stored": {
+          "rawEvents": 3000,
+          "payments": 2100,
+          "confirmed": 1800,
+          "unattributed": 300,
+          "postings": 4200,
+          "webhookEvents": 2100,
+          "webhookDeliveries": 2100
+        },
+        "elapsedMs": 26033.8,
+        "eventsPerSecond": 115,
+        "dbMs": 14323.1,
+        "dbShare": 0.55,
+        "queries": 14733,
+        "nodeCpuMs": 17947.9,
+        "pageMs": {
+          "median": 8634.1,
+          "p95": 9035.5,
+          "max": 9035.5
+        },
+        "memoryMb": {
+          "rssAtStart": 315,
+          "rssPeak": 443.7,
+          "heapPeak": 232.2
+        }
+      }
+    },
+    {
+      "name": "page-100",
+      "what": "The same default mix with pages of 100 events",
+      "run": {
+        "ledgers": 1,
+        "eventsPerLedger": 1000,
+        "pageLimit": 100
+      },
+      "report": {
+        "events": 1000,
+        "ledgers": 1,
+        "eventsPerLedger": 1000,
+        "pages": 10,
+        "pageLimit": 100,
+        "stored": {
+          "rawEvents": 1000,
+          "payments": 700,
+          "confirmed": 600,
+          "unattributed": 100,
+          "postings": 1400,
+          "webhookEvents": 700,
+          "webhookDeliveries": 700
+        },
+        "elapsedMs": 8487.7,
+        "eventsPerSecond": 118,
+        "dbMs": 4747.9,
+        "dbShare": 0.559,
+        "queries": 5010,
+        "nodeCpuMs": 5712.3,
+        "pageMs": {
+          "median": 877.1,
+          "p95": 923.3,
+          "max": 923.3
+        },
+        "memoryMb": {
+          "rssAtStart": 439.6,
+          "rssPeak": 439.6,
+          "heapPeak": 137.8
+        }
+      }
+    },
+    {
+      "name": "page-500",
+      "what": "The same default mix with pages of 500 events",
+      "run": {
+        "ledgers": 1,
+        "eventsPerLedger": 1000,
+        "pageLimit": 500
+      },
+      "report": {
+        "events": 1000,
+        "ledgers": 1,
+        "eventsPerLedger": 1000,
+        "pages": 2,
+        "pageLimit": 500,
+        "stored": {
+          "rawEvents": 1000,
+          "payments": 700,
+          "confirmed": 600,
+          "unattributed": 100,
+          "postings": 1400,
+          "webhookEvents": 700,
+          "webhookDeliveries": 700
+        },
+        "elapsedMs": 8152.5,
+        "eventsPerSecond": 123,
+        "dbMs": 4538.1,
+        "dbShare": 0.557,
+        "queries": 4922,
+        "nodeCpuMs": 5552.2,
+        "pageMs": {
+          "median": 4106.6,
+          "p95": 4106.6,
+          "max": 4106.6
+        },
+        "memoryMb": {
+          "rssAtStart": 439.6,
+          "rssPeak": 440.3,
+          "heapPeak": 174
+        }
+      }
+    }
+  ],
+  "oversized": {
+    "name": "oversized-page",
+    "what": "A page at the node's largest size (10000 events, about 7000 payments) with the default mix",
+    "pageLimit": 10000,
+    "events": 10000,
+    "outcome": "rolled_back",
+    "elapsedMs": 60618,
+    "error": "Transaction API error: A query cannot be executed on an expired transaction. The timeout for this transaction was 60000 ms, however 60006 ms passed since the start of the transaction. Consider increasing the interactive transaction timeout or doing less work in the transaction.",
+    "rawEventsAfter": 0,
+    "paymentsAfter": 0
+  }
+}

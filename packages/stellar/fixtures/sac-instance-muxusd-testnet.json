@@ -1,0 +1,22 @@
+{
+  "note": "Testnet only. The contract instance of the Stellar Asset Contract of the demo asset MUXUSD (created by scripts/testnet-setup.sh), as getLedgerEntries answered it. An AlphaNum12 asset: the SAC stores its code padded with NUL bytes to 12 characters, which the parser has to strip (found by the DM-01 demo run). Captured for DM-01.",
+  "network": "testnet",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "capturedAtLedger": 6416954,
+  "asset": {
+    "code": "MUXUSD",
+    "issuer": "GCQYJYGHWE67K5YODSVHRWF45NQLO45KFXXJGXWFKFMUZ4ESQW7BTE6M"
+  },
+  "contractId": "CBOA6VGDWRBWS5SCI74HEJKQKTMRFY6EWO4KGPUIHAMR2VRPJCEIPTPZ",
+  "response": {
+    "entries": [
+      {
+        "key": "AAAABgAAAAFcD1TDtENpdkJH+HIlUFTZEuPEs7ijPog4GR1WL0iIhwAAABQAAAAB",
+        "xdr": "AAAABgAAAAAAAAABXA9Uw7RDaXZCR/hyJVBU2RLjxLO4oz6IOBkdVi9IiIcAAAAUAAAAAQAAABMAAAABAAAAAQAAAAMAAAAPAAAACE1FVEFEQVRBAAAAEQAAAAEAAAADAAAADwAAAAdkZWNpbWFsAAAAAAMAAAAHAAAADwAAAARuYW1lAAAADgAAAD9NVVhVU0Q6R0NRWUpZR0hXRTY3SzVZT0RTVkhSV0Y0NU5RTE80NUtGWFhKR1hXRktGTVVaNEVTUVc3QlRFNk0AAAAADwAAAAZzeW1ib2wAAAAAAA4AAAAGTVVYVVNEAAAAAAAQAAAAAQAAAAEAAAAPAAAABUFkbWluAAAAAAAAEgAAAAAAAAAAoYTgx7E99XcOHKp42LzrYLdzqi3uk17FUVlM8JKFvhkAAAAQAAAAAQAAAAEAAAAPAAAACUFzc2V0SW5mbwAAAAAAABAAAAABAAAAAgAAAA8AAAAKQWxwaGFOdW0xMgAAAAAAEQAAAAEAAAACAAAADwAAAAphc3NldF9jb2RlAAAAAAAOAAAADE1VWFVTRAAAAAAAAAAAAA8AAAAGaXNzdWVyAAAAAAANAAAAIKGE4MexPfV3DhyqeNi862C3c6ot7pNexVFZTPCShb4Z",
+        "lastModifiedLedgerSeq": 6314282,
+        "liveUntilLedgerSeq": 6435241
+      }
+    ],
+    "latestLedger": 6416954
+  }
+}

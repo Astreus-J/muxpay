@@ -1,0 +1,7 @@
+TAMPER ON: each delivery's body is altered before verification, so valid signatures are rejected
+REJECTED signature:no_matching_signature
+REJECTED signature:no_matching_signature
+REJECTED signature:no_matching_signature
+TAMPER OFF: signatures are verified against the raw request body
+ACCEPTED payment.confirmed evt_01a2aed81678770f08a1deecc6a2a47f customer=01a2aec4-020f-722e-ba43-2df2165f63b7 amount=30000000 tx=be1d3cb94417c81c0ec9e5ef0b0f0e6172fd7690fc53d94ba115184d797cd436
+ACCEPTED payment.confirmed evt_01a2aed7f204e876e1203a61f58953b1 customer=01a2aec4-01b9-7129-ab50-915f21538157 amount=20000000 tx=4ceef875fd623d3d09d1e18566b097180ee5dbeac964c40a01a3de0aea49f967

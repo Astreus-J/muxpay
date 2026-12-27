@@ -27,7 +27,7 @@
 
 1. Someone transfers directly to the vault's `C…` address with no id, or with an id MuxPay never issued.
 2. The indexer records an `unattributed` payment and emits `payment.unattributed`.
-3. The tenant reviews it in the dashboard or API. Resolution in the MVP: informational. Manual assignment is P2.
+3. The tenant reviews it in the dashboard or API. Resolution in the MVP: informational. Manual assignment is `POST /v1/payments/{id}/assignment` (P-07), for administrators.
 
 ## J4. Reconcile (Elena, P1)
 

@@ -1,0 +1,12 @@
+{"version": 2, "width": 120, "height": 36, "timestamp": 1798228202, "env": {"SHELL": "/bin/bash", "TERM": "xterm-256color"}, "title": "node feed.ts --history"}
+[0.642, "o", "Payments of the tenant at http://localhost:3000\r\n"]
+[0.729, "o", "Waiting for new payments (every 2 s). Ctrl-C stops.\r\n"]
+[165.743, "o", "19:52:48  NEW    confirmed          25 MUXUSD  Alice          ledger 6440941  tx 3b4044b2\u2026e315\r\n          https://stellar.expert/explorer/testnet/tx/3b4044b2ba354b6e289325c97189e0c45fa93027277614a3601e53fd9003e315\r\n"]
+[169.772, "o", "19:52:52  NEW    confirmed          40 MUXUSD  Bob            ledger 6440942  tx 85a64517\u2026a03f\r\n          https://stellar.expert/explorer/testnet/tx/85a645174876cfc43661a4cdcbff3265dfaac44379283663007c3c17f9d9a03f\r\n"]
+[175.815, "o", "19:52:58  NEW    confirmed         7.5 MUXUSD  Carol          ledger 6440943  tx e15a7dc0\u20263d44\r\n          https://stellar.expert/explorer/testnet/tx/e15a7dc04ff7f2333d8f8abba0b9088e2b6bbbaab3fd70b4a4e4000add093d44\r\n"]
+[203.977, "o", "19:53:26  NEW    unattributed      1.5 MUXUSD  (no customer)  ledger 6440949  tx 48898434\u20263182\r\n          https://stellar.expert/explorer/testnet/tx/488984342216ede0f8090ab6c219bb953c5ad987b357225c519f663cc2df3182\r\n"]
+[208.0, "o", "19:53:30  NEW    unattributed      2.5 MUXUSD  (no customer)  ledger 6440950  tx 379320ba\u2026ead6\r\n          https://stellar.expert/explorer/testnet/tx/379320ba26d57c5dcc2a945357a38e2caa553db69ff0b5315146400b33ecead6\r\n"]
+[636.401, "o", "20:00:39  NEW    confirmed           2 MUXUSD  restart-a      ledger 6441035  tx ee4de837\u20269d4a\r\n          https://stellar.expert/explorer/testnet/tx/ee4de837b1ac3b3d689c77101ed2e79c8ef7cde11e73a1f91305647a15819d4a\r\n"]
+[644.461, "o", "20:00:47  NEW    confirmed           3 MUXUSD  restart-b      ledger 6441036  tx 948ae464\u20262bd4\r\n          https://stellar.expert/explorer/testnet/tx/948ae464d1cdd601e5bad68ac5dd868427a58a8a637f69ef4015ce4f083b2bd4\r\n"]
+[1515.593, "o", "20:15:18  NEW    confirmed           2 MUXUSD  restart-a      ledger 6441211  tx 4ceef875\u2026f967\r\n          https://stellar.expert/explorer/testnet/tx/4ceef875fd623d3d09d1e18566b097180ee5dbeac964c40a01a3de0aea49f967\r\n"]
+[1525.643, "o", "20:15:28  NEW    confirmed           3 MUXUSD  restart-b      ledger 6441212  tx be1d3cb9\u2026d436\r\n          https://stellar.expert/explorer/testnet/tx/be1d3cb94417c81c0ec9e5ef0b0f0e6172fd7690fc53d94ba115184d797cd436\r\n"]

@@ -1,0 +1,24 @@
+{
+  "note": "Testnet only. Raw RPC getEvents entry for experiment E-02, case undeployed: a W address over a contract id with no instance.",
+  "network": "testnet",
+  "txHash": "a332203c4d168c1702e996428d586205d55015e767eeb8b6b3f97dc7f01cc77d",
+  "ledger": 6419503,
+  "sacContractId": "CBOA6VGDWRBWS5SCI74HEJKQKTMRFY6EWO4KGPUIHAMR2VRPJCEIPTPZ",
+  "destinationW": "WBZRWAA5JWPK5YGMAJT7FFGEUMEYTGJUGPFPDSE3M3HZORYPJVVC2AAAAAAAAAAAA67IU",
+  "amountStroops": "1000000",
+  "event": {
+    "id": "0027571555441664000-0000000000",
+    "type": "contract",
+    "ledger": 6419503,
+    "ledgerClosedAt": "2026-12-24T14:06:14Z",
+    "contractId": "CBOA6VGDWRBWS5SCI74HEJKQKTMRFY6EWO4KGPUIHAMR2VRPJCEIPTPZ",
+    "txHash": "a332203c4d168c1702e996428d586205d55015e767eeb8b6b3f97dc7f01cc77d",
+    "topicXdr": [
+      "AAAADwAAAAh0cmFuc2Zlcg==",
+      "AAAAEgAAAAAAAAAAJaHoGPQ6uMPEkMso9E5WCqhzWN1ebAdGc4Qm5SR0si4=",
+      "AAAAEgAAAAFzGwAdTZ6u4MwCZ/KUxKMJiZk0M8rxyJtmz5dHD01qLQ==",
+      "AAAADgAAAD9NVVhVU0Q6R0NRWUpZR0hXRTY3SzVZT0RTVkhSV0Y0NU5RTE80NUtGWFhKR1hXRktGTVVaNEVTUVc3QlRFNk0A"
+    ],
+    "valueXdr": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAAD0JAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAFAAAAAAAAAAc="
+  }
+}

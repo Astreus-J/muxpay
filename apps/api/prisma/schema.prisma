@@ -1,0 +1,627 @@
+// Registry and tenancy tables (B-02), the subledger (P-01), the indexer's raw events and cursors (I-02),
+// payments (I-03) and webhook endpoints (W-02). Constraints Prisma cannot express
+// (CHECKs, triggers, the allocation function) live in the hand-written part of
+// the migration; see prisma/migrations/*_registry/migration.sql.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Network {
+  testnet
+  mainnet
+
+  @@map("network")
+}
+
+enum TenantStatus {
+  active
+  suspended
+
+  @@map("tenant_status")
+}
+
+enum VaultStatus {
+  pending
+  verified
+  disabled
+
+  @@map("vault_status")
+}
+
+enum WebhookEndpointStatus {
+  active
+  disabled
+
+  @@map("webhook_endpoint_status")
+}
+
+enum WebhookDeliveryStatus {
+  pending
+  delivered
+  failed
+
+  @@map("webhook_delivery_status")
+}
+
+enum AccountType {
+  vault_holdings
+  customer
+  unattributed
+  /// What left a vault with no customer behind it: the other side of a vault movement (I-09).
+  vault_outflows
+  /// Money owed back to the payer after a reversal, until the refund leaves the vault (P-05).
+  reversal_payable
+
+  @@map("account_type")
+}
+
+enum PaymentStatus {
+  confirmed
+  unattributed
+  reversed
+
+  @@map("payment_status")
+}
+
+/// Why an amount left a vault (I-09): sent to another address (a `withdraw` or a `sweep`), burned, or clawed back by the issuer.
+enum VaultMovementKind {
+  outflow
+  burn
+  clawback
+
+  @@map("vault_movement_kind")
+}
+
+enum JournalKind {
+  payment
+  reversal
+  adjustment
+  /// Books a vault movement (I-09).
+  movement
+
+  @@map("journal_kind")
+}
+
+model Tenant {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  name      String
+  status    TenantStatus @default(active)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  apiKeys          ApiKey[]
+  customers        Customer[]
+  payments         Payment[]
+  vaultMovements   VaultMovement[]
+  vaults           Vault[]
+  destinations     Destination[]
+  accounts         Account[]
+  journals         Journal[]
+  postings         Posting[]
+  webhookEndpoints WebhookEndpoint[]
+  webhookEvents    WebhookEvent[]
+  idempotencyKeys  IdempotencyKey[]
+  auditLog         AuditLog[]
+
+  @@map("tenants")
+}
+
+model ApiKey {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  prefix     String    @unique
+  /// HMAC-SHA256 of the key with the server pepper (32 bytes).
+  keyHash    Bytes     @map("key_hash")
+  scopes     String[]
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  auditLog AuditLog[]
+
+  // What lets audit_log name an actor of its own tenant only (composite foreign key).
+  @@unique([tenantId, id])
+  @@index([tenantId])
+  @@map("api_keys")
+}
+
+model Customer {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  externalId String?  @map("external_id")
+  name       String?
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  destinations Destination[]
+  accounts     Account[]
+  payments     Payment[]
+
+  // NULL external ids never collide (NULLs are distinct), so this is the
+  // "unique where external_id is not null" rule of database-design.md.
+  @@unique([tenantId, externalId])
+  // Target of the composite foreign key from destinations.
+  @@unique([tenantId, id])
+  @@map("customers")
+}
+
+model Asset {
+  id            String  @id @default(uuid(7)) @db.Uuid
+  network       Network
+  sacContractId String  @map("sac_contract_id")
+  code          String
+  issuer        String?
+  decimals      Int
+
+  vaultAssets VaultAsset[]
+  accounts    Account[]
+  postings    Posting[]
+
+  @@unique([network, sacContractId])
+  @@map("assets")
+}
+
+model Vault {
+  id                   String      @id @default(uuid(7)) @db.Uuid
+  tenantId             String      @map("tenant_id") @db.Uuid
+  network              Network
+  contractId           String      @map("contract_id")
+  wasmHash             String      @map("wasm_hash")
+  status               VaultStatus @default(pending)
+  registeredFromLedger BigInt?     @map("registered_from_ledger")
+  createdAt            DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant            Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assets            VaultAsset[]
+  muxCounter        VaultMuxCounter?
+  destinations      Destination[]
+  accounts          Account[]
+  payments          Payment[]        @relation("PaymentVault")
+  paymentsOnNetwork Payment[]        @relation("PaymentVaultNetwork")
+  movements         VaultMovement[]  @relation("MovementVault")
+  movementsOnNetwork VaultMovement[] @relation("MovementVaultNetwork")
+
+  // One vault belongs to exactly one tenant.
+  @@unique([network, contractId])
+  // Target of the composite foreign key from destinations and payments.
+  @@unique([tenantId, id])
+  // Target of the foreign key that keeps a payment on its vault's network.
+  @@unique([id, network])
+  @@index([tenantId])
+  @@map("vaults")
+}
+
+model VaultAsset {
+  vaultId String  @map("vault_id") @db.Uuid
+  assetId String  @map("asset_id") @db.Uuid
+  enabled Boolean @default(true)
+
+  vault    Vault     @relation(fields: [vaultId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  asset    Asset     @relation(fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  payments Payment[]
+  movements VaultMovement[]
+
+  @@id([vaultId, assetId])
+  @@map("vault_assets")
+}
+
+model VaultMuxCounter {
+  vaultId String  @id @map("vault_id") @db.Uuid
+  /// Next mux id to hand out (u64 range, so numeric rather than bigint). Use allocate_mux_id().
+  nextId  Decimal @default(1) @map("next_id") @db.Decimal(20, 0)
+
+  vault Vault @relation(fields: [vaultId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("vault_mux_counters")
+}
+
+model Destination {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  vaultId    String   @map("vault_id") @db.Uuid
+  /// u64 mux id as numeric(20,0); read it with BigInt(String(value)).
+  muxId      Decimal  @map("mux_id") @db.Decimal(20, 0)
+  wAddress   String   @unique @map("w_address")
+  label      String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  // Composite foreign keys: the customer and the vault must belong to the same tenant.
+  customer Customer  @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  vault    Vault     @relation(fields: [tenantId, vaultId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  payments Payment[]
+
+  @@unique([vaultId, muxId])
+  // Target of the composite foreign key from payments: a payment names a destination only together with its own
+  // tenant, vault and customer.
+  @@unique([id, tenantId, vaultId, customerId])
+  @@index([tenantId, customerId])
+  @@map("destinations")
+}
+
+/// A ledger account (ADR-0015). Which columns are set depends on the type, see the CHECK in the migration:
+/// vault_holdings and unattributed belong to a vault, customer belongs to a customer.
+model Account {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  tenantId   String      @map("tenant_id") @db.Uuid
+  type       AccountType
+  vaultId    String?     @map("vault_id") @db.Uuid
+  customerId String?     @map("customer_id") @db.Uuid
+  assetId    String      @map("asset_id") @db.Uuid
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  vault    Vault?    @relation(fields: [tenantId, vaultId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  customer Customer? @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  asset    Asset     @relation(fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  postings Posting[]
+
+  // The migration rewrites this index as NULLS NOT DISTINCT: Prisma cannot express that,
+  // and without it two accounts for the same (type, vault, asset) could coexist.
+  @@unique([type, vaultId, customerId, assetId])
+  // Target of the composite foreign key from postings.
+  @@unique([tenantId, id, assetId])
+  @@map("accounts")
+}
+
+/// One balanced set of postings. Append-only: the database rejects UPDATE and DELETE.
+model Journal {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  tenantId  String      @map("tenant_id") @db.Uuid
+  kind      JournalKind
+  /// The payment this journal books. NULL for a journal that books no payment; then the foreign key does not apply.
+  paymentId String?     @map("payment_id") @db.Uuid
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  /// The vault movement this journal books; set exactly when the kind is `movement`.
+  movementId String? @map("movement_id") @db.Uuid
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  // A journal and the payment it books belong to the same tenant.
+  payment  Payment?  @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  movement VaultMovement? @relation(fields: [tenantId, movementId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  postings Posting[]
+
+  @@unique([kind, paymentId])
+  @@unique([kind, movementId])
+  // Target of the composite foreign key from postings.
+  @@unique([tenantId, id])
+  @@map("journals")
+}
+
+/// A signed amount on one account: debit positive, credit negative (ADR-0015).
+/// Per journal and asset the amounts sum to zero; the database enforces it at commit.
+model Posting {
+  id        BigInt  @id @default(autoincrement())
+  tenantId  String  @map("tenant_id") @db.Uuid
+  journalId String  @map("journal_id") @db.Uuid
+  accountId String  @map("account_id") @db.Uuid
+  assetId   String  @map("asset_id") @db.Uuid
+  /// Base units as numeric(39,0): an i128 has up to 39 digits. Read it with BigInt(amount.toFixed(0)).
+  amount    Decimal @db.Decimal(39, 0)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  journal Journal @relation(fields: [tenantId, journalId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  // The account must belong to the same tenant and hold the same asset as the posting.
+  account Account @relation(fields: [tenantId, accountId, assetId], references: [tenantId, id, assetId], onDelete: Restrict, onUpdate: Restrict)
+  asset   Asset   @relation(fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([journalId])
+  @@index([accountId])
+  @@map("postings")
+}
+
+/// Where one indexer stream resumes. Moves only in the transaction that stores the page it belongs to (I-02).
+model ChainCursor {
+  /// The stream, for example `stellar:testnet:sac-events`. The advisory lock is taken on a hash of it.
+  streamKey  String   @id @map("stream_key")
+  network    Network
+  /// The `getEvents` cursor of the last page applied: `<19-digit TOID>-<10-digit event index>`.
+  cursor     String
+  /// The ledger the cursor is in, for lag metrics (I-08) and gap detection (I-06).
+  lastLedger Int      @map("last_ledger")
+  /// The node's tip as it answered with the last page applied (I-08). NULL for a row older than the column. Lag is this
+  /// minus `lastLedger`; `updatedAt` says how long ago it was known.
+  latestLedger Int?   @map("latest_ledger")
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  /// `gap` while the node no longer serves the ledgers the stream needs (I-06): the stream does not advance until a
+  /// page applies again (the node serves the cursor) or an operator accepts the gap (`accept-gap`).
+  status        CursorStatus @default(running)
+  /// While in a gap: the first ledger that was not read, and the oldest ledger the node served when it was detected.
+  gapFrom       Int?         @map("gap_from")
+  gapTo         Int?         @map("gap_to")
+  gapDetectedAt DateTime?    @map("gap_detected_at") @db.Timestamptz(3)
+
+  @@map("chain_cursors")
+}
+
+enum CursorStatus {
+  running
+  gap
+
+  @@map("cursor_status")
+}
+
+/// An operator's decision to skip ledgers the node can no longer serve (I-06). Append-only: the database rejects
+/// UPDATE, DELETE and TRUNCATE. `streamKey` is a name, not a foreign key, so the record outlives the stream's row.
+model GapAcceptance {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  streamKey      String   @map("stream_key")
+  network        Network
+  /// The ledgers `fromLedger` to `toLedger - 1` were never read and never will be by this stream.
+  fromLedger     Int      @map("from_ledger")
+  /// The first ledger the stream reads after the acceptance.
+  toLedger       Int      @map("to_ledger")
+  ledgersSkipped Int      @map("ledgers_skipped")
+  cursorBefore   String   @map("cursor_before")
+  cursorAfter    String   @map("cursor_after")
+  /// Who ran it: the name the operator gave, and the operating-system user of the process.
+  operator       String
+  osUser         String   @map("os_user")
+  reason         String?
+  acceptedAt     DateTime @default(now()) @map("accepted_at") @db.Timestamptz(3)
+
+  @@index([streamKey, acceptedAt])
+  @@map("gap_acceptances")
+}
+
+/// An event exactly as the node returned it, kept for provenance. Append-only: the database rejects UPDATE and DELETE.
+/// Rows are inserted with ON CONFLICT DO NOTHING, and only newly inserted rows go on to matching.
+model RawEvent {
+  network    Network
+  /// `<19-digit TOID>-<10-digit event index>`, unique per network (VF-27).
+  eventId    String   @map("event_id")
+  ledger     Int
+  closedAt   DateTime @map("closed_at") @db.Timestamptz(3)
+  txHash     String   @map("tx_hash")
+  /// The SAC that emitted it, as a `C...` strkey.
+  contractId String   @map("contract_id")
+  /// Base64 XDR `ScVal`s, as a JSON array of strings.
+  topics     Json
+  /// Base64 XDR `ScVal`.
+  value      String
+  ingestedAt DateTime @default(now()) @map("ingested_at") @db.Timestamptz(3)
+
+  payment  Payment?
+  movement VaultMovement?
+
+  @@id([network, eventId])
+  @@index([network, ledger])
+  @@map("raw_events")
+}
+
+/// A transfer into a registered vault, as the matcher decided it (I-03). One row per raw event, and it is the only
+/// row the event can produce. Which columns are set depends on the status, see the CHECKs in the migration.
+model Payment {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  tenantId      String        @map("tenant_id") @db.Uuid
+  network       Network
+  eventId       String        @map("event_id")
+  vaultId       String        @map("vault_id") @db.Uuid
+  /// The destination the money was sent to; NULL when the transfer named no (known) destination.
+  destinationId String?       @map("destination_id") @db.Uuid
+  /// NULL for an unattributed payment. Always the owner of the destination, and of the same tenant as the vault.
+  customerId    String?       @map("customer_id") @db.Uuid
+  assetId       String        @map("asset_id") @db.Uuid
+  /// Base units as numeric(39,0): an i128 has up to 39 digits. Read it with BigInt(amount.toFixed(0)).
+  amount        Decimal       @db.Decimal(39, 0)
+  /// The sender, `G...` or `C...`; NULL for a mint, which has none.
+  fromAddress   String?       @map("from_address")
+  txHash        String        @map("tx_hash")
+  ledger        Int
+  occurredAt    DateTime      @map("occurred_at") @db.Timestamptz(3)
+  status        PaymentStatus
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  vault        Vault        @relation("PaymentVault", fields: [tenantId, vaultId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  // The vault is on the payment's network.
+  vaultNetwork Vault        @relation("PaymentVaultNetwork", fields: [vaultId, network], references: [id, network], onDelete: Restrict, onUpdate: Restrict)
+  // The asset is one the vault holds.
+  vaultAsset   VaultAsset   @relation(fields: [vaultId, assetId], references: [vaultId, assetId], onDelete: Restrict, onUpdate: Restrict)
+  customer     Customer?    @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  destination  Destination? @relation(fields: [destinationId, tenantId, vaultId, customerId], references: [id, tenantId, vaultId, customerId], onDelete: Restrict, onUpdate: Restrict)
+  rawEvent     RawEvent     @relation(fields: [network, eventId], references: [network, eventId], onDelete: Restrict, onUpdate: Restrict)
+  journals     Journal[]
+  webhookEvents WebhookEvent[]
+
+  // The idempotency key of the payment layer: an event is a payment at most once.
+  @@unique([network, eventId])
+  // Target of the composite foreign key from journals.
+  @@unique([tenantId, id])
+  @@index([vaultId, status])
+  @@index([tenantId, customerId])
+  @@map("payments")
+}
+
+/// An amount that left a vault, as the indexer read it from the chain (I-09): sent elsewhere by `withdraw` or `sweep`
+/// (a `transfer` whose sender is the vault), burned, or clawed back by the issuer. It names no customer. One row per
+/// raw event, and its journal moves the amount out of the vault's holdings. Append-only (trigger).
+model VaultMovement {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  tenantId     String            @map("tenant_id") @db.Uuid
+  network      Network
+  eventId      String            @map("event_id")
+  vaultId      String            @map("vault_id") @db.Uuid
+  assetId      String            @map("asset_id") @db.Uuid
+  kind         VaultMovementKind
+  /// Base units as numeric(39,0). Read it with BigInt(amount.toFixed(0)).
+  amount       Decimal           @db.Decimal(39, 0)
+  /// Where an `outflow` went, `G...` or `C...`; NULL for a burn or a clawback, which have no destination.
+  counterparty String?
+  txHash       String            @map("tx_hash")
+  ledger       Int
+  occurredAt   DateTime          @map("occurred_at") @db.Timestamptz(3)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant       Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  vault        Vault       @relation("MovementVault", fields: [tenantId, vaultId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  // The vault is on the movement's network.
+  vaultNetwork Vault       @relation("MovementVaultNetwork", fields: [vaultId, network], references: [id, network], onDelete: Restrict, onUpdate: Restrict)
+  // The asset is one the vault holds.
+  vaultAsset   VaultAsset  @relation(fields: [vaultId, assetId], references: [vaultId, assetId], onDelete: Restrict, onUpdate: Restrict)
+  rawEvent     RawEvent    @relation(fields: [network, eventId], references: [network, eventId], onDelete: Restrict, onUpdate: Restrict)
+  journals     Journal[]
+
+  // The idempotency key of the movement: an event is a movement at most once.
+  @@unique([network, eventId])
+  // Target of the composite foreign key from journals.
+  @@unique([tenantId, id])
+  @@index([vaultId, assetId, kind])
+  @@map("vault_movements")
+}
+
+/// A tenant's webhook receiver (W-02). The signing secret is stored only encrypted:
+/// AES-256-GCM under APP_ENCRYPTION_KEY, as nonce || ciphertext || tag.
+model WebhookEndpoint {
+  id               String                @id @default(uuid(7)) @db.Uuid
+  tenantId         String                @map("tenant_id") @db.Uuid
+  url              String
+  events           String[]
+  status           WebhookEndpointStatus @default(active)
+  secretCiphertext Bytes                 @map("secret_ciphertext")
+  /// Which encryption key sealed the secret, so the key can be rotated.
+  secretKeyId      String                @map("secret_key_id")
+  /// The secret replaced by the last rotation (W-08), signed alongside the current one until it expires.
+  previousSecretCiphertext Bytes?        @map("previous_secret_ciphertext")
+  previousSecretKeyId      String?       @map("previous_secret_key_id")
+  previousSecretExpiresAt  DateTime?     @map("previous_secret_expires_at") @db.Timestamptz(3)
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  disabledAt       DateTime?             @map("disabled_at") @db.Timestamptz(3)
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  deliveries WebhookDelivery[]
+
+  // Target of the composite foreign key from webhook_deliveries: a delivery's endpoint is its event's tenant's.
+  @@unique([tenantId, id])
+  @@index([tenantId, createdAt])
+  @@map("webhook_endpoints")
+}
+
+/// The outbox (W-03, ADR-0004): one row per notification that must reach a tenant, written in the same transaction
+/// as what it announces. `payload` is the complete envelope, so every attempt and every retry sends the same bytes
+/// and the same `id`. Never updated (trigger).
+model WebhookEvent {
+  /// `evt_` and 32 hex characters; the tenant's deduplication key, stable across retries.
+  id        String   @id
+  tenantId  String   @map("tenant_id") @db.Uuid
+  type      String
+  /// The payment a `payment.*` event announces; NULL for the other kinds.
+  paymentId String?  @map("payment_id") @db.Uuid
+  /// `<type>:<payment id>`; the only thing that makes a replay create nothing.
+  dedupeKey String   @unique @map("dedupe_key")
+  payload   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  payment    Payment?          @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  deliveries WebhookDelivery[]
+
+  // Target of the composite foreign key from webhook_deliveries.
+  @@unique([tenantId, id])
+  @@index([paymentId])
+  @@map("webhook_events")
+}
+
+/// One event for one endpoint (W-03 writes it, W-05 delivers it). The row says what is left to do: `next_attempt_at`
+/// is set exactly while the delivery is pending.
+model WebhookDelivery {
+  id             String                @id @default(uuid(7)) @db.Uuid
+  tenantId       String                @map("tenant_id") @db.Uuid
+  eventId        String                @map("event_id")
+  endpointId     String                @map("endpoint_id") @db.Uuid
+  status         WebhookDeliveryStatus @default(pending)
+  attemptCount   Int                   @default(0) @map("attempt_count")
+  nextAttemptAt  DateTime?             @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lastStatusCode Int?                  @map("last_status_code")
+  lastError      String?               @map("last_error")
+  deliveredAt    DateTime?             @map("delivered_at") @db.Timestamptz(3)
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  event    WebhookEvent     @relation(fields: [tenantId, eventId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  endpoint WebhookEndpoint  @relation(fields: [tenantId, endpointId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  attempts WebhookAttempt[]
+
+  // Target of the composite foreign key from webhook_attempts.
+  @@unique([tenantId, id])
+  // An event goes to an endpoint at most once.
+  @@unique([eventId, endpointId])
+  // What the delivery worker asks: the pending ones that are due.
+  @@index([status, nextAttemptAt])
+  @@index([endpointId])
+  @@map("webhook_deliveries")
+}
+
+/// A client-chosen key that makes a mutating request safe to retry (B-08). The row is inserted before the
+/// handler runs (insert-first), so two concurrent requests with the same key cannot both execute.
+model IdempotencyKey {
+  tenantId       String   @map("tenant_id") @db.Uuid
+  key            String
+  /// SHA-256 of the method, target and canonical body. Another hash under the same key is a reuse.
+  requestHash    String   @map("request_hash")
+  /// NULL while the handler runs; the status of the stored response once it finished.
+  responseStatus Int?     @map("response_status")
+  responseBody   Json?    @map("response_body")
+  /// When the current attempt took the key. An attempt that never finished can be taken over after a timeout.
+  lockedAt       DateTime @default(now()) @map("locked_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}
+
+/// One try at one delivery (W-05): what was sent to the endpoint and what came back. Append-only; the delivery log
+/// the tenant reads (W-06) is made of these. `attempt_number` is the delivery's `attempt_count` when it was claimed.
+model WebhookAttempt {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  deliveryId    String   @map("delivery_id") @db.Uuid
+  attemptNumber Int      @map("attempt_number")
+  attemptedAt   DateTime @map("attempted_at") @db.Timestamptz(3)
+  /// The HTTP status the endpoint answered with; NULL when there was no answer.
+  statusCode    Int?     @map("status_code")
+  durationMs    Int      @map("duration_ms")
+  /// Why the attempt did not succeed (a short sentence, never the response body); NULL for a 2xx.
+  error         String?
+
+  delivery WebhookDelivery @relation(fields: [tenantId, deliveryId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([deliveryId, attemptNumber])
+  @@map("webhook_attempts")
+}
+
+/// Who changed what, for the actions that matter to security (B-11). Append-only: a trigger refuses UPDATE, DELETE and
+/// TRUNCATE. `details` never holds a secret: ids, names, scopes and counts only.
+model AuditLog {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  /// The API key that made the request; NULL when an operator acted from the command line.
+  actorKeyId   String?  @map("actor_key_id") @db.Uuid
+  /// What happened, `<resource>.<verb>`: `api_key.created`, `api_key.revoked`, `webhook_endpoint.created`, ...
+  action       String
+  resourceType String   @map("resource_type")
+  resourceId   String   @map("resource_id")
+  /// The caller's address as the server saw it; NULL for the command line.
+  ip           String?
+  details      Json     @default("{}")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorKey ApiKey? @relation(fields: [tenantId, actorKeyId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, resourceType, resourceId])
+  @@map("audit_log")
+}
