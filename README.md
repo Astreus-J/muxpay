@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="apps/landing/assets/logo-256.png" alt="The MuxPay logo: a lattice of glass cubes joined by bars" width="128" height="128" />
+</p>
+
 # MuxPay
 
 **Developer-first payment identification, indexing, and reconciliation infrastructure for Stellar.**

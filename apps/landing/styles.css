@@ -231,8 +231,10 @@ p {
 }
 
 .glyph {
-  width: 1.9rem;
-  height: 1.9rem;
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: -0.3rem 0;
 }
 
 .brand-name {

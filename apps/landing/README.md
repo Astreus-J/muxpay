@@ -54,8 +54,9 @@ Do not set the Root Directory to `apps/landing` in the dashboard and also use `s
 | `docs/` | the SDK documentation pages, generated from `docs/sdk` by `scripts/site/build.mjs` (committed, not edited by hand) |
 | `docs.css` | the documentation layout: sidebar, table of contents, code, tables, notes |
 | `styles.css` | the look of the dashboard in the pitch deck's colours (deep blue-black ground, gold and cyan, ruled lines, serif headings), written as plain CSS |
-| `favicon.svg` | the mark |
+| `favicon.ico`, `favicon.png`, `apple-touch-icon.png` | the browser and home-screen icons, cut from the logo |
 | `vercel.json` | the Vercel project settings when the Root Directory is `apps/landing`, or when the script deploys the folder: no build, and the security headers (the repository root has a twin for a Git-connected project with an empty Root Directory) |
+| `assets/logo-128.png`, `assets/logo-256.png` | the logo at the sizes the pages use (the header, the README); the full-size file is [`docs/brand/muxpay-logo.png`](../../docs/brand/muxpay-logo.png) |
 | `assets/overview.png` | a capture of the dashboard from the testnet run of 2026-12-26, copied from [`docs/demo/dashboard-live/`](../../docs/demo/dashboard-live/README.md) |
 
 ## Rules for the text

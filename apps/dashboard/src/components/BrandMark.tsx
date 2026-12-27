@@ -1,19 +1,8 @@
 import type { ReactNode } from "react";
 
-/**
- * Our mark: three addresses that end in one vault. The strokes come from the top (the muxed addresses), meet, and
- * continue as one line down (the contract). The middle stroke is the one in colour: the payment that was just read.
- */
-export function BrandGlyph({ className = "size-9" }: { readonly className?: string }): ReactNode {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 32 32" className={`${className} shrink-0`}>
-      <rect x="0.5" y="0.5" width="31" height="31" className="fill-panel stroke-line" />
-      <g fill="none" strokeWidth="2.4" strokeLinecap="square" className="stroke-fg">
-        <path d="M7 6l9 11M25 6l-9 11M16 17v9" />
-      </g>
-      <path d="M16 6v11" fill="none" strokeWidth="2.4" strokeLinecap="square" className="stroke-cyan" />
-    </svg>
-  );
+/** Our logo: a lattice of glass cubes joined by bars, drawn in light on a transparent ground. It is a picture, so the page's text carries the name. */
+export function BrandGlyph({ className = "size-10" }: { readonly className?: string }): ReactNode {
+  return <img src="/logo-128.png" width={128} height={128} alt="" aria-hidden="true" draggable={false} className={`${className} shrink-0 object-contain`} />;
 }
 
 /** The dashboard's brand lockup: the mark and the name in the serif, with the product's plain-language line under it. */
